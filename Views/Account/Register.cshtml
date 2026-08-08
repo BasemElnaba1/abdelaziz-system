@@ -1,0 +1,253 @@
+@using HossamFullAuth.ViewModels;
+@model RegisterViewModel;
+
+@{
+    ViewData["Title"] = "Create Your Account";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Create Your Account · EstatePro</title>
+    <meta name="description" content="Join the Real Estate Management System and start managing your business." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        @@keyframes fadeIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+        @@keyframes fadeUp {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.9s ease-out both; }
+        .animate-fade-up { animation: fadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+        :focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+        .btn-lift {
+            transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+        }
+        .btn-lift:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -8px rgba(37, 99, 235, 0.5);
+        }
+        .field {
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .field:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+            background-color: #ffffff;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+
+    <main class="grid min-h-screen lg:h-screen lg:grid-cols-2 lg:overflow-hidden">
+
+        <!-- ============ LEFT · HERO ============ -->
+        <section aria-label="EstatePro branding" class="group relative h-72 overflow-hidden sm:h-96 lg:h-screen">
+
+            <img
+                src="https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?q=80&w=1920&auto=format&fit=crop"
+                alt=""
+                aria-hidden="true"
+                class="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105" />
+
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0F172A] via-[#0F172A]/60 to-[#2563EB]/40" aria-hidden="true"></div>
+
+            
+
+            <!-- Headline -->
+            <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8 lg:p-12">
+                <p class="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Real Estate Management</p>
+                <h1 class="max-w-md text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+                    Build Your Real Estate Business
+                </h1>
+                <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-200/90 sm:text-base">
+                    Manage properties, owners, tenants, contracts, payments, maintenance requests, and employees from one secure platform.
+                </p>
+
+                <div class="mt-8 flex items-center gap-2" role="tablist" aria-label="Feature highlight">
+                    <span class="h-2.5 w-8 rounded-full bg-white" role="tab" aria-selected="true" tabindex="-1"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-white/40"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-white/40"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ RIGHT · REGISTER ============ -->
+        <section aria-labelledby="register-heading" id="register" class="flex items-center justify-center bg-slate-50 p-6 py-10 sm:p-10 lg:p-14 lg:overflow-y-auto">
+            <div class="m-auto w-full max-w-md">
+
+              
+
+                <!-- Card -->
+                <div class="animate-fade-up rounded-3xl border border-slate-200/80 bg-white p-8 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.18)] sm:p-10">
+
+                    <h2 id="register-heading" class="text-3xl font-bold tracking-tight text-slate-900">Create Your Account</h2>
+                    <p class="mt-2 text-base text-slate-500">Join the Real Estate Management System and start managing your business efficiently.</p>
+
+                    @if (ViewData.ModelState.ErrorCount > 0)
+                    {
+                        <div asp-validation-summary="ModelOnly" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></div>
+                    }
+
+                    <form asp-action="Register" method="post" class="mt-8 space-y-5" novalidate>
+                        @Html.AntiForgeryToken()
+
+                        <!-- Full Name -->
+                        <div>
+                            <label asp-for="FullName" class="mb-1.5 block text-sm font-semibold text-slate-700"></label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                                    </svg>
+                                </span>
+                                <input asp-for="FullName" autocomplete="name" placeholder="John Smith"
+                                       class="field w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400" />
+                            </div>
+                            <span asp-validation-for="FullName" class="mt-1 block text-xs font-medium text-red-600"></span>
+                        </div>
+
+                        <!-- Email -->
+                        <div>
+                            <label asp-for="Email" class="mb-1.5 block text-sm font-semibold text-slate-700"></label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+                                    </svg>
+                                </span>
+                                <input asp-for="Email" type="email" autocomplete="email" placeholder="name@HossamFullAuth.com"
+                                       class="field w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400" />
+                            </div>
+                            <span asp-validation-for="Email" class="mt-1 block text-xs font-medium text-red-600"></span>
+                        </div>
+
+                        <!-- Password -->
+                        <div>
+                            <label asp-for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700"></label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                    </svg>
+                                </span>
+                                <input asp-for="Password" autocomplete="new-password" placeholder="Create a password"
+                                       class="field w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-12 text-sm text-slate-800 placeholder:text-slate-400" />
+                                <button type="button" data-password-toggle="Password" data-eye="eyePassword" data-eye-slash="eyeSlashPassword"
+                                        aria-label="Show password"
+                                        class="absolute inset-y-0 right-0 flex items-center rounded-xl pr-3.5 text-slate-400 transition-colors hover:text-slate-600">
+                                    <svg id="eyePassword" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                    </svg>
+                                    <svg id="eyeSlashPassword" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="hidden h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <span asp-validation-for="Password" class="mt-1 block text-xs font-medium text-red-600"></span>
+                        </div>
+
+                        <!-- Confirm Password -->
+                        <div>
+                            <label asp-for="ConfirmPassword" class="mb-1.5 block text-sm font-semibold text-slate-700"></label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                    </svg>
+                                </span>
+                                <input asp-for="ConfirmPassword" autocomplete="new-password" placeholder="Confirm your password"
+                                       class="field w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-12 text-sm text-slate-800 placeholder:text-slate-400" />
+                                <button type="button" data-password-toggle="ConfirmPassword" data-eye="eyeConfirm" data-eye-slash="eyeSlashConfirm"
+                                        aria-label="Show password"
+                                        class="absolute inset-y-0 right-0 flex items-center rounded-xl pr-3.5 text-slate-400 transition-colors hover:text-slate-600">
+                                    <svg id="eyeConfirm" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                    </svg>
+                                    <svg id="eyeSlashConfirm" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="hidden h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <span asp-validation-for="ConfirmPassword" class="mt-1 block text-xs font-medium text-red-600"></span>
+                        </div>
+
+                        <!-- Submit -->
+                        <button type="submit"
+                                class="btn-lift w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 hover:from-blue-700 hover:to-blue-800">
+                            Create Account
+                        </button>
+                    </form>
+
+                    <!-- Divider -->
+                    <div class="my-7 flex items-center gap-4" role="separator">
+                        <span class="h-px flex-1 bg-slate-200" aria-hidden="true"></span>
+                        <span class="text-xs font-medium uppercase tracking-wider text-slate-400">or</span>
+                        <span class="h-px flex-1 bg-slate-200" aria-hidden="true"></span>
+                    </div>
+
+
+                    <!-- Bottom -->
+                    <p class="mt-8 text-center text-sm text-slate-500">
+                        Already have an account?
+                        <a asp-controller="Account" asp-action="Login" class="font-semibold text-blue-600 transition-colors hover:text-blue-700">Sign In</a>
+                    </p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            history.pushState(null, null, location.href);
+            window.addEventListener('popstate', function () {
+                history.pushState(null, null, location.href);
+            });
+        })();
+
+        document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.getElementById(btn.getAttribute('data-password-toggle'));
+                var eye = document.getElementById(btn.getAttribute('data-eye'));
+                var eyeSlash = document.getElementById(btn.getAttribute('data-eye-slash'));
+                var show = target.type === 'password';
+                target.type = show ? 'text' : 'password';
+                if (eye) eye.classList.toggle('hidden', show);
+                if (eyeSlash) eyeSlash.classList.toggle('hidden', !show);
+                btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                target.focus({ preventScroll: true });
+            });
+        });
+    </script>
+</body>
+</html>

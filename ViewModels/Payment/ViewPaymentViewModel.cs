@@ -1,0 +1,54 @@
+﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.ViewModels.Contract;
+using System;
+using System.ComponentModel.DataAnnotations;
+using HossamFullAuth.ViewModels.Cash;
+using HossamFullAuth.ViewModels.Cheque;
+using HossamFullAuth.ViewModels.Transfer;
+
+namespace HossamFullAuth.ViewModels.Payment
+{
+    public class ViewPaymentViewModel
+    {
+        public int Id { get; set; }
+        //
+        [Display(Name = "Date")]
+        [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}")]
+        [DataType(DataType.Date, ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "DateValidation")]
+        [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
+        public DateTime Date { get; set; }
+        //
+        [Display(Name = "Amount")]
+        [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
+        [Range(minimum: 1, maximum: double.MaxValue, ErrorMessageResourceName = "RangeValidation", ErrorMessageResourceType = typeof(Localization.Shared.Resource))]
+        public decimal Amount { get; set; }
+        //
+        [Display(Name = "State")]
+        public State State { get; set; }
+        [Display(Name = "Type Of Payment")]
+        public TypeOfPayment TypeOfPayment { get; set; }
+        //
+        [Display(Name = "Type")]
+        public PaymentType Type { get; set; }
+        //
+        [Display(Name = "Notes")]
+        [DataType(DataType.MultilineText)]
+        public string Notes { get; set; }
+        //
+        [Display(Name = "Contract")]
+        public int ContractId { get; set; }
+        [Display(Name = "Contract")]
+        public ViewContractViewModel Contract { get; set; }
+        //---------------
+        public int? ChqeueId { get; set; }
+        public ViewChequeViewModel Chqeue { get; set; }
+        //---------------
+
+        public int? TransferId { get; set; }
+        public ViewTransferViewModel Transfer { get; set; }
+        //---------------
+
+        public int? CashId { get; set; }
+        public ViewCashViewModel Cash { get; set; }
+    }
+}

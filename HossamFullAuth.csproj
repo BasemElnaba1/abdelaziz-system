@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>hossam-full-auth-4ea7e685-d59a-42bc-a72c-c3dfb4b4b89e</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.18" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.18" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.18">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- TODO: EPPlus-based legacy Excel generation is excluded until migrated. -->
+    <Compile Remove="Services\Core\ExcelService.cs" />
+    <Compile Remove="Services\Core\MainReportExcel.cs" />
+    <Compile Remove="ViewModels\Expenses\DebitsExpensesExcel.cs" />
+    <Compile Remove="ViewModels\Expenses\ExpensesExel.cs" />
+    <Compile Remove="ViewModels\Expenses\ProjectExpensesExel.cs" />
+    <Compile Remove="ViewModels\Expenses\SupplierExpensesExel.cs" />
+    <Compile Remove="ViewModels\Request\RequestExcel.cs" />
+    <!-- TODO: Legacy Microsoft.AspNet.Identity/SqlServer.Management-based service is excluded
+         until it is migrated to ASP.NET Core Identity. File retained on disk. -->
+    <Compile Remove="Services\User\UserManagerService.cs" />
+    <!-- TODO: Legacy MVC5/OWIN + Microsoft.AspNet.Identity account controllers are excluded
+         until migrated to ASP.NET Core Identity. The modern Controllers\AccountController.cs
+         already covers Login/Register/VerifyEmail/ChangePassword/Logout and matches Views\Account. -->
+    <Compile Remove="Controllers\Account\AccountController.cs" />
+    <Compile Remove="Controllers\Account\ManageController.cs" />
+  </ItemGroup>
+
+</Project>

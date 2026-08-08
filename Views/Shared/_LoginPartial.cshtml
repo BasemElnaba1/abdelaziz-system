@@ -1,0 +1,15 @@
+﻿@using HossamFullAuth.Models
+@using Microsoft.AspNetCore.Identity;
+@inject SignInManager<Users> SignInManager
+
+<ul class=" navbar-nav ms-auto align-items-center ">
+    @if (SignInManager.IsSignedIn(User))
+    {
+        <li class="nav-item">
+            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-link nav-link" style="padding: 0; border: none; background: none;">Logout</button>
+            </form>
+        </li>
+    }
+</ul>
