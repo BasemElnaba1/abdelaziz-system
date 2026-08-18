@@ -1,0 +1,42 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@model DashboardOccupancyModel
+@{
+    var occupiedDegrees = Model.Total == 0 ? 0 : Model.Occupied * 360m / Model.Total;
+    var vacantDegrees = Model.Total == 0 ? 0 : Model.Vacant * 360m / Model.Total;
+    var occupiedPercent = Model.Total == 0 ? 0 : Model.Occupied * 100m / Model.Total;
+}
+
+<article class="h-full rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6">
+    <div>
+        <a asp-controller="@Model.Controller" asp-action="@Model.Action" class="text-base font-semibold text-[#0B2545] no-underline hover:text-blue-700">@Model.Title</a>
+        <p class="mt-1 text-sm text-slate-500">@Model.Subtitle</p>
+    </div>
+
+    <div class="flex flex-col items-center py-7">
+        <div class="relative flex h-44 w-44 items-center justify-center rounded-full" style="background: conic-gradient(#0B2545 0deg @occupiedDegrees.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)deg, #60A5FA @occupiedDegrees.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)deg @((occupiedDegrees + vacantDegrees).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))deg, #C4B5FD @((occupiedDegrees + vacantDegrees).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))deg 360deg)" role="img" aria-label="@occupiedPercent.ToString("N1") percent occupied">
+            <div class="flex h-29 w-29 flex-col items-center justify-center rounded-full bg-white shadow-inner">
+                <span class="text-xs font-medium text-slate-400">Total</span>
+                <strong class="mt-1 text-3xl font-bold tracking-tight text-[#0B2545]">@Model.Total</strong>
+                <span class="text-xs text-slate-400">units</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2 border-t border-slate-100 pt-5">
+        <div>
+            <span class="mb-2 block h-2 w-2 rounded-full bg-[#0B2545]"></span>
+            <p class="text-xs text-slate-500">Occupied</p>
+            <p class="mt-1 text-sm font-bold text-slate-800">@Model.Occupied</p>
+        </div>
+        <div>
+            <span class="mb-2 block h-2 w-2 rounded-full bg-blue-400"></span>
+            <p class="text-xs text-slate-500">Vacant</p>
+            <p class="mt-1 text-sm font-bold text-slate-800">@Model.Vacant</p>
+        </div>
+        <div>
+            <span class="mb-2 block h-2 w-2 rounded-full bg-violet-300"></span>
+            <p class="text-xs leading-4 text-slate-500">Reserved / Maint.</p>
+            <p class="mt-1 text-sm font-bold text-slate-800">@Model.ReservedOrMaintenance</p>
+        </div>
+    </div>
+</article>

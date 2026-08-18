@@ -14,15 +14,27 @@ namespace HossamFullAuth.Services.MultiUnit
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public MultiUnitManagerService()
+        public MultiUnitManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
-        public bool CreateNew(ViewMultiUnitViewModel newMultiUnit)
+        public MultiUnitOperationResult CreateNew(ViewMultiUnitViewModel newMultiUnit)
         {
             var unit = _unitOfWork.UnitRepository.Get(newMultiUnit.UnitId);
             var contract = _unitOfWork.ContractRepository.Get(newMultiUnit.ContractId);
+            if (contract == null || contract.IsDeleted || contract.ContractState != ContractState.New)
+            {
+                return MultiUnitOperationResult.Failure(nameof(newMultiUnit.ContractId),
+                    "Select an active contract.");
+            }
+
+            if (unit == null || unit.IsDeleted || unit.State != UnitState.Vacant)
+            {
+                return MultiUnitOperationResult.Failure(nameof(newMultiUnit.UnitId),
+                    "Select an available unit.");
+            }
+
             unit.State = UnitState.Occupied;
             _unitOfWork.UnitHistoryRepository.Add(new Models.Entities.UnitHistory()
             {
@@ -34,15 +46,21 @@ namespace HossamFullAuth.Services.MultiUnit
             });
             _unitOfWork.MultiUnitRepository.Add(newMultiUnit.MultiUnitViewModelToModel());
             _unitOfWork.CommitChanges();
-            return true;
+            return MultiUnitOperationResult.Success(contract.Id);
         }
 
-        public bool Delete(int id)
+        public MultiUnitOperationResult Delete(int id)
         {
             var temp = _unitOfWork.MultiUnitRepository.Get(id);
             if (temp != null)
             {
                 var unit = _unitOfWork.UnitRepository.Get(temp.UnitId);
+                if (unit == null)
+                {
+                    return MultiUnitOperationResult.Failure(string.Empty,
+                        "The linked unit no longer exists.");
+                }
+
                 unit.State = UnitState.Vacant;
                 _unitOfWork.UnitHistoryRepository.Add(new Models.Entities.UnitHistory()
                 {
@@ -53,10 +71,12 @@ namespace HossamFullAuth.Services.MultiUnit
                     State = UnitState.Vacant
                 });
                 _unitOfWork.MultiUnitRepository.Remove(id);
-                return _unitOfWork.CommitChanges() > 0;
+                return _unitOfWork.CommitChanges() > 0
+                    ? MultiUnitOperationResult.Success(temp.ContractId)
+                    : MultiUnitOperationResult.Failure(string.Empty, "The unit could not be removed.");
             }
 
-            return false;
+            return MultiUnitOperationResult.Failure(string.Empty, "The linked unit no longer exists.");
         }
 
         public List<ViewMultiUnitViewModel> GetAllUnitsByContractId(int id)
@@ -68,7 +88,10 @@ namespace HossamFullAuth.Services.MultiUnit
                 var temp = item.MultiUnitModelToViewModel();
                 temp.Unit = item.Unit.UnitModelToViewModel();
                 temp.Unit.Project = item.Unit.Project.ProjectModelToViewModel();
-                temp.Unit.Project.Owner = item.Unit.Project.Owner.OwnerModelToViewModel();
+                if (item.Unit.Project.Owner != null)
+                {
+                    temp.Unit.Project.Owner = item.Unit.Project.Owner.OwnerModelToViewModel();
+                }
                 multiUnitViewModel.Add(temp);
             }
 
@@ -76,7 +99,7 @@ namespace HossamFullAuth.Services.MultiUnit
         }
 
 
-        public ViewMultiUnitViewModel Get(int id)
+        public ViewMultiUnitViewModel? Get(int id)
         {
             return _unitOfWork.MultiUnitRepository.Get(id)?.MultiUnitModelToViewModel();
         }
@@ -94,6 +117,33 @@ namespace HossamFullAuth.Services.MultiUnit
             }
 
             return multiUnitViewModel;
+        }
+
+        public ViewMultiUnitViewModel? BuildAddViewModel(int contractId)
+        {
+            var contract = _unitOfWork.ContractRepository.Get(contractId);
+            if (contract == null || contract.IsDeleted || contract.ContractState != ContractState.New)
+            {
+                return null;
+            }
+
+            var model = new ViewMultiUnitViewModel { ContractId = contractId };
+            PrepareAddViewModel(model);
+            return model;
+        }
+
+        public void PrepareAddViewModel(ViewMultiUnitViewModel viewModel)
+        {
+            var projects = _unitOfWork.ProjectRepository.GetAllProjectHavingEmptyUnits()
+                .Select(project => project.ProjectModelToViewModel())
+                .ToList();
+            viewModel.ProjectOptions = projects;
+            var firstProjectId = projects.FirstOrDefault()?.Id;
+            viewModel.UnitOptions = firstProjectId.HasValue
+                ? _unitOfWork.UnitRepository.GetAllEmptyUnit(firstProjectId.Value)
+                    .Select(unit => unit.UnitModelToViewModel())
+                    .ToList()
+                : [];
         }
     }
 }

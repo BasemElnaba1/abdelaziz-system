@@ -1,4 +1,6 @@
 using System;
+using System.Data;
+using Microsoft.EntityFrameworkCore.Storage;
 using HossamFullAuth.Repositories.ApplicationLog.Interfaces;
 using HossamFullAuth.Repositories.SupplierServices;
 using HossamFullAuth.Repositories.BankAccounts.Interfaces;
@@ -100,5 +102,7 @@ using UnitHistory = HossamFullAuth.Models.Entities.UnitHistory;
         IApplicationLogRepository ApplicationLogRepository { get; }
 
         int CommitChanges();
+        Task<IDbContextTransaction> BeginTransactionAsync(IsolationLevel isolationLevel);
+        IDbContextTransaction BeginTransaction(IsolationLevel isolationLevel);
     }
 }

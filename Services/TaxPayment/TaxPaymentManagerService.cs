@@ -15,9 +15,9 @@ namespace HossamFullAuth.Services.TaxPayment
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public TaxPaymentManagerService()
+        public TaxPaymentManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public bool CreateNew(CreateTaxPaymentViewModel newTaxPayment)
@@ -48,9 +48,15 @@ namespace HossamFullAuth.Services.TaxPayment
             _unitOfWork.CommitChanges();
         }
 
-        public ViewTaxPaymentViewModel Get(int id)
+        public ViewTaxPaymentViewModel? Get(int id)
         {
             return _unitOfWork.TaxesPaymentsRepository.Get(id)?.TaxPaymentModelToViewModel();
+        }
+
+        public ViewTaxPaymentViewModel? GetPayable(int id)
+        {
+            var tax = Get(id);
+            return tax is { IsPay: false } ? tax : null;
         }
 
         public List<ViewTaxPaymentViewModel> GetAllTaxPayments()
@@ -236,9 +242,10 @@ namespace HossamFullAuth.Services.TaxPayment
                 .Select(l => l.TaxPaymentModelToViewModel());
         }
 
-        public void AddAttachment(EditTaxPaymentViewModel viewModel, string path)
+        public bool AddAttachment(EditTaxPaymentViewModel viewModel, string path)
         {
             var currentTaxPayment = _unitOfWork.TaxesPaymentsRepository.Get(viewModel.Id);
+            if (currentTaxPayment == null) return false;
             currentTaxPayment.UpdatedDate = DateTime.Now;
             currentTaxPayment.TaxAttachment = AttachmentService.CheckFileAbleToSave(viewModel.TaxAttachment)
                 ? AttachmentService.SaveImg(viewModel.TaxAttachment, path,
@@ -246,11 +253,13 @@ namespace HossamFullAuth.Services.TaxPayment
                 : currentTaxPayment.TaxAttachment;
             _unitOfWork.TaxesPaymentsRepository.Edit(currentTaxPayment);
             _unitOfWork.CommitChanges();
+            return true;
         }
 
-        public void Pay(EditTaxPaymentViewModel model, string mapPath)
+        public bool Pay(EditTaxPaymentViewModel model, string mapPath)
         {
             var currentTaxPayment = _unitOfWork.TaxesPaymentsRepository.Get(model.Id);
+            if (currentTaxPayment == null || currentTaxPayment.IsPay) return false;
             currentTaxPayment.UpdatedDate = DateTime.Now;
             currentTaxPayment.IsPay = true;
             currentTaxPayment.IsPayDate = model.IsPayDate;
@@ -260,14 +269,17 @@ namespace HossamFullAuth.Services.TaxPayment
                 : currentTaxPayment.TaxAttachment;
             _unitOfWork.TaxesPaymentsRepository.Edit(currentTaxPayment);
             _unitOfWork.CommitChanges();
+            return true;
         }
 
-        public void EditDate(EditTaxPaymentViewModel model)
+        public bool EditDate(EditTaxPaymentViewModel model)
         {
             var currentTaxPayment = _unitOfWork.TaxesPaymentsRepository.Get(model.Id);
+            if (currentTaxPayment == null) return false;
             currentTaxPayment.IsPayDate = model.IsPayDate;
             _unitOfWork.TaxesPaymentsRepository.Edit(currentTaxPayment);
             _unitOfWork.CommitChanges();
+            return true;
         }
     }
 }

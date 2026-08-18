@@ -25,6 +25,8 @@ namespace HossamFullAuth.ViewModels.Payment
         //
         [Display(Name = "State")]
         public State State { get; set; }
+        public PaymentStatusBadgeModel StatusBadge { get; set; } =
+            new("Pending", "bg-amber-100 text-amber-700");
         [Display(Name = "Type Of Payment")]
         public TypeOfPayment TypeOfPayment { get; set; }
         //
@@ -33,22 +35,22 @@ namespace HossamFullAuth.ViewModels.Payment
         //
         [Display(Name = "Notes")]
         [DataType(DataType.MultilineText)]
-        public string Notes { get; set; }
+        public string? Notes { get; set; }
         //
         [Display(Name = "Contract")]
         public int ContractId { get; set; }
         [Display(Name = "Contract")]
-        public ViewContractViewModel Contract { get; set; }
+        public ViewContractViewModel? Contract { get; set; }
         //---------------
         public int? ChqeueId { get; set; }
-        public ViewChequeViewModel Chqeue { get; set; }
+        public ViewChequeViewModel? Chqeue { get; set; }
         //---------------
 
         public int? TransferId { get; set; }
-        public ViewTransferViewModel Transfer { get; set; }
+        public ViewTransferViewModel? Transfer { get; set; }
         //---------------
 
         public int? CashId { get; set; }
-        public ViewCashViewModel Cash { get; set; }
+        public ViewCashViewModel? Cash { get; set; }
     }
 }

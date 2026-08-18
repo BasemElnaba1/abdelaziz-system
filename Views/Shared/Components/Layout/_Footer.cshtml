@@ -1,0 +1,14 @@
+@model HossamFullAuth.ViewModels.UI.FooterModel
+@{
+    var brand = Model.Brand ?? "EstatePro";
+    var year = Model.Year ?? DateTime.UtcNow.Year;
+}
+<footer class="app-footer">
+    <div class="app-container flex flex-col items-center justify-between gap-2 py-6 sm:flex-row">
+        <p class="text-sm text-slate-500">&copy; @year @brand. All rights reserved.</p>
+        @if (Model.ShowPrivacy)
+        {
+            <a class="link text-sm" asp-controller="Home" asp-action="Privacy">Privacy Policy</a>
+        }
+    </div>
+</footer>

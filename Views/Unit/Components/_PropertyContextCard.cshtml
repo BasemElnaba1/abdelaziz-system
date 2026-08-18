@@ -1,0 +1,17 @@
+@using HossamFullAuth.ViewModels.Project
+@model ViewProjectViewModel
+
+<section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6" aria-label="Property context">
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex min-w-0 items-center gap-4">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B2545]">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-6 w-6" aria-hidden="true"><path stroke-linecap="round" d="M3.75 21h16.5M5.25 21V5.25A2.25 2.25 0 0 1 7.5 3h6.75a2.25 2.25 0 0 1 2.25 2.25V21m0-12.75h1.875A1.875 1.875 0 0 1 20.25 10.125V21" /></svg>
+            </span>
+            <div class="min-w-0"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Current Property</p><h2 class="mt-1 truncate text-lg font-bold text-[#0B2545]">@Model.Name</h2><p class="mt-1 truncate text-sm text-slate-500">@(string.IsNullOrWhiteSpace(Model.PRPNo) ? "No reference" : Model.PRPNo) · @Model.Address, @Model.Emirates</p></div>
+        </div>
+        <div class="flex gap-6 border-t border-slate-100 pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+            <div><p class="text-xs text-slate-400">Unit Capacity</p><p class="mt-1 text-lg font-bold text-[#0B2545]">@Model.NoofUnits</p></div>
+            <div><p class="text-xs text-slate-400">Configured</p><p class="mt-1 text-lg font-bold text-[#0B2545]">@Model.UnitsCount</p></div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,91 @@
+@using HossamFullAuth.ViewModels.Project
+@model ViewProjectViewModel
+
+<section class="border-b border-slate-100 py-8" aria-labelledby="project-ownership-title">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+            <h2 id="project-ownership-title" class="text-base font-bold text-[#0B2545]">Project Ownership</h2>
+            <p class="mt-1 text-sm text-slate-500">Assign one or more existing owners to this project and define each ownership percentage.</p>
+        </div>
+        @if (Model.OwnerOptions.Count > 0)
+        {
+            <button type="button" class="btn btn-outline btn-sm shrink-0" data-add-project-owner>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+                Add Owner
+            </button>
+        }
+    </div>
+
+    @if (Model.OwnerOptions.Count == 0)
+    {
+        <div class="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-6 text-sm text-slate-500">No Owner records are available. Create an Owner first, then return to assign project ownership.</div>
+    }
+    else
+    {
+        <div class="mt-5 space-y-4" data-project-owner-rows>
+            @for (var index = 0; index < Model.ProjectOwnerships.Count; index++)
+            {
+                var row = Model.ProjectOwnerships[index];
+                <div class="rounded-2xl border border-[#E5EAF1] bg-slate-50/60 p-4" data-project-owner-row data-existing="@(row.IsExisting ? "true" : "false")">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-start">
+                        <div class="form-field">
+                            <label for="ProjectOwnerships_@(index)__OwnerId" class="form-label">Owner</label>
+                            @if (row.IsExisting)
+                            {
+                                <div class="input flex items-center bg-white font-semibold text-slate-800" data-existing-owner-name>@row.OwnerName</div>
+                                <input asp-for="ProjectOwnerships[index].OwnerId" type="hidden" data-owner-id />
+                            }
+                            else
+                            {
+                                <select asp-for="ProjectOwnerships[index].OwnerId" class="select" data-owner-select>
+                                    <option value="">Select an owner</option>
+                                    @foreach (var owner in Model.OwnerOptions)
+                                    {
+                                        <option value="@owner.OwnerId">@owner.Name</option>
+                                    }
+                                </select>
+                            }
+                            <span asp-validation-for="ProjectOwnerships[index].OwnerId" class="form-error"></span>
+                        </div>
+                        <div class="form-field">
+                            <label for="ProjectOwnerships_@(index)__OwnershipPercentage" class="form-label">Ownership</label>
+                            <div class="relative"><input asp-for="ProjectOwnerships[index].OwnershipPercentage" type="number" min="0.01" max="100" step="0.01" class="input pr-9" placeholder="0" data-owner-percentage /><span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-semibold text-slate-400">%</span></div>
+                            <span asp-validation-for="ProjectOwnerships[index].OwnershipPercentage" class="form-error"></span>
+                            <p class="text-xs text-slate-500" data-owner-available>Available for this owner: 100%</p>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm mt-0 text-red-600 hover:bg-red-50 md:mt-7" data-remove-project-owner>Remove</button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="mt-4 rounded-2xl border border-[#E5EAF1] bg-white px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span class="text-slate-500">Assigned Ownership <strong class="ml-1 text-[#0B2545]" data-assigned-ownership>0%</strong></span>
+                <span class="text-slate-500">Remaining Ownership <strong class="ml-1 text-[#0B2545]" data-remaining-ownership>100%</strong></span>
+            </div>
+            <span asp-validation-for="ProjectOwnerships" class="form-error mt-2 block"></span>
+        </div>
+
+        <div class="mt-4 hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-6 text-center text-sm text-slate-500" data-project-owner-empty>No owners are assigned to this project. Use Add Owner to create an ownership row.</div>
+
+        <template data-project-owner-template>
+            <div class="rounded-2xl border border-[#E5EAF1] bg-slate-50/60 p-4" data-project-owner-row data-existing="false">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-start">
+                    <div class="form-field">
+                        <label class="form-label" data-owner-label>Owner</label>
+                        <select class="select" data-owner-select><option value="">Select an owner</option>@foreach (var owner in Model.OwnerOptions) { <option value="@owner.OwnerId">@owner.Name</option> }</select>
+                        <span class="form-error" data-owner-validation></span>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label" data-percentage-label>Ownership</label>
+                        <div class="relative"><input type="number" min="0.01" max="100" step="0.01" class="input pr-9" placeholder="0" data-owner-percentage /><span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-semibold text-slate-400">%</span></div>
+                        <span class="form-error" data-percentage-validation></span>
+                        <p class="text-xs text-slate-500" data-owner-available>Available for this owner: 100%</p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm mt-0 text-red-600 hover:bg-red-50 md:mt-7" data-remove-project-owner>Remove</button>
+                </div>
+            </div>
+        </template>
+    }
+</section>

@@ -12,5 +12,14 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
         bool InRelations(int id);
         bool IsExist(string name);
         IEnumerable<Owner> GetAllNotDeletedIncludeProjects();
+        Task<Owner?> GetWithPortalAccountAsync(int id);
+        Task<bool> HasProjectRelationshipsAsync(int id);
+        Task<Owner?> GetPortalPortfolioAsync(string applicationUserId);
+        Task<bool> IsActivePortalUserAsync(string applicationUserId);
+        Task<bool> IsUsablePortalUserAsync(string applicationUserId);
+        Task<ProjectOwner?> GetPortalProjectOwnershipAsync(string applicationUserId, int projectId);
+        Task<IReadOnlyList<ProjectOwner>> GetPortalProjectOwnershipsAsync(
+            string applicationUserId,
+            int? projectId = null);
     }
 }

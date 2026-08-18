@@ -1,5 +1,28 @@
 # HossamFullAuth
 
+## Tailwind UI foundation
+
+The application shell is built on a reusable Tailwind CSS foundation with a responsive top navbar as the primary navigation (no permanent sidebar).
+
+- **Source styles**: `src/styles/` — `globals.css` (theme/base), `components.css` (reusable classes via `@apply`), `utilities.css` (custom utilities). Entry point is `src/styles/app.css`.
+- **Build output**: `wwwroot/css/app.css` (gitignored, generated).
+- **Reusable Razor components**: `Views/Shared/Components/` split into `Layout/` (AppShell, MainContent, Footer), `Navigation/` (TopNavbar, NavLink, NavGroup, UserMenu), `UI/` (Button, Input, Card, Badge, Modal, Dropdown, Container), and `Feedback/` (Alert, Toast, Spinner, EmptyState).
+- **Component models**: `ViewModels/UI/`.
+- **Interactions** (dropdowns, mobile menu, modals, toasts): vanilla JS in `wwwroot/js/site.js`, driven by `data-app-*` attributes.
+
+The shell is wired through `Views/Shared/_Layout.cshtml` → `Components/Layout/_MainContent` → `Components/Layout/_AppShell`. Pages can supply their own navigation by setting `ViewData["TopNavbarModel"]`.
+
+### Building Tailwind CSS
+
+Requires Node.js 20+ (an `.nvmrc` is provided):
+
+```bash
+nvm use            # selects the Node version from .nvmrc
+npm install        # first time only
+npm run tailwind:build   # one-off production build
+npm run tailwind:watch   # rebuild on change during development
+```
+
 ## Initial administrator configuration
 
 The initial administrator is intentionally not stored in `appsettings.json`. For local development, configure it with .NET user secrets:

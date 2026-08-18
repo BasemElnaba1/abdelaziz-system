@@ -1,0 +1,14 @@
+@using HossamFullAuth.Models.Enums
+@model ContractState
+@{
+    var badge = Model switch
+    {
+        ContractState.New => "bg-emerald-100 text-emerald-700",
+        ContractState.ReNew => "bg-violet-100 text-violet-700",
+        ContractState.Terminate => "bg-red-100 text-red-700",
+        ContractState.Case => "bg-orange-100 text-orange-700",
+        _ => "bg-slate-100 text-slate-600"
+    };
+    var label = Model switch { ContractState.New => "Active", ContractState.ReNew => "Renewed", ContractState.Terminate => "Terminated", ContractState.Close => "Closed", ContractState.Case => "Case", _ => Model.ToString() };
+}
+<span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold @badge">@label</span>

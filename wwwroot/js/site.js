@@ -1,7 +1,9 @@
-﻿// Navbar interactions (dropdowns, mobile menu, search). Vanilla JS, no dependencies.
+﻿// UI interactions (dropdowns, mobile menu, modals, toasts, dismissibles). Vanilla JS, no dependencies.
 
 (function () {
     'use strict';
+
+    // ---- Dropdowns ----
 
     function closeDropdown(group) {
         var trigger = group.querySelector('[data-app-toggle]');
@@ -35,30 +37,6 @@
         }
     }
 
-    document.addEventListener('click', function (event) {
-        var trigger = event.target.closest('[data-app-toggle]');
-        if (trigger) {
-            event.stopPropagation();
-            var group = trigger.closest('[data-app-dropdown]');
-            if (group) {
-                toggleDropdown(group);
-            }
-            return;
-        }
-
-        var outside = !event.target.closest('[data-app-dropdown]');
-        if (outside) {
-            closeAllDropdowns();
-        }
-    });
-
-    document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            closeAllDropdowns();
-            closeMobileMenu();
-        }
-    });
-
     // ---- Mobile menu ----
 
     var mobileToggle = document.querySelector('[data-app-mobile-toggle]');
@@ -84,6 +62,7 @@
             closeMobileMenu();
         } else {
             closeAllDropdowns();
+            closeAllModals();
             mobilePanel.classList.remove('hidden');
             mobileToggle.setAttribute('aria-expanded', 'true');
             mobileToggle.setAttribute('aria-label', 'Close navigation menu');
@@ -108,4 +87,108 @@
     } else if (typeof mq.addListener === 'function') {
         mq.addListener(handleMq);
     }
+
+    // ---- Modals ----
+
+    function openModal(modal) {
+        closeAllDropdowns();
+        closeMobileMenu();
+        modal.classList.remove('hidden');
+        var focusTarget = modal.querySelector('[autofocus]') || modal.querySelector('input, select, textarea, button');
+        if (focusTarget) {
+            focusTarget.focus();
+        }
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeModal(modal) {
+        modal.classList.add('hidden');
+        if (!document.querySelector('.modal-overlay:not(.hidden)')) {
+            document.body.classList.remove('overflow-hidden');
+        }
+    }
+
+    function closeAllModals() {
+        document.querySelectorAll('[data-app-modal]').forEach(closeModal);
+    }
+
+    // ---- Dismissibles (alerts / toasts) ----
+
+    function dismissElement(element) {
+        if (element) {
+            element.parentElement.removeChild(element);
+        }
+    }
+
+    // ---- Global click handling ----
+
+    document.addEventListener('click', function (event) {
+        var trigger = event.target.closest('[data-app-toggle]');
+        if (trigger) {
+            event.stopPropagation();
+            var group = trigger.closest('[data-app-dropdown]');
+            if (group) {
+                toggleDropdown(group);
+            }
+            return;
+        }
+
+        var opener = event.target.closest('[data-app-modal-open]');
+        if (opener) {
+            event.stopPropagation();
+            var targetId = opener.getAttribute('data-app-modal-open');
+            if (targetId) {
+                var modal = document.getElementById(targetId);
+                if (modal) {
+                    openModal(modal);
+                }
+            }
+            return;
+        }
+
+        var closer = event.target.closest('[data-app-modal-close]');
+        if (closer) {
+            event.stopPropagation();
+            closeModal(closer.closest('[data-app-modal]'));
+            return;
+        }
+
+        if (event.target.hasAttribute && event.target.hasAttribute('data-app-modal')) {
+            closeModal(event.target);
+            return;
+        }
+
+        var dismiss = event.target.closest('[data-app-dismiss]');
+        if (dismiss) {
+            dismissElement(dismiss.closest('[data-app-alert]') || dismiss.closest('[data-app-toast]') || dismiss);
+            return;
+        }
+
+        var outside = !event.target.closest('[data-app-dropdown]');
+        if (outside) {
+            closeAllDropdowns();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeAllDropdowns();
+            closeMobileMenu();
+            closeAllModals();
+        }
+    });
+
+    // ---- Toasts ----
+
+    function autoDismissToasts() {
+        document.querySelectorAll('[data-app-toast-auto]').forEach(function (toast) {
+            setTimeout(function () {
+                if (toast.parentElement) {
+                    dismissElement(toast);
+                }
+            }, 4000);
+        });
+    }
+
+    autoDismissToasts();
 })();

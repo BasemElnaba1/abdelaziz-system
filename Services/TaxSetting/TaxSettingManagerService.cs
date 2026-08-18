@@ -13,14 +13,15 @@ namespace HossamFullAuth.Services.TaxSetting
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public TaxSettingsManagerService()
+        public TaxSettingsManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public bool CreateNew(CreateTaxSettingViewModel newTaxSettings)
         {
-            if (!_unitOfWork.TaxSettingsRepository.IsDateExist(newTaxSettings.From, newTaxSettings.To))
+            if (newTaxSettings.From < newTaxSettings.To
+                && !_unitOfWork.TaxSettingsRepository.IsDateExist(newTaxSettings.From, newTaxSettings.To))
             {
                 _unitOfWork.TaxSettingsRepository.Add(newTaxSettings.TaxViewModelToModel());
                 return _unitOfWork.CommitChanges() > 0;
@@ -32,7 +33,8 @@ namespace HossamFullAuth.Services.TaxSetting
 
         public List<ViewTaxSettingViewModel> GetAllTaxSettings(int id)
         {
-            return _unitOfWork.TaxSettingsRepository.GetAllNotDeletedByOwnerId(id).Select(l => l.TaxModelToViewModel())
+            return _unitOfWork.TaxSettingsRepository.GetAllNotDeletedByOwnerId(id)
+                .OrderBy(tax => tax.From).Select(l => l.TaxModelToViewModel())
                 .ToList();
         }
 
@@ -48,17 +50,18 @@ namespace HossamFullAuth.Services.TaxSetting
 
         }
 
-        public void Edit(EditTaxSettingViewModel taxSettings)
+        public bool Edit(EditTaxSettingViewModel taxSettings)
         {
             var currentTaxSettings = _unitOfWork.TaxSettingsRepository.Get(taxSettings.Id);
+            if (currentTaxSettings == null || taxSettings.From >= taxSettings.To) return false;
             currentTaxSettings.From = taxSettings.From;
             currentTaxSettings.To = taxSettings.To;
             currentTaxSettings.UpdatedDate = DateTime.Now;
             _unitOfWork.TaxSettingsRepository.Edit(currentTaxSettings);
-            _unitOfWork.CommitChanges();
+            return _unitOfWork.CommitChanges() > 0;
         }
 
-        public ViewTaxSettingViewModel Get(int id)
+        public ViewTaxSettingViewModel? Get(int id)
         {
             return _unitOfWork.TaxSettingsRepository.Get(id)?.TaxModelToViewModel();
         }

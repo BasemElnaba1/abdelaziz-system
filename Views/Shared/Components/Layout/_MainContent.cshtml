@@ -1,0 +1,14 @@
+@{
+    Layout = "Components/Layout/_AppShell";
+}
+<main role="main" class="app-shell-main">
+    @RenderBody()
+</main>
+
+@section Styles {
+    @await RenderSectionAsync("Styles", required: false)
+}
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

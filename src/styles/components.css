@@ -1,0 +1,347 @@
+/* ============================================================
+   components.css — reusable Tailwind component classes.
+   One source of truth; pages combine these instead of
+   duplicating long class lists.
+
+   All classes are wrapped in `@layer components` so that
+   Tailwind utilities (e.g. `lg:hidden`) can override them.
+   ============================================================ */
+
+@layer components {
+
+/* ---------------- Buttons ---------------- */
+
+.btn {
+  @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600/60 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60;
+}
+
+.btn-primary {
+  @apply bg-navy-600 text-white shadow-sm shadow-navy-600/25 hover:bg-navy-700 active:bg-navy-800;
+}
+
+.btn-secondary {
+  @apply bg-slate-100 text-slate-700 hover:bg-slate-200 active:bg-slate-300;
+}
+
+.btn-outline {
+  @apply border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100;
+}
+
+.btn-ghost {
+  @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200;
+}
+
+.btn-danger {
+  @apply bg-red-600 text-white shadow-sm shadow-red-600/25 hover:bg-red-700 active:bg-red-800;
+}
+
+.btn-success {
+  @apply bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 hover:bg-emerald-700 active:bg-emerald-800;
+}
+
+.btn-sm {
+  @apply h-8 gap-1.5 rounded-lg px-3 text-xs;
+}
+
+.btn-lg {
+  @apply h-12 rounded-xl px-6 text-base;
+}
+
+.btn-icon {
+  @apply h-10 w-10 px-0;
+}
+
+/* ---------------- Forms ---------------- */
+
+.form-field {
+  @apply flex flex-col gap-1.5;
+}
+
+.form-label {
+  @apply text-sm font-medium text-slate-700;
+}
+
+.form-required {
+  @apply text-red-500;
+}
+
+.input {
+  @apply h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 transition-colors focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/30 disabled:bg-slate-50 disabled:text-slate-500;
+}
+
+.input-error {
+  @apply border-red-400 focus:border-red-500 focus:ring-red-500/30;
+}
+
+.select {
+  @apply h-10 w-full appearance-none rounded-xl border border-slate-300 bg-white px-3.5 pr-9 text-sm text-slate-900 shadow-sm transition-colors focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/30 disabled:bg-slate-50;
+}
+
+.textarea {
+  @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 transition-colors focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/30 disabled:bg-slate-50;
+}
+
+.form-hint {
+  @apply text-xs text-slate-500;
+}
+
+.form-error {
+  @apply text-xs font-medium text-red-600;
+}
+
+.checkbox {
+  @apply h-4 w-4 rounded border-slate-300 text-navy-600 focus:ring-navy-500/30;
+}
+
+/* ---------------- Cards ---------------- */
+
+.card {
+  @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+}
+
+.card-header {
+  @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4;
+}
+
+.card-title {
+  @apply text-base font-semibold text-slate-900;
+}
+
+.card-subtitle {
+  @apply text-sm text-slate-500;
+}
+
+.card-body {
+  @apply px-5 py-5;
+}
+
+.card-footer {
+  @apply flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3;
+}
+
+/* ---------------- Badges ---------------- */
+
+.badge {
+  @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+
+.badge-blue {
+  @apply bg-navy-50 text-navy-700 ring-1 ring-inset ring-navy-100;
+}
+
+.badge-green {
+  @apply bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100;
+}
+
+.badge-amber {
+  @apply bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-100;
+}
+
+.badge-red {
+  @apply bg-red-50 text-red-700 ring-1 ring-inset ring-red-100;
+}
+
+.badge-slate {
+  @apply bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200;
+}
+
+/* ---------------- Modals ---------------- */
+
+.modal-overlay {
+  @apply fixed inset-0 z-50 items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm;
+}
+
+.modal-panel {
+  @apply relative my-8 w-full max-w-lg rounded-2xl bg-white shadow-2xl;
+}
+
+.modal-header {
+  @apply flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4;
+}
+
+.modal-title {
+  @apply text-lg font-semibold text-slate-900;
+}
+
+.modal-body {
+  @apply px-6 py-5;
+}
+
+.modal-footer {
+  @apply flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-6 py-4;
+}
+
+.modal-close {
+  @apply flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600;
+}
+
+/* ---------------- Dropdowns ---------------- */
+
+.dropdown {
+  @apply relative;
+}
+
+.dropdown-panel {
+  @apply absolute right-0 top-full z-50 mt-2 min-w-48 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)];
+}
+
+.dropdown-header {
+  @apply border-b border-slate-100 px-3 py-2.5;
+}
+
+.dropdown-item {
+  @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 no-underline transition-colors hover:bg-slate-50 hover:text-slate-900;
+}
+
+.dropdown-item-danger {
+  @apply text-red-600 hover:bg-red-50 hover:text-red-700;
+}
+
+.dropdown-separator {
+  @apply my-1.5 border-t border-slate-100;
+}
+
+/* ---------------- Navbar ---------------- */
+
+.navbar {
+  @apply sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur;
+}
+
+.navbar-inner {
+  @apply mx-auto flex h-16 w-full max-w-screen-2xl items-center gap-2 px-4 sm:px-6 lg:px-8;
+}
+
+.navbar-brand {
+  @apply flex shrink-0 items-center gap-2.5 no-underline;
+}
+
+.navbar-brand-icon {
+  @apply flex shrink-0 items-center;
+}
+
+.navbar-nav {
+  @apply hidden items-center gap-0.5 lg:flex lg:flex-1 lg:justify-center xl:gap-1;
+}
+
+.nav-link {
+  @apply inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium leading-none no-underline transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600/50;
+}
+
+.nav-link-active {
+  @apply bg-navy-50 font-semibold text-navy-600 ring-1 ring-inset ring-navy-100 hover:bg-navy-100/70 hover:text-navy-600;
+}
+
+.nav-link-inactive {
+  @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+}
+
+.navbar-icon-button {
+  @apply flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200;
+}
+
+.navbar-control {
+  @apply flex h-10 items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pr-2 pl-1 text-left shadow-sm transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 sm:pr-3;
+}
+
+.navbar-avatar {
+  @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-navy-600 via-navy-700 to-navy-900 text-white shadow-sm shadow-navy-900/30;
+}
+
+/* Dashboard-only dark header adjustments for the shared user menu. */
+.dashboard-user-menu .navbar-control {
+  @apply border-white/10 bg-white/10 text-white shadow-none hover:border-white/20 hover:bg-white/15;
+}
+
+.dashboard-user-menu .navbar-avatar {
+  @apply bg-white/15 shadow-none ring-1 ring-white/15;
+}
+
+.dashboard-user-menu .navbar-control span span:first-child {
+  @apply text-white;
+}
+
+.dashboard-user-menu .navbar-control span span:last-child,
+.dashboard-user-menu .navbar-control > svg {
+  @apply text-blue-100/60;
+}
+
+/* Mobile navigation panel */
+.mobile-nav-panel {
+  @apply border-t border-slate-100 bg-white lg:hidden;
+}
+
+/* ---------------- Feedback ---------------- */
+
+.alert {
+  @apply flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm;
+}
+
+.alert-info {
+  @apply border-navy-200 bg-navy-50 text-navy-800;
+}
+
+.alert-success {
+  @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+}
+
+.alert-warning {
+  @apply border-amber-200 bg-amber-50 text-amber-800;
+}
+
+.alert-danger {
+  @apply border-red-200 bg-red-50 text-red-800;
+}
+
+.spinner {
+  @apply inline-block animate-spin rounded-full border-current border-t-transparent;
+}
+
+.toast {
+  @apply flex w-full items-start gap-3 rounded-xl border bg-white p-4 shadow-lg shadow-slate-900/5;
+}
+
+.empty-state {
+  @apply flex flex-col items-center justify-center px-6 py-16 text-center;
+}
+
+/* ---------------- Containers & layout ---------------- */
+
+.app-container {
+  @apply mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-8;
+}
+
+.app-container-narrow {
+  @apply mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8;
+}
+
+.app-shell-main {
+  @apply flex-1;
+}
+
+.app-footer {
+  @apply mt-auto border-t border-slate-200 bg-white;
+}
+
+/* ---------------- Typography ---------------- */
+
+.page-title {
+  @apply text-2xl font-bold tracking-tight text-slate-900;
+}
+
+.section-title {
+  @apply text-lg font-semibold text-slate-900;
+}
+
+.lead {
+  @apply text-base text-slate-600;
+}
+
+.link {
+  @apply font-medium text-navy-600 no-underline transition-colors hover:text-navy-700 hover:underline;
+}
+
+.code {
+  @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800;
+}
+
+}

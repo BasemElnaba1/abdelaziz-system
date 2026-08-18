@@ -8,7 +8,8 @@ namespace HossamFullAuth.Services.TaxPayment
     {
         bool CreateNew(CreateTaxPaymentViewModel newTax);
         List<ViewTaxPaymentViewModel> GetAllTaxPayments();
-        ViewTaxPaymentViewModel Get(int id);
+        ViewTaxPaymentViewModel? Get(int id);
+        ViewTaxPaymentViewModel? GetPayable(int id);
         void Edit(EditTaxPaymentViewModel taxPayment);
         bool Delete(int id);
         void Generate(ICollection<Models.Entities.Payment> resultContractPayments, int ownerId, DateTime startDate, DateTime endDate);
@@ -16,8 +17,8 @@ namespace HossamFullAuth.Services.TaxPayment
         IEnumerable<ViewTaxPaymentViewModel> GetAllTaxPaymentsNotPay();
         void PayTax(int id);
         IEnumerable<ViewTaxPaymentViewModel> GetAllTaxPaymentsByOwner(int id);
-        void AddAttachment(EditTaxPaymentViewModel viewModel,string path);
-        void Pay(EditTaxPaymentViewModel model, string mapPath);
-        void EditDate(EditTaxPaymentViewModel model);
+        bool AddAttachment(EditTaxPaymentViewModel viewModel,string path);
+        bool Pay(EditTaxPaymentViewModel model, string mapPath);
+        bool EditDate(EditTaxPaymentViewModel model);
     }
 }

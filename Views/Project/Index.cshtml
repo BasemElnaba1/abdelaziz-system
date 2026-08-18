@@ -1,0 +1,139 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.Security
+@using HossamFullAuth.ViewModels.Project
+@model ProjectIndexViewModel
+@{
+    ViewData["Title"] = "Properties";
+    ViewData["HideTopNavbar"] = true;
+    var properties = Model.Projects;
+    var canAddProperties = User.IsInRole(ApplicationRoles.Admin) || User.IsInRole(ApplicationRoles.Employee);
+}
+
+@await Html.PartialAsync("Components/_PropertyPageHeader")
+
+<main class="min-h-full bg-[#F7F9FC]">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-blue-700">Portfolio</p>
+                <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0B2545]">Properties</h1>
+                <p class="mt-2 text-sm text-slate-500">Manage all properties and real estate assets.</p>
+            </div>
+            @if (canAddProperties)
+            {
+                <a asp-action="Create" class="btn btn-primary h-11 px-5 no-underline">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+                    Add Property
+                </a>
+            }
+        </div>
+
+        @if (properties.Count == 0)
+        {
+            <section class="mt-8 rounded-[20px] border border-[#E5EAF1] bg-white px-6 py-16 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B2545]">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-7 w-7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M5.25 21V5.25A2.25 2.25 0 0 1 7.5 3h6.75a2.25 2.25 0 0 1 2.25 2.25V21" /></svg>
+                </span>
+                <h2 class="mt-5 text-lg font-bold text-[#0B2545]">No properties found.</h2>
+                <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">Create your first property to start managing units, tenants, and contracts.</p>
+                @if (canAddProperties)
+                {
+                    <a asp-action="Create" class="btn btn-primary mt-6 no-underline">Add Property</a>
+                }
+            </section>
+        }
+        else
+        {
+            <section class="mt-8 rounded-[20px] border border-[#E5EAF1] bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-5" aria-label="Property filters">
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(280px,1fr)_repeat(3,minmax(150px,auto))_auto]">
+                    <label class="relative block">
+                        <span class="sr-only">Search properties</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.2-5.2m0 0A7.5 7.5 0 1 0 5.2 5.2a7.5 7.5 0 0 0 10.6 10.6Z" /></svg>
+                        <input id="propertySearch" type="search" class="input h-11 pl-11" placeholder="Search properties..." />
+                    </label>
+                    <select id="propertyTypeFilter" class="select h-11" aria-label="Filter by property type">
+                        <option value="">All property types</option>
+                        @foreach (var type in Enum.GetValues<TypeOfProject>()) { <option value="@type">@type</option> }
+                    </select>
+                    <select id="propertyLocationFilter" class="select h-11" aria-label="Filter by city or location">
+                        <option value="">All locations</option>
+                        @foreach (var location in Model.Locations) { <option value="@location">@location</option> }
+                    </select>
+                    <select id="propertyAvailabilityFilter" class="select h-11" aria-label="Filter by availability">
+                        <option value="">All availability</option>
+                        <option value="available">Available</option>
+                        <option value="configured">Configured</option>
+                    </select>
+                    <button id="resetPropertyFilters" type="button" class="btn btn-ghost h-11">Reset</button>
+                </div>
+                <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+                    <p id="propertyResultCount" class="text-sm text-slate-500">@properties.Count properties</p>
+                    <div class="flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Property view">
+                        <button type="button" data-property-view="cards" class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#0B2545] shadow-sm">Cards</button>
+                        <button type="button" data-property-view="list" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500">List</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="propertyCards" class="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label="Property cards">
+                @foreach (var property in properties) { @await Html.PartialAsync("Components/_PropertyCard", property) }
+            </section>
+
+            <section id="propertyList" class="mt-6 hidden overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-label="Property list">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-240 text-left">
+                        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-6 py-4">Property</th><th class="px-4 py-4">Code</th><th class="px-4 py-4">Type</th><th class="px-4 py-4">Location</th><th class="px-4 py-4">Units</th><th class="px-4 py-4">Setup</th><th class="px-6 py-4 text-right">Actions</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach (var property in properties)
+                            {
+                                <tr class="property-item transition-colors hover:bg-slate-50" data-search="@($"{property.Name} {property.PRPNo} {property.Address} {property.Emirates} {property.TypeOfProject} {property.Owner?.Name}".ToLowerInvariant())" data-type="@property.TypeOfProject" data-location="@property.Emirates" data-availability="@(property.RemainingUnits > 0 ? "available" : "configured")">
+                                    <td class="px-6 py-4"><div class="flex items-center gap-3"><span class="flex h-10 w-12 items-center justify-center rounded-lg bg-blue-50 text-[#0B2545]"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" d="M4 21h16M6 21V6l6-3 6 3v15" /></svg></span><div><p class="font-semibold text-slate-800">@property.Name</p><p class="text-xs text-slate-400">@(property.Owner?.Name ?? "No owner")</p></div></div></td>
+                                    <td class="px-4 py-4 text-sm text-slate-500">@(string.IsNullOrWhiteSpace(property.PRPNo) ? "—" : property.PRPNo)</td>
+                                    <td class="px-4 py-4 text-sm text-slate-600">@property.TypeOfProject</td>
+                                    <td class="px-4 py-4 text-sm text-slate-500">@property.Emirates</td>
+                                    <td class="px-4 py-4 text-sm font-semibold text-slate-700">@property.UnitsCount / @property.NoofUnits</td>
+                                    <td class="px-4 py-4">@await Html.PartialAsync("Components/_PropertyStatusBadge", property.RemainingUnits)</td>
+                                    <td class="px-6 py-4"><div class="flex justify-end gap-1"><a asp-action="Get" asp-route-id="@property.Id" class="btn btn-ghost btn-sm no-underline">View</a><a asp-action="Edit" asp-route-id="@property.Id" class="btn btn-ghost btn-sm no-underline">Edit</a><a asp-action="Delete" asp-route-id="@property.Id" class="btn btn-ghost btn-sm text-red-600 no-underline hover:bg-red-50">Delete</a></div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div id="propertyNoResults" class="mt-6 hidden rounded-[20px] border border-[#E5EAF1] bg-white px-6 py-12 text-center"><h2 class="font-bold text-[#0B2545]">No properties found.</h2><p class="mt-2 text-sm text-slate-500">Try changing or resetting your filters.</p></div>
+        }
+    </div>
+</main>
+
+@if (properties.Count > 0)
+{
+<script>
+    (function () {
+        var search = document.getElementById('propertySearch');
+        var type = document.getElementById('propertyTypeFilter');
+        var location = document.getElementById('propertyLocationFilter');
+        var availability = document.getElementById('propertyAvailabilityFilter');
+        var cards = document.getElementById('propertyCards');
+        var list = document.getElementById('propertyList');
+        var noResults = document.getElementById('propertyNoResults');
+        var count = document.getElementById('propertyResultCount');
+
+        function applyFilters() {
+            var visibleIds = new Set();
+            cards.querySelectorAll('.property-item').forEach(function (item, index) {
+                var matches = item.dataset.search.includes(search.value.trim().toLowerCase()) && (!type.value || item.dataset.type === type.value) && (!location.value || item.dataset.location === location.value) && (!availability.value || item.dataset.availability === availability.value);
+                item.classList.toggle('hidden', !matches);
+                if (matches) visibleIds.add(index);
+            });
+            list.querySelectorAll('.property-item').forEach(function (item, index) { item.classList.toggle('hidden', !visibleIds.has(index)); });
+            count.textContent = visibleIds.size + (visibleIds.size === 1 ? ' property' : ' properties');
+            noResults.classList.toggle('hidden', visibleIds.size !== 0);
+        }
+
+        [search, type, location, availability].forEach(function (control) { control.addEventListener(control === search ? 'input' : 'change', applyFilters); });
+        document.getElementById('resetPropertyFilters').addEventListener('click', function () { search.value = ''; type.value = ''; location.value = ''; availability.value = ''; applyFilters(); });
+        document.querySelectorAll('[data-property-view]').forEach(function (button) { button.addEventListener('click', function () { var showCards = button.dataset.propertyView === 'cards'; cards.classList.toggle('hidden', !showCards); list.classList.toggle('hidden', showCards); document.querySelectorAll('[data-property-view]').forEach(function (item) { item.classList.toggle('bg-white', item === button); item.classList.toggle('shadow-sm', item === button); item.classList.toggle('text-[#0B2545]', item === button); item.classList.toggle('text-slate-500', item !== button); }); }); });
+    }());
+</script>
+}

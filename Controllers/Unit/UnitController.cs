@@ -1,44 +1,41 @@
-﻿using System.Linq;
-using HossamFullAuth .Services.Unit;
+﻿using HossamFullAuth .Services.Unit;
 using HossamFullAuth .ViewModels.Unit;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
 
 namespace HossamFullAuth .Controllers.Unit
 {
-    [Authorize]
+    [Authorize(Roles = RoleName.All)]
     public class UnitController : Controller
     {
         private readonly IUnitManagerService _unitManagerService;
 
-        public UnitController()
+        public UnitController(IUnitManagerService unitManagerService)
         {
-            _unitManagerService = new UnitManagerService();
+            _unitManagerService = unitManagerService;
         }
 
         #region Actions
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Index()
+        public ActionResult Index(int? propertyId)
         {
-
-            return View();
+            var model = _unitManagerService.BuildIndexViewModel(propertyId);
+            return model == null ? RedirectToAction("Index") : View(model);
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Create()
+        public ActionResult Create(int? propertyId)
         {
-
-            var projects = _unitManagerService.GetAllProjects();
-            if (projects.Count > 0)
+            var model = _unitManagerService.BuildCreateViewModel(propertyId);
+            if (model == null)
             {
-                ViewBag.projects = new SelectList(projects, "Id", "Name");
-                return View();
+                return RedirectToRoute(new {controller = "Project", action = "Create"});
             }
 
-            return RedirectToRoute(new {controller = "Project", action = "Create"});
+            return View(model);
 
         }
 
@@ -49,12 +46,16 @@ namespace HossamFullAuth .Controllers.Unit
         {
             if (ModelState.IsValid)
             {
-                unit.State = Models.Enums.UnitState.Vacant;
-                _unitManagerService.CreateNew(unit);
-                return RedirectToAction("Index");
+                var result = _unitManagerService.CreateNew(unit);
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Index", new {propertyId = unit.ProjectId});
+                }
+
+                AddOperationErrors(result);
             }
 
-            ViewBag.projects = new SelectList(_unitManagerService.GetAllProjects(), "Id", "Name");
+            _unitManagerService.PrepareCreateViewModel(unit);
             return View(unit);
 
         }
@@ -83,10 +84,16 @@ namespace HossamFullAuth .Controllers.Unit
 
             if (ModelState.IsValid)
             {
-                _unitManagerService.Edit(unit);
-                return RedirectToAction("Index");
+                var result = _unitManagerService.Edit(unit);
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Get", new {id = unit.Id});
+                }
+
+                AddOperationErrors(result);
             }
 
+            unit.Project = _unitManagerService.Get(unit.Id)?.Project;
             return View(unit);
 
         }
@@ -109,9 +116,35 @@ namespace HossamFullAuth .Controllers.Unit
         [Authorize(Roles = RoleName.All)]
         public ActionResult Delete(int id)
         {
+            var unit = _unitManagerService.Get(id);
+            if (unit != null)
+            {
+                return View(unit);
+            }
 
-            _unitManagerService.Delete(id);
-            return RedirectToAction("Index");
+            return RedirectToAction("Index", "Project");
+        }
+
+        [HttpPost]
+        [ActionName("Delete")]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public ActionResult DeleteConfirmed(int id)
+        {
+            var unit = _unitManagerService.Get(id);
+            if (unit == null)
+            {
+                return RedirectToAction("Index", "Project");
+            }
+
+            if (_unitManagerService.Delete(id))
+            {
+                return RedirectToAction("Index", new {propertyId = unit.ProjectId});
+            }
+
+            ModelState.AddModelError(string.Empty,
+                "This unit cannot be deleted while it is occupied or has linked records.");
+            return View("Delete", unit);
 
         }
 
@@ -140,16 +173,15 @@ namespace HossamFullAuth .Controllers.Unit
                 return PartialView("UnitHistory", _unitManagerService.GetUnitHistory(id));
             }
 
-            return null;
+            return NotFound();
         }
         [HttpGet]
         public ActionResult GetProjectDetails()
         {
-            var owners = _unitManagerService.GetAllOwners();
-            ViewBag.owners = new SelectList(owners, "Id", "Name");
-            ViewBag.projects = new SelectList(_unitManagerService.GetAllProjects(), "Id", "Name");
-            ViewBag.bankAccounts= new SelectList(_unitManagerService.GetBankAccountsByOwnersId(owners.FirstOrDefault().Id),
-                "Id", "AccountName");
+            var options = _unitManagerService.BuildProjectDetailsOptions();
+            ViewBag.owners = new SelectList(options.Owners, "Id", "Name");
+            ViewBag.projects = new SelectList(options.Projects, "Id", "Name");
+            ViewBag.bankAccounts = new SelectList(options.BankAccounts, "Id", "AccountName");
             return PartialView("_ProjectDetailsPartialView");
         }
 
@@ -162,5 +194,13 @@ namespace HossamFullAuth .Controllers.Unit
         }
 
         #endregion
+
+        private void AddOperationErrors(UnitOperationResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+        }
     }
 }

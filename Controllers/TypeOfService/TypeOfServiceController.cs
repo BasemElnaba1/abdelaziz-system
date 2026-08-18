@@ -13,13 +13,9 @@ namespace HossamFullAuth .Controllers.TypeOfSupplier
     public class TypeOfServiceController : Controller
     {
         private readonly ITypeOfServiceManagerService _TypeOfService;
-        private readonly ISupplierServiceManagerService SupplierServiceManagerService;
-
-
-        public TypeOfServiceController()
+        public TypeOfServiceController(ITypeOfServiceManagerService typeOfService)
         {
-            _TypeOfService = new TypeOfServiceManagerService();
-            SupplierServiceManagerService = new SupplierServiceManagerService();
+            _TypeOfService = typeOfService;
         }
 
         public ActionResult Index()
@@ -51,8 +47,7 @@ namespace HossamFullAuth .Controllers.TypeOfSupplier
         [HttpGet]
         public ActionResult Delete(int id)
         {
-            SupplierServiceManagerService.DeleteListForTypeOfService(id);
-            _TypeOfService.Delete(id);
+            _TypeOfService.DeleteWithSupplierLinks(id);
             return RedirectToAction("index");
         }
 

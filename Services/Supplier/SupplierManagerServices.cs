@@ -10,9 +10,9 @@ namespace HossamFullAuth.Services.Supplier
     public class SupplierManagerServices : ISupplierManagerServices
     {
         private   readonly IUnitOfWork _unitOfWork;
-        public SupplierManagerServices()
+        public SupplierManagerServices(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
         public Models.Entities.Supplier CreateNew(CreateSupplierViewModel newSupplier)
         {
@@ -31,6 +31,23 @@ namespace HossamFullAuth.Services.Supplier
             var retSupplier = _unitOfWork.SupplierRepository.Add(supplier);
             _unitOfWork.CommitChanges();
             return retSupplier;
+        }
+
+        public Models.Entities.Supplier CreateWithServices(CreateSupplierViewModel model)
+        {
+            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var supplier = CreateNew(model);
+            foreach (var service in model.SupplierServices)
+            {
+                _unitOfWork.SupplierServiceRepository.Add(new Models.Entities.SupplierServices
+                {
+                    SupplierId = supplier.Id,
+                    TypeOfServiceId = service.TypeOfServiceId
+                });
+            }
+            _unitOfWork.CommitChanges();
+            transaction.Commit();
+            return supplier;
         }
 
         public bool Delete(int id)
@@ -62,6 +79,45 @@ namespace HossamFullAuth.Services.Supplier
             currentSupplier.BankName = supplier.BankName;
             //currentSupplier.TypeOfServiceId = supplier.TypeOfServiceId;
             _unitOfWork.CommitChanges();
+        }
+
+        public bool EditWithServices(EditSupplierViewModel supplier)
+        {
+            if (!_unitOfWork.SupplierRepository.IsExist(supplier.Id)) return false;
+            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            _unitOfWork.SupplierServiceRepository.DeleteListForSupplier(supplier.Id);
+            foreach (var service in supplier.SupplierServices)
+            {
+                _unitOfWork.SupplierServiceRepository.Add(new Models.Entities.SupplierServices
+                {
+                    SupplierId = supplier.Id,
+                    TypeOfServiceId = service.TypeOfServiceId
+                });
+            }
+            Edit(supplier);
+            transaction.Commit();
+            return true;
+        }
+
+        public bool DeleteWithServices(int id)
+        {
+            var inUse = _unitOfWork.SupplierContractRepository.GetAllForSupplier(id).Any()
+                        || _unitOfWork.RequestRepository.GetAllForSupplier(id).Any();
+            if (inUse || !_unitOfWork.SupplierRepository.IsExist(id)) return false;
+            _unitOfWork.SupplierServiceRepository.DeleteListForSupplier(id);
+            _unitOfWork.SupplierRepository.Remove(id);
+            _unitOfWork.CommitChanges();
+            return true;
+        }
+
+        public List<ViewModels.TypeOfService.ViewTypeOfServiceViewModel> GetServiceOptions()
+        {
+            return _unitOfWork.TypeOfService.GetAllNotDeleted()
+                .Select(service => new ViewModels.TypeOfService.ViewTypeOfServiceViewModel
+                {
+                    Id = service.Id,
+                    Name = service.Name
+                }).ToList();
         }
 
         public ViewSupplierViewModel Get(int id)

@@ -1,7 +1,5 @@
-﻿using System.Linq;
-using Microsoft.AspNetCore.Mvc; 
+﻿using Microsoft.AspNetCore.Mvc;
 using HossamFullAuth .Models;
-using HossamFullAuth .Services.Contract;
 using HossamFullAuth .Services.MultiUnit;
 using HossamFullAuth .ViewModels.MultiUnit;
 
@@ -11,12 +9,10 @@ namespace HossamFullAuth .Controllers.Contract
     public class MultiUnitController : Controller
     {
         private readonly IMultiUnitManagerService _multiUnitManagerService;
-        private readonly IContractManagerService _contractManagerService;
 
-        public MultiUnitController()
+        public MultiUnitController(IMultiUnitManagerService multiUnitManagerService)
         {
-            _multiUnitManagerService = new MultiUnitManagerService();
-            _contractManagerService=new ContractManagerService();
+            _multiUnitManagerService = multiUnitManagerService;
         }
 
         #region Action
@@ -25,17 +21,8 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult Add(int contractId)
         {
-            var projectHavingEmptyUnits = _contractManagerService.GetAllProjectHavingEmptyUnits().ToList();
-
-            ViewBag.projects = new SelectList(projectHavingEmptyUnits, "Id", "Name",
-                // ReSharper disable once PossibleNullReferenceException
-                projectHavingEmptyUnits.FirstOrDefault().Id);
-            ViewBag.units =
-                new SelectList(
-                    // ReSharper disable once PossibleNullReferenceException
-                    _contractManagerService.GetAllEmptyUnit(projectHavingEmptyUnits.FirstOrDefault().Id),
-                    "Id", "Name");
-            return View(new ViewMultiUnitViewModel(){ContractId = contractId});
+            var model = _multiUnitManagerService.BuildAddViewModel(contractId);
+            return model == null ? NotFound() : View(model);
         }
 
         [HttpPost]
@@ -45,21 +32,20 @@ namespace HossamFullAuth .Controllers.Contract
         {
             if (ModelState.IsValid)
             {
-                _multiUnitManagerService.CreateNew(viewModel);
-                return RedirectToAction("ContractMultiUnit", "Contract", new {id = viewModel.ContractId});
+                var result = _multiUnitManagerService.CreateNew(viewModel);
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("ContractMultiUnit", "Contract", new {id = result.ContractId});
+                }
+
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(error.Field, error.Message);
+                }
 
             }
 
-            var projectHavingEmptyUnits = _contractManagerService.GetAllProjectHavingEmptyUnits().ToList();
-
-            ViewBag.projects = new SelectList(projectHavingEmptyUnits, "Id", "Name",
-                // ReSharper disable once PossibleNullReferenceException
-                projectHavingEmptyUnits.FirstOrDefault().Id);
-            ViewBag.units =
-                new SelectList(
-                    // ReSharper disable once PossibleNullReferenceException
-                    _contractManagerService.GetAllEmptyUnit(projectHavingEmptyUnits.FirstOrDefault().Id),
-                    "Id", "Name");
+            _multiUnitManagerService.PrepareAddViewModel(viewModel);
             return View(viewModel);
         }
 
@@ -67,8 +53,11 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult Remove(int id, int contractId)
         {
-            _multiUnitManagerService.Delete(id);
-            return RedirectToAction("ContractMultiUnit", "Contract", new {id = contractId});
+            var result = _multiUnitManagerService.Delete(id);
+            return RedirectToAction("ContractMultiUnit", "Contract", new
+            {
+                id = result.ContractId ?? contractId
+            });
         }
 
         #endregion

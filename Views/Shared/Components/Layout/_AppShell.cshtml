@@ -1,0 +1,51 @@
+@using HossamFullAuth.ViewModels.UI
+@{
+    Layout = null;
+
+    var pageTitle = (string?)ViewData["Title"] ?? string.Empty;
+    var appName = "EstatePro";
+    var hideTopNavbar = ViewData["HideTopNavbar"] as bool? ?? false;
+
+    var navbarModel = ViewData["TopNavbarModel"] as TopNavbarModel
+                      ?? new TopNavbarModel
+                      {
+                          BrandTitle = appName,
+                          BrandSubtitle = "Management",
+                          NavItems =
+                          [
+                              new NavLinkItem { Label = "Home", Controller = "Home", Action = "Index" },
+                              new NavLinkItem { Label = "Privacy", Controller = "Home", Action = "Privacy" },
+                          ],
+                      };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(string.IsNullOrEmpty(pageTitle) ? appName : $"{pageTitle} - {navbarModel.BrandTitle}")</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/HossamFullAuth.styles.css" asp-append-version="true" />
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="flex min-h-screen flex-col">
+    @if (!hideTopNavbar)
+    {
+        @await Html.PartialAsync("Components/Navigation/_TopNavbar", navbarModel)
+    }
+
+    @RenderBody()
+
+    @await Html.PartialAsync("Components/Layout/_Footer", new FooterModel { Brand = navbarModel.BrandTitle })
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

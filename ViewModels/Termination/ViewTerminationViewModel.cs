@@ -13,41 +13,41 @@ namespace HossamFullAuth.ViewModels.Termination
 
         //
         [Display(Name = "Tawtheeq Attachment")]
-        public string Tawtheeq { get; set; }
+        public string? Tawtheeq { get; set; }
 
         //
         [Display(Name = "Tawtheeq Attachment")]
-        public HttpPostedFileBase TawtheeqAttachment { get; set; }
+        public HttpPostedFileBase? TawtheeqAttachment { get; set; }
 
         //
-        [Display(Name = "Letter Attachment")] public string Letter { get; set; }
+        [Display(Name = "Letter Attachment")] public string? Letter { get; set; }
 
         //
-        [Display(Name = "Letter Attachment")] public HttpPostedFileBase LetterAttachment { get; set; }
-
-        //
-        [Display(Name = "ADDC Attachment")]
-        // ReSharper disable once IdentifierTypo
-        // ReSharper disable once InconsistentNaming
-        public string ADDC { get; set; }
+        [Display(Name = "Letter Attachment")] public HttpPostedFileBase? LetterAttachment { get; set; }
 
         //
         [Display(Name = "ADDC Attachment")]
         // ReSharper disable once IdentifierTypo
         // ReSharper disable once InconsistentNaming
-        public HttpPostedFileBase ADDCAttachment { get; set; }
+        public string? ADDC { get; set; }
+
+        //
+        [Display(Name = "ADDC Attachment")]
+        // ReSharper disable once IdentifierTypo
+        // ReSharper disable once InconsistentNaming
+        public HttpPostedFileBase? ADDCAttachment { get; set; }
 
         //
         [Display(Name = "Payment Approval Attachment")]
-        public string PaymentApproval { get; set; }
+        public string? PaymentApproval { get; set; }
 
         //
         [Display(Name = "Payment Approval Attachment")]
-        public HttpPostedFileBase PaymentApprovalAttachment { get; set; }
+        public HttpPostedFileBase? PaymentApprovalAttachment { get; set; }
 
         //
         [Display(Name = "Termination Details")]
-        public string TerminationDetails { get; set; }
+        public string? TerminationDetails { get; set; }
 
         //
         [Display(Name = "Termination Date")]
@@ -62,7 +62,7 @@ namespace HossamFullAuth.ViewModels.Termination
         [Display(Name = "Contract")] public int ContractId { get; set; }
 
         //
-        [Display(Name = "Contract")] public ViewContractViewModel Contract { get; set; }
+        [Display(Name = "Contract")] public ViewContractViewModel? Contract { get; set; }
         [Display(Name = "Refunds")] public ICollection<ViewRefundsViewModel> Refunds { get; set; }
 
         public ViewTerminationViewModel()

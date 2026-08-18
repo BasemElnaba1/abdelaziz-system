@@ -1,0 +1,13 @@
+<script>
+    (function () {
+        var type = document.getElementById('tenantType');
+        if (!type) return;
+        function updateFields() {
+            var person = type.value === '1';
+            document.querySelectorAll('[data-person-fields]').forEach(function (el) { el.classList.toggle('hidden', !person); });
+            document.querySelectorAll('[data-company-fields]').forEach(function (el) { el.classList.toggle('hidden', person); });
+        }
+        type.addEventListener('change', updateFields);
+        updateFields();
+    }());
+</script>

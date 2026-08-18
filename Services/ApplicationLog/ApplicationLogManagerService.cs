@@ -12,9 +12,9 @@ namespace HossamFullAuth.Services.ApplicationLog
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public ApplicationLogManagerService()
+        public ApplicationLogManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public bool CreateNew(CreateApplicationLogViewModel newApplicationLog)

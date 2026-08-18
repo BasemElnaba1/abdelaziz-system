@@ -1,0 +1,22 @@
+@using HossamFullAuth.ViewModels.Unit
+@model IReadOnlyList<ViewUnitViewModel>
+
+<div class="overflow-x-auto">
+    <table class="w-full min-w-205 text-left">
+        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-6 py-4">Unit</th><th class="px-4 py-4">Type</th><th class="px-4 py-4">Floor</th><th class="px-4 py-4">Rooms</th><th class="px-4 py-4">Municipality No.</th><th class="px-4 py-4">Status</th><th class="px-6 py-4 text-right">Actions</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            @foreach (var unit in Model)
+            {
+                <tr class="unit-row transition-colors hover:bg-slate-50/70" data-search="@($"{unit.Name} {unit.PremiseNo} {unit.FloorNo} {unit.TawtheeqNo} {unit.Project?.Name}".ToLowerInvariant())" data-property="@unit.ProjectId" data-status="@unit.State" data-type="@unit.TypeOfUnit" data-floor="@unit.FloorNo.ToLowerInvariant()">
+                    <td class="px-6 py-4"><div><p class="font-semibold text-slate-800">@unit.Name</p><p class="mt-0.5 text-xs text-slate-400">@unit.PremiseNo@if (unit.Project != null) { <span> · @unit.Project.Name</span> }</p></div></td>
+                    <td class="px-4 py-4 text-sm text-slate-600">@unit.TypeOfUnit</td>
+                    <td class="px-4 py-4 text-sm text-slate-600">@unit.FloorNo</td>
+                    <td class="px-4 py-4 text-sm text-slate-600">@unit.NumberOfRooms</td>
+                    <td class="px-4 py-4 text-sm text-slate-500">@unit.TawtheeqNo</td>
+                    <td class="px-4 py-4">@await Html.PartialAsync("Components/_UnitStatusBadge", unit.State)</td>
+                    <td class="px-6 py-4"><div class="flex justify-end gap-1"><a asp-action="Get" asp-route-id="@unit.Id" class="btn btn-ghost btn-sm no-underline">View</a><a asp-action="Edit" asp-route-id="@unit.Id" class="btn btn-ghost btn-sm no-underline">Edit</a><a asp-action="Delete" asp-route-id="@unit.Id" class="btn btn-ghost btn-sm text-red-600 no-underline hover:bg-red-50">Delete</a></div></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

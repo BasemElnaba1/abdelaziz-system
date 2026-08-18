@@ -11,13 +11,11 @@ namespace HossamFullAuth .Controllers.Installment
     [Authorize]
     public class InstallmentController : Controller
     {
-        private readonly IBankAccountServiceManager _bankAccountServiceManager;
         private readonly IInstallmentManagerService _installmentManagerService;
 
-        public InstallmentController()
+        public InstallmentController(IInstallmentManagerService installmentManagerService)
         {
-            _installmentManagerService = new InstallmentManagerService();
-            _bankAccountServiceManager = new BankAccountServiceManager();
+            _installmentManagerService = installmentManagerService;
         }
 
         #region Actions
@@ -26,7 +24,6 @@ namespace HossamFullAuth .Controllers.Installment
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index()
         {
-            ViewBag.accounts = _bankAccountServiceManager.GetAllAccountsIncludeOwner();
             return View(_installmentManagerService.GetAllInstallments());
         }
 
@@ -47,16 +44,8 @@ namespace HossamFullAuth .Controllers.Installment
         [Authorize(Roles = RoleName.All)]
         public ActionResult Edit(int id)
         {
-            var obj = _installmentManagerService.GetIncludeAll(id);
-            if (obj != null && obj.State == InstallmentState.Clear)
-            {
-                ViewBag.bankAccounts =
-                    new SelectList(_bankAccountServiceManager.GetAllAccountsByOwnerId(obj.Investment.OwnerId), "Id",
-                        "AccountName", obj.BankAccountsId);
-                return View(obj);
-            }
-
-            return RedirectToAction("Index");
+            var model = _installmentManagerService.GetForEdit(id);
+            return model == null ? RedirectToAction("Index") : View(model);
         }
 
         [HttpPost]
@@ -64,9 +53,8 @@ namespace HossamFullAuth .Controllers.Installment
         [ValidateAntiForgeryToken]
         public ActionResult Edit(ViewInstallmentViewModel installment)
         {
-            if (ModelState.IsValid && _installmentManagerService.Check(installment.Id, installment.BankAccountsId))
+            if (ModelState.IsValid && _installmentManagerService.Edit(installment, Server.MapPath("~/Attachments/Investment")))
             {
-                _installmentManagerService.Edit(installment, Server.MapPath("~/Attachments/Investment"));
                 return RedirectToAction("Get", new { id = installment.Id });
             }
 
@@ -77,16 +65,8 @@ namespace HossamFullAuth .Controllers.Installment
         [Authorize(Roles = RoleName.All)]
         public ActionResult Pay(int id)
         {
-            var obj = _installmentManagerService.GetIncludeAll(id);
-            if (obj != null && obj.State == InstallmentState.Pending)
-            {
-                ViewBag.bankAccounts =
-                    new SelectList(_bankAccountServiceManager.GetAllAccountsByOwnerId(obj.Investment.OwnerId), "Id",
-                        "AccountName", obj.BankAccountsId);
-                return View(obj);
-            }
-
-            return RedirectToAction("Index");
+            var model = _installmentManagerService.GetForPayment(id);
+            return model == null ? RedirectToAction("Index") : View(model);
         }
 
         [HttpPost]
@@ -94,9 +74,8 @@ namespace HossamFullAuth .Controllers.Installment
         [ValidateAntiForgeryToken]
         public ActionResult Pay(ViewInstallmentViewModel installment)
         {
-            if (ModelState.IsValid && _installmentManagerService.Check(installment.Id, installment.BankAccountsId))
+            if (ModelState.IsValid && _installmentManagerService.Pay(installment, Server.MapPath("~/Attachments/Investment")))
             {
-                _installmentManagerService.Pay(installment, Server.MapPath("~/Attachments/Investment"));
                 return RedirectToAction("Get", new {id = installment.Id});
             }
 

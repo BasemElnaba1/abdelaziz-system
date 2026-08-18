@@ -1,0 +1,74 @@
+@using HossamFullAuth.ViewModels.Owner
+@model ViewOwnerViewModel
+
+<div asp-validation-summary="All" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden"></div>
+<input asp-for="Id" type="hidden" />
+
+<section class="border-b border-slate-100 pb-8" aria-labelledby="owner-basic-title">
+    <div class="mb-5">
+        <h2 id="owner-basic-title" class="text-base font-bold text-[#0B2545]">Basic Information</h2>
+        <p class="mt-1 text-sm text-slate-500">The owner name and registered tax reference.</p>
+    </div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field md:col-span-2">
+            <label asp-for="Name" class="form-label">Owner Name <span class="form-required">*</span></label>
+            <input asp-for="Name" class="input" placeholder="Enter the owner name" autofocus />
+            <span asp-validation-for="Name" class="form-error"></span>
+        </div>
+        <div class="form-field md:col-span-2">
+            <label asp-for="TrnNo" class="form-label">TRN Number <span class="form-required">*</span></label>
+            <input asp-for="TrnNo" class="input" placeholder="Enter the tax registration number" />
+            <span asp-validation-for="TrnNo" class="form-error"></span>
+        </div>
+    </div>
+</section>
+
+<section class="border-b border-slate-100 py-8" aria-labelledby="owner-contact-title">
+    <div class="mb-5">
+        <h2 id="owner-contact-title" class="text-base font-bold text-[#0B2545]">Contact Information</h2>
+        <p class="mt-1 text-sm text-slate-500">Primary and office contact numbers for this owner.</p>
+    </div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field">
+            <label asp-for="PhoneNumber" class="form-label">Phone Number <span class="form-required">*</span></label>
+            <input asp-for="PhoneNumber" type="tel" class="input" placeholder="Enter a phone number" />
+            <span asp-validation-for="PhoneNumber" class="form-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="OfficeNumber" class="form-label">Office Number <span class="form-required">*</span></label>
+            <input asp-for="OfficeNumber" type="tel" class="input" placeholder="Enter an office number" />
+            <span asp-validation-for="OfficeNumber" class="form-error"></span>
+        </div>
+    </div>
+</section>
+
+<section class="border-b border-slate-100 py-8" aria-labelledby="owner-address-title">
+    <div class="mb-5">
+        <h2 id="owner-address-title" class="text-base font-bold text-[#0B2545]">Address</h2>
+        <p class="mt-1 text-sm text-slate-500">The owner’s registered or correspondence address.</p>
+    </div>
+    <div class="form-field">
+        <label asp-for="Address" class="form-label">Address <span class="form-required">*</span></label>
+        <textarea asp-for="Address" class="textarea min-h-28" rows="4" placeholder="Enter the full address"></textarea>
+        <span asp-validation-for="Address" class="form-error"></span>
+    </div>
+</section>
+
+<section class="border-b border-slate-100 py-8" aria-labelledby="owner-portal-title">
+    <div class="mb-5">
+        <h2 id="owner-portal-title" class="text-base font-bold text-[#0B2545]">Owner Portal Access</h2>
+        <p class="mt-1 text-sm text-slate-500">Allow this owner to securely access and track their real estate portfolio.</p>
+    </div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 md:items-end">
+        <div class="form-field">
+            <label asp-for="PortalEmail" class="form-label">Portal Email</label>
+            <input asp-for="PortalEmail" type="email" autocomplete="email" class="input" placeholder="owner@example.com" />
+            <span asp-validation-for="PortalEmail" class="form-error"></span>
+            <p class="form-hint">When portal access is enabled, this becomes the Identity login email and a secure activation link is generated after saving.</p>
+        </div>
+        <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-[#E5EAF1] bg-slate-50 px-4 py-3">
+            <input asp-for="EnablePortalAccess" class="checkbox mt-0.5" />
+            <span><span class="block text-sm font-semibold text-slate-700">Enable Portal Access</span><span class="mt-1 block text-xs leading-5 text-slate-500">Create or enable the linked Owner Identity account.</span></span>
+        </label>
+    </div>
+</section>

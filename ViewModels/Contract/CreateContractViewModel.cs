@@ -7,9 +7,9 @@ namespace HossamFullAuth.ViewModels.Contract
     {
         [Display(Name = "Sign Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase SignAttachment { get; set; }
+        public HttpPostedFileBase? SignAttachment { get; set; }
         [Display(Name = "Tawtheeq Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase TawtheeqAttachment { get; set; }
+        public HttpPostedFileBase? TawtheeqAttachment { get; set; }
     }
 }

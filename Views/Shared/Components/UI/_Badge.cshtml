@@ -1,0 +1,8 @@
+@model HossamFullAuth.ViewModels.UI.BadgeModel
+<span class="badge badge-@Model.Variant @Model.Class">
+    @if (!string.IsNullOrWhiteSpace(Model.Icon))
+    {
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-3 w-3" aria-hidden="true">@Html.Raw(Model.Icon)</svg>
+    }
+    @Model.Text
+</span>

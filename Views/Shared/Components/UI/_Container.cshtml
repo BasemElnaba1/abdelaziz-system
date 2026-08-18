@@ -1,0 +1,7 @@
+@model HossamFullAuth.ViewModels.UI.ContainerModel
+@{
+    var containerClass = Model.Narrow ? "app-container-narrow" : "app-container";
+}
+<div class="@containerClass @Model.Class">
+    @Html.Raw(Model.Content)
+</div>

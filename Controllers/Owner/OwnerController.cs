@@ -2,17 +2,19 @@
 using HossamFullAuth .ViewModels.Owner;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
+using Microsoft.AspNetCore.WebUtilities;
+using System.Text;
 
 namespace HossamFullAuth .Controllers.Owner
 {
-    [Authorize]
+    [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
     public class OwnerController : Controller
     {
         private readonly IOwnerManagerService _ownerManagerService;
 
-        public OwnerController()
+        public OwnerController(IOwnerManagerService ownerManagerService)
         {
-            _ownerManagerService = new OwnerManagerService();
+            _ownerManagerService = ownerManagerService;
         }
 
         #region Actions
@@ -21,7 +23,7 @@ namespace HossamFullAuth .Controllers.Owner
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index()
         {
-            return View(_ownerManagerService.GetAllOwners());
+            return View(_ownerManagerService.BuildIndexViewModel());
 
         }
 
@@ -29,19 +31,24 @@ namespace HossamFullAuth .Controllers.Owner
         [Authorize(Roles = RoleName.All)]
         public ActionResult Create()
         {
-            return View();
+            return View(new CreateOwnerViewModel());
         }
 
         [HttpPost]
         [Authorize(Roles = RoleName.All)]
         [ValidateAntiForgeryToken]
-        public ActionResult Create(CreateOwnerViewModel owner)
+        public async Task<ActionResult> Create(CreateOwnerViewModel owner)
         {
-
             if (ModelState.IsValid)
             {
-                _ownerManagerService.CreateNew(owner);
-                return RedirectToAction("Index");
+                var result = await _ownerManagerService.CreateNew(owner);
+                if (result.Succeeded)
+                {
+                    StoreActivationLink(result);
+                    return RedirectToAction("Index");
+                }
+
+                AddOperationErrors(result);
             }
 
             return View(owner);
@@ -55,7 +62,19 @@ namespace HossamFullAuth .Controllers.Owner
             var owner = _ownerManagerService.Get(id);
             if (owner != null)
             {
-                return View(owner);
+                var editOwner = new EditOwnerViewModel
+                {
+                    Id = owner.Id,
+                    Name = owner.Name,
+                    OfficeNumber = owner.OfficeNumber,
+                    Address = owner.Address,
+                    PhoneNumber = owner.PhoneNumber,
+                    TrnNo = owner.TrnNo,
+                    PortalEmail = owner.PortalEmail,
+                    EnablePortalAccess = owner.EnablePortalAccess,
+                    ApplicationUserId = owner.ApplicationUserId
+                };
+                return View(editOwner);
             }
 
             return RedirectToAction("Create");
@@ -65,13 +84,18 @@ namespace HossamFullAuth .Controllers.Owner
         [HttpPost]
         [Authorize(Roles = RoleName.All)]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(EditOwnerViewModel owner)
+        public async Task<ActionResult> Edit(EditOwnerViewModel owner)
         {
-
             if (ModelState.IsValid)
             {
-                _ownerManagerService.Edit(owner);
-                return RedirectToAction("Index");
+                var result = await _ownerManagerService.Edit(owner);
+                if (result.Succeeded)
+                {
+                    StoreActivationLink(result);
+                    return RedirectToAction("Index");
+                }
+
+                AddOperationErrors(result);
             }
 
             return View(owner);
@@ -96,10 +120,58 @@ namespace HossamFullAuth .Controllers.Owner
         [Authorize(Roles = RoleName.All)]
         public ActionResult Delete(int id)
         {
-            _ownerManagerService.Delete(id);
-            return RedirectToAction("Index");
+            var owner = _ownerManagerService.Get(id);
+            return owner == null ? RedirectToAction("Index") : View(owner);
+        }
+
+        [HttpPost]
+        [ActionName("Delete")]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> DeleteConfirmed(int id)
+        {
+            if (await _ownerManagerService.Delete(id))
+            {
+                return RedirectToAction("Index");
+            }
+
+            var owner = _ownerManagerService.Get(id);
+            if (owner == null)
+            {
+                return RedirectToAction("Index");
+            }
+
+            ModelState.AddModelError(string.Empty,
+                "This owner cannot be deleted while properties are assigned.");
+            return View("Delete", owner);
         }
 
         #endregion
+
+        private void AddOperationErrors(OwnerOperationResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+        }
+
+        private void StoreActivationLink(OwnerOperationResult result)
+        {
+            TempData.Remove("OwnerActivationLink");
+            if (string.IsNullOrWhiteSpace(result.ActivationUserId)
+                || string.IsNullOrWhiteSpace(result.ActivationToken))
+            {
+                return;
+            }
+
+            var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(result.ActivationToken));
+            TempData["OwnerActivationLink"] = Url.Action(
+                "ActivateOwnerAccount",
+                "Account",
+                new { userId = result.ActivationUserId, code },
+                protocol: Request.Scheme,
+                host: Request.Host.Value);
+        }
     }
 }

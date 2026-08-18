@@ -16,14 +16,15 @@ namespace HossamFullAuth.Services.SalaryBounce
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public BounceManagerService()
+        public BounceManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public void ClearBounces(int empId , DateTime date)
         {
             _unitOfWork.BounceRepository.ClearBounce(empId, date);
+            _unitOfWork.CommitChanges();
         }
 
         public bool CreateNew(ViewBounceViewModel bounce)

@@ -1,0 +1,40 @@
+@model HossamFullAuth.ViewModels.UI.NavLinkItem
+
+@functions {
+    private bool IsActiveItem()
+    {
+        if (Model.IsActive.HasValue)
+        {
+            return Model.IsActive.Value;
+        }
+
+        var controller = (string?)ViewContext.RouteData.Values["controller"] ?? string.Empty;
+        var action = (string?)ViewContext.RouteData.Values["action"] ?? string.Empty;
+
+        var matchesController = string.IsNullOrEmpty(Model.Controller)
+            || string.Equals(controller, Model.Controller, StringComparison.OrdinalIgnoreCase);
+        var matchesAction = string.IsNullOrEmpty(Model.Action)
+            || string.Equals(action, Model.Action, StringComparison.OrdinalIgnoreCase);
+
+        return matchesController && matchesAction;
+    }
+}
+
+@{
+    var isActive = IsActiveItem();
+    var linkClass = isActive ? "nav-link-active" : "nav-link-inactive";
+}
+<a asp-controller="@Model.Controller"
+   asp-action="@Model.Action"
+   class="nav-link @linkClass @(Model.FullWidth ? "w-full" : "")"
+   aria-current="@(isActive ? "page" : null)">
+    @if (!string.IsNullOrWhiteSpace(Model.Icon))
+    {
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-[18px] w-[18px] shrink-0" aria-hidden="true">@Html.Raw(Model.Icon)</svg>
+    }
+    <span>@Model.Label</span>
+    @if (!string.IsNullOrWhiteSpace(Model.Badge))
+    {
+        <span class="badge badge-blue">@Model.Badge</span>
+    }
+</a>

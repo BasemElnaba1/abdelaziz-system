@@ -8,11 +8,16 @@ namespace HossamFullAuth.Services.Project
 {
     public interface IProjectManagerService
     {
-        bool CreateNew(CreateProjectViewModel project);
+        ProjectOperationResult CreateNew(CreateProjectViewModel project);
+        CreateProjectViewModel BuildCreateViewModel();
+        void PrepareCreateViewModel(CreateProjectViewModel project);
+        void PrepareEditViewModel(EditProjectViewModel project);
         List<ViewOwnerViewModel> GetAllOwners();
         List<ViewProjectViewModel> GetAllProjects();
-        ViewProjectViewModel Get(int id);
-        void Edit(EditProjectViewModel project);
+        ProjectIndexViewModel BuildIndexViewModel();
+        ViewProjectViewModel? Get(int id);
+        EditProjectViewModel? GetForEdit(int id);
+        ProjectOperationResult Edit(EditProjectViewModel project);
         bool Delete(int id);
         IEnumerable<ViewAccountViewModel> GetBankAccountsByOwnersId(int id);
     }

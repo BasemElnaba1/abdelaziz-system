@@ -1,0 +1,20 @@
+@model HossamFullAuth.ViewModels.UI.DropdownModel
+<div class="app-dropdown dropdown" data-app-dropdown>
+    <button type="button"
+            class="btn btn-@Model.Variant"
+            data-app-toggle="@Model.Id"
+            aria-haspopup="true"
+            aria-expanded="false">
+        @if (!string.IsNullOrWhiteSpace(Model.Icon))
+        {
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-[18px] w-[18px] shrink-0" aria-hidden="true">@Html.Raw(Model.Icon)</svg>
+        }
+        @Model.Label
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 text-slate-400" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+        </svg>
+    </button>
+    <div data-app-panel="@Model.Id" class="dropdown-panel hidden @Model.Width" role="menu">
+        @Html.Raw(Model.Content)
+    </div>
+</div>

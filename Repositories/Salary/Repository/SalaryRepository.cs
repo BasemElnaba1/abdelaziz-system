@@ -26,7 +26,6 @@ using Salaries = HossamFullAuth.Models.Entities.Salaries;
             foreach (var item in salary)
             {
                 item.State = "Clear";
-                _context.SaveChanges();
             }
             return salary;
         }
@@ -37,8 +36,6 @@ using Salaries = HossamFullAuth.Models.Entities.Salaries;
             foreach (var item in salary)
             {
                 item.IsDeleted = true;
-                _context.SaveChanges();
-
             }
         }
 
@@ -48,7 +45,6 @@ using Salaries = HossamFullAuth.Models.Entities.Salaries;
             foreach (var item in salary)
             {
                 item.Ammount = ammount * item.Percentage / 100;
-                _context.SaveChanges();
             }
         }
 

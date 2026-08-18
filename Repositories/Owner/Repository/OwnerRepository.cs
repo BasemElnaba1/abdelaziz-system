@@ -17,14 +17,15 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
 
         public IEnumerable<Owner> GetRecentOwnerOwners()
         {
-            return entities.Include(d => d.Projects).Where(w => !w.IsDeleted).OrderBy(o => o.CreateDate).ToList();
+            return OwnerPortfolioQuery().OrderBy(owner => owner.CreateDate).ToList();
         }
 
         public bool InRelations(int id)
         {
-            // ReSharper disable once PossibleNullReferenceException
-            return entities.FirstOrDefault(p => p.Id == id && p.IsDeleted == false)
-                       .Projects.Count(pro => pro.IsDeleted == false) > 0;
+            return entities.Any(owner => owner.Id == id
+                                         && !owner.IsDeleted
+                                         && (owner.Projects.Any(project => !project.IsDeleted)
+                                             || owner.ProjectOwners.Any()));
         }
 
         public bool IsExist(string name)
@@ -34,7 +35,79 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
 
         public IEnumerable<Owner> GetAllNotDeletedIncludeProjects()
         {
-            return entities.Include(p => p.Projects).Where(ww => !ww.IsDeleted).ToList();
+            return OwnerPortfolioQuery().ToList();
         }
+
+        public Task<Owner?> GetWithPortalAccountAsync(int id) => entities
+            .Include(owner => owner.ApplicationUser)
+            .SingleOrDefaultAsync(owner => owner.Id == id && !owner.IsDeleted);
+
+        public async Task<bool> HasProjectRelationshipsAsync(int id) =>
+            await _context.Set<Models.Entities.Project>()
+                .AnyAsync(project => !project.IsDeleted && project.OwnerId == id)
+            || await _context.Set<ProjectOwner>().AnyAsync(ownership => ownership.OwnerId == id);
+
+        public Task<Owner?> GetPortalPortfolioAsync(string applicationUserId) =>
+            PortalOwners(applicationUserId)
+                .Include(owner => owner.ApplicationUser)
+                .Include(owner => owner.ProjectOwners)
+                    .ThenInclude(ownership => ownership.Project)
+                        .ThenInclude(project => project.Units)
+                .AsNoTracking()
+                .SingleOrDefaultAsync();
+
+        public Task<bool> IsActivePortalUserAsync(string applicationUserId) => entities
+            .AsNoTracking()
+            .AnyAsync(owner => !owner.IsDeleted
+                               && owner.PortalAccessEnabled
+                               && owner.ApplicationUserId == applicationUserId);
+
+        public Task<bool> IsUsablePortalUserAsync(string applicationUserId) =>
+            PortalOwners(applicationUserId).AsNoTracking().AnyAsync();
+
+        public Task<ProjectOwner?> GetPortalProjectOwnershipAsync(
+            string applicationUserId,
+            int projectId) => _context.Set<ProjectOwner>()
+            .Include(ownership => ownership.Project)
+                .ThenInclude(project => project.Units)
+            .AsNoTracking()
+            .Where(ownership => ownership.ProjectId == projectId
+                                && !ownership.Project.IsDeleted
+                                && !ownership.Owner.IsDeleted
+                                && ownership.Owner.PortalAccessEnabled
+                                && ownership.Owner.ApplicationUserId == applicationUserId
+                                && ownership.Owner.ApplicationUser != null
+                                && ownership.Owner.ApplicationUser.EmailConfirmed
+                                && ownership.Owner.ApplicationUser.LockoutEnd == null)
+            .SingleOrDefaultAsync();
+
+        public async Task<IReadOnlyList<ProjectOwner>> GetPortalProjectOwnershipsAsync(
+            string applicationUserId,
+            int? projectId = null) => await _context.Set<ProjectOwner>()
+            .AsNoTracking()
+            .Where(ownership => !ownership.Project.IsDeleted
+                                && !ownership.Owner.IsDeleted
+                                && ownership.Owner.PortalAccessEnabled
+                                && ownership.Owner.ApplicationUserId == applicationUserId
+                                && ownership.Owner.ApplicationUser != null
+                                && ownership.Owner.ApplicationUser.EmailConfirmed
+                                && ownership.Owner.ApplicationUser.LockoutEnd == null
+                                && (!projectId.HasValue || ownership.ProjectId == projectId.Value))
+            .ToListAsync();
+
+        private IQueryable<Owner> PortalOwners(string applicationUserId) => entities
+            .Where(owner => !owner.IsDeleted
+                            && owner.PortalAccessEnabled
+                            && owner.ApplicationUserId == applicationUserId
+                            && owner.ApplicationUser != null
+                            && owner.ApplicationUser.EmailConfirmed
+                            && owner.ApplicationUser.LockoutEnd == null);
+
+        private IQueryable<Owner> OwnerPortfolioQuery() => entities
+            .Include(owner => owner.ApplicationUser)
+            .Include(owner => owner.ProjectOwners)
+                .ThenInclude(ownership => ownership.Project)
+                    .ThenInclude(project => project.Units)
+            .Where(owner => !owner.IsDeleted);
     }
 }

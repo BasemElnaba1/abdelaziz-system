@@ -14,12 +14,12 @@ namespace HossamFullAuth.Services.Request
 {
     public class RequestManagerService : IRequestManagerService
     {
-        private readonly ExpensesManagerServices _ExpensesServices;
+        private readonly IExpensesManagerServices _ExpensesServices;
         private readonly IUnitOfWork _unitOfWork;
-        public RequestManagerService()
+        public RequestManagerService(IUnitOfWork unitOfWork, IExpensesManagerServices expensesServices)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
-            _ExpensesServices = new ExpensesManagerServices();
+            _unitOfWork = unitOfWork;
+            _ExpensesServices = expensesServices;
         }
 
         public Models.Entities.Request CreateRequestForSupplier(CreateRequestViewModel request)
@@ -65,6 +65,7 @@ namespace HossamFullAuth.Services.Request
             var dbNewRequest = _unitOfWork.RequestRepository.Add(newRequest);
             _unitOfWork.CommitChanges();
 
+            _ExpensesServices.CreateExpensesForRequest(dbNewRequest.Id);
 
             return dbNewRequest;
         }
@@ -107,9 +108,10 @@ namespace HossamFullAuth.Services.Request
             return vmRequestList;
         }
 
-        public ViewRequestViewModel Get(int id)
+        public ViewRequestViewModel? Get(int id)
         {
             var request = _unitOfWork.RequestRepository.Get(id);
+            if (request == null) return null;
             return new ViewRequestViewModel
             {
                 Amount = request.Amount,
@@ -123,10 +125,28 @@ namespace HossamFullAuth.Services.Request
             };
         }
 
-        public void EditRequest(ViewRequestViewModel request)
+        public RequestLookupOptions GetLookupOptions()
+        {
+            return new RequestLookupOptions(
+                _unitOfWork.ProjectRepository.GetAllNotDeleted()
+                    .Select(project => project.ProjectModelToViewModel()).ToList(),
+                _unitOfWork.SupplierRepository.GetAllNotDeleted()
+                    .Select(supplier => new ViewModels.Supplier.ViewSupplierViewModel
+                    {
+                        Id = supplier.Id,
+                        Name = supplier.Name
+                    }).ToList());
+        }
+
+        public bool EditRequest(ViewRequestViewModel request)
         {
             string serviceState = request.ServiceState;
             var dbRequest = _unitOfWork.RequestRepository.Get(request.Id);
+            if (dbRequest == null)
+            {
+                return false;
+            }
+
             dbRequest.Amount = request.Amount;
             dbRequest.Date = request.Date;
             dbRequest.Description = request.Description;
@@ -166,6 +186,7 @@ namespace HossamFullAuth.Services.Request
                 dbRequest.State = Models.Enums.StateOfRequest.EmailSent;
             }
             _unitOfWork.CommitChanges();
+            return true;
         }
 
         public void EditNoOfPayment(int? id, int noOfPayment)
@@ -174,15 +195,38 @@ namespace HossamFullAuth.Services.Request
             _unitOfWork.CommitChanges();
         }
 
-        public void RemoveRequest(int id)
+        public bool RemoveRequest(int id)
         {
+            if (!_unitOfWork.RequestRepository.IsExist(id))
+            {
+                return false;
+            }
+
+            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
             _ExpensesServices.ChangeDeleteSatatforExpensesByRequest(id);
-            _unitOfWork.RequestRepository.RemoveRequest(id);
+            if (!_unitOfWork.RequestRepository.RemoveRequest(id))
+            {
+                return false;
+            }
+
+            _unitOfWork.CommitChanges();
+            transaction.Commit();
+            return true;
         }
 
-        public ViewRequestViewModel Details(int? id)
+        public ViewRequestViewModel? Details(int? id)
         {
-            var request = _unitOfWork.RequestRepository.Get((int)id);
+            if (!id.HasValue)
+            {
+                return null;
+            }
+
+            var request = _unitOfWork.RequestRepository.GetDetails(id.Value);
+            if (request == null)
+            {
+                return null;
+            }
+
             ViewModels.Unit.ViewUnitViewModel u;
 
             if (request.Unit != null)
@@ -427,6 +471,12 @@ namespace HossamFullAuth.Services.Request
             }
 
             return vmRequests;
+        }
+
+        public RequestReportResult BuildRequestReport(CreateRequestReportViewModel model)
+        {
+            var items = RequestReport(model);
+            return new RequestReportResult(items, items.Sum(item => item.Amount));
         }
     }
 }

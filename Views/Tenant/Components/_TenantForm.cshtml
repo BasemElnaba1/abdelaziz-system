@@ -1,0 +1,33 @@
+@using HossamFullAuth.ViewModels.Tenant
+@using TenantType = HossamFullAuth.Models.Enums.Type
+@model ViewTenantViewModel
+@{
+    var isEdit = Model.Id > 0;
+}
+<div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 empty:hidden"></div>
+<input asp-for="Id" type="hidden" />
+<section class="border-b border-slate-100 pb-8" aria-labelledby="personal-title">
+    <div class="mb-5"><h2 id="personal-title" class="text-base font-bold text-[#0B2545]">Personal Information</h2><p class="mt-1 text-sm text-slate-500">Tenant name, profile type, and identification.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field"><label asp-for="FirstName" class="form-label">First / Company Name <span class="form-required">*</span></label><input asp-for="FirstName" class="input" placeholder="Enter first or company name" autofocus /><span asp-validation-for="FirstName" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="LastName" class="form-label">Last Name <span class="form-required">*</span></label><input asp-for="LastName" class="input" placeholder="Enter last name" /><span asp-validation-for="LastName" class="form-error"></span></div>
+        @if (isEdit)
+        {
+            <input asp-for="Type" type="hidden" /><div class="form-field md:col-span-2"><span class="form-label">Tenant Type</span><div class="input flex items-center bg-slate-50">@(Model.Type == TenantType.Person ? "Individual" : "Company")</div></div>
+        }
+        else
+        {
+            <div class="form-field md:col-span-2"><label asp-for="Type" class="form-label">Tenant Type <span class="form-required">*</span></label><select asp-for="Type" id="tenantType" class="select"><option value="1">Individual</option><option value="0">Company</option></select><span asp-validation-for="Type" class="form-error"></span></div>
+        }
+        <div data-person-fields class="contents"><div class="form-field"><label asp-for="PassportNo" class="form-label">Passport Number <span class="form-required">*</span></label><input asp-for="PassportNo" class="input" /><span asp-validation-for="PassportNo" class="form-error"></span></div><div class="form-field"><label asp-for="IdNo" class="form-label">ID Number <span class="form-required">*</span></label><input asp-for="IdNo" class="input" /><span asp-validation-for="IdNo" class="form-error"></span></div></div>
+        <div data-company-fields class="contents"><div class="form-field"><label asp-for="TrnNo" class="form-label">TRN Number <span class="form-required">*</span></label><input asp-for="TrnNo" class="input" /><span asp-validation-for="TrnNo" class="form-error"></span></div><div class="form-field"><label asp-for="LicinseNo" class="form-label">License Number <span class="form-required">*</span></label><input asp-for="LicinseNo" class="input" /><span asp-validation-for="LicinseNo" class="form-error"></span></div></div>
+    </div>
+</section>
+<section class="border-b border-slate-100 py-8" aria-labelledby="contact-title">
+    <div class="mb-5"><h2 id="contact-title" class="text-base font-bold text-[#0B2545]">Contact Information</h2><p class="mt-1 text-sm text-slate-500">Primary contact details for this tenant.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2"><div class="form-field"><label asp-for="PhoneNo" class="form-label">Phone Number <span class="form-required">*</span></label><input asp-for="PhoneNo" type="tel" class="input" /><span asp-validation-for="PhoneNo" class="form-error"></span></div><div class="form-field"><label asp-for="OfficeNumber" class="form-label">Office / Secondary Number <span class="form-required">*</span></label><input asp-for="OfficeNumber" type="tel" class="input" /><span asp-validation-for="OfficeNumber" class="form-error"></span></div><div class="form-field md:col-span-2"><label asp-for="Email" class="form-label">Email Address <span class="form-required">*</span></label><input asp-for="Email" type="email" class="input" /><span asp-validation-for="Email" class="form-error"></span></div></div>
+</section>
+<section class="pt-8" aria-labelledby="documents-title">
+    <div class="mb-5"><h2 id="documents-title" class="text-base font-bold text-[#0B2545]">Identification Documents</h2><p class="mt-1 text-sm text-slate-500">Optional JPG, PNG, or PDF attachments supported by the existing tenant flow.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2"><div data-person-fields class="contents"><div class="form-field"><label for="PassportNoAtt" class="form-label">Passport Attachment</label><input id="PassportNoAtt" name="PassportNoAtt" type="file" accept=".jpg,.jpeg,.png,.pdf" class="input file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-semibold file:text-[#0B2545]" /></div><div class="form-field"><label for="IdNoAtt" class="form-label">ID Attachment</label><input id="IdNoAtt" name="IdNoAtt" type="file" accept=".jpg,.jpeg,.png,.pdf" class="input file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-semibold file:text-[#0B2545]" /></div></div><div data-company-fields class="contents"><div class="form-field"><label for="TrnNoAtt" class="form-label">TRN Attachment</label><input id="TrnNoAtt" name="TrnNoAtt" type="file" accept=".jpg,.jpeg,.png,.pdf" class="input file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-semibold file:text-[#0B2545]" /></div><div class="form-field"><label for="LicinseNoAtt" class="form-label">License Attachment</label><input id="LicinseNoAtt" name="LicinseNoAtt" type="file" accept=".jpg,.jpeg,.png,.pdf" class="input file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-semibold file:text-[#0B2545]" /></div></div></div>
+</section>

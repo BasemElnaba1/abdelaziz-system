@@ -1,0 +1,8 @@
+@using HossamFullAuth.ViewModels.Payment
+@model PaymentSummaryViewModel
+<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-sm text-slate-500">Collected This Month</p><p class="mt-2 text-2xl font-bold text-[#0B2545]">AED @Model.CollectedThisMonth.ToString("N2")</p></article>
+    <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-sm text-slate-500">Outstanding</p><p class="mt-2 text-2xl font-bold text-[#0B2545]">AED @Model.Outstanding.ToString("N2")</p></article>
+    <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-sm text-slate-500">Payments Received</p><p class="mt-2 text-2xl font-bold text-[#0B2545]">@Model.Received</p></article>
+    <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-sm text-slate-500">Overdue Payments</p><div class="mt-2 flex items-end justify-between gap-3"><p class="text-2xl font-bold text-red-600">@Model.Overdue</p><p class="text-xs font-semibold text-red-600">@Model.Bounced bounced</p></div></article>
+</section>

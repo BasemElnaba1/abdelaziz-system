@@ -7,12 +7,13 @@ using System.Threading.Tasks;
 
 namespace HossamFullAuth.Services.TypeOfService
 {
-    interface ITypeOfServiceManagerService
+    public interface ITypeOfServiceManagerService
     {
         bool CreateNew(CreateTypeOfServiceViewModel TypeOfService);
         List<ViewTypeOfServiceViewModel> GetAllTypeOfService();
         void Edit(EditTypeOfServiceViewModel typeOfService);
         void Delete(int id);
+        bool DeleteWithSupplierLinks(int id);
 
         EditTypeOfServiceViewModel GetById(int id);
     }

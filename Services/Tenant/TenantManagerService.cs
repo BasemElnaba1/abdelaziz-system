@@ -5,6 +5,7 @@ using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.Services.Core;
 using HossamFullAuth.ViewModels.Tenant;
 using HossamFullAuth.ViewModels.TenantIdentification;
+using System.IO;
 
 namespace HossamFullAuth.Services.Tenant
 {
@@ -12,13 +13,21 @@ namespace HossamFullAuth.Services.Tenant
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public TenantManagerService()
+        public TenantManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
-        public bool CreateNew(CreateTenantViewModel newTenant, string serverPath)
+        public TenantOperationResult CreateNew(CreateTenantViewModel newTenant, string serverPath)
         {
+            var validation = ValidateIdentificationNumbers(newTenant);
+            if (!validation.Succeeded)
+            {
+                return validation;
+            }
+
+            var currentUser = ApplicationUserService.GetUser();
+            Directory.CreateDirectory(serverPath);
 
             //HossamFullAuth
             if (newTenant.Type == Models.Enums.Type.HossamFullAuth)
@@ -29,7 +38,7 @@ namespace HossamFullAuth.Services.Tenant
                     {
                         AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.TrnNoAtt)
                             ? AttachmentService.SaveImg(newTenant.TrnNoAtt, serverPath, "Tenant")
-                            : null,
+                            : string.Empty,
                         Identification = Models.Enums.Identification.TrnNo,
                         Number = newTenant.TrnNo,
                         TenantId = newTenant.Id,
@@ -39,7 +48,7 @@ namespace HossamFullAuth.Services.Tenant
                     {
                         AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.LicinseNoAtt)
                             ? AttachmentService.SaveImg(newTenant.LicinseNoAtt, serverPath, "Tenant")
-                            : null,
+                            : string.Empty,
                         Identification = Models.Enums.Identification.LicinseNo,
                         Number = newTenant.LicinseNo,
                         TenantId = newTenant.Id,
@@ -56,7 +65,7 @@ namespace HossamFullAuth.Services.Tenant
                     {
                         AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.PassportNoAtt)
                             ? AttachmentService.SaveImg(newTenant.PassportNoAtt, serverPath, "Tenant")
-                            : null,
+                            : string.Empty,
                         Identification = Models.Enums.Identification.PassportNo,
                         Number = newTenant.PassportNo,
                         TenantId = newTenant.Id,
@@ -66,7 +75,7 @@ namespace HossamFullAuth.Services.Tenant
                     {
                         AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.IdNoAtt)
                             ? AttachmentService.SaveImg(newTenant.IdNoAtt, serverPath, "Tenant")
-                            : null,
+                            : string.Empty,
                         Identification = Models.Enums.Identification.IdNo,
                         Number = newTenant.IdNo,
                         TenantId = newTenant.Id,
@@ -76,9 +85,18 @@ namespace HossamFullAuth.Services.Tenant
 
             }
 
-            _unitOfWork.TenantRepository.Add(newTenant.TenantViewModelToModel());
+            var tenant = newTenant.TenantViewModelToModel();
+            tenant.CreatedByUser = currentUser?.Id;
+            tenant.UpdatedByUser = currentUser?.Id;
+            foreach (var identification in tenant.TenantIdentifications)
+            {
+                identification.CreatedByUser = currentUser?.Id;
+                identification.UpdatedByUser = currentUser?.Id;
+            }
+
+            _unitOfWork.TenantRepository.Add(tenant);
             _unitOfWork.CommitChanges();
-            return true;
+            return TenantOperationResult.Success();
         }
 
         public bool Delete(int id)
@@ -93,18 +111,26 @@ namespace HossamFullAuth.Services.Tenant
             return resutl;
         }
 
-        public void Edit(EditTenantViewModel tenant, string serverPath)
+        public TenantOperationResult Edit(EditTenantViewModel tenant, string serverPath)
         {
-            var currentTenant = _unitOfWork.TenantRepository.Get(tenant.Id);
+            var currentTenant = _unitOfWork.TenantRepository.GetIncludeIdeIdentificationsAndContracts(tenant.Id);
+            if (currentTenant == null || currentTenant.IsDeleted)
+            {
+                return TenantOperationResult.Failure(string.Empty, "This tenant no longer exists.");
+            }
+            var currentUser = ApplicationUserService.GetUser();
+            Directory.CreateDirectory(serverPath);
             currentTenant.Email = tenant.Email;
             currentTenant.FirstName = tenant.FirstName;
             currentTenant.LastName = tenant.LastName;
             currentTenant.PhoneNo = tenant.PhoneNo;
             currentTenant.OfficeNumber = tenant.OfficeNumber;
             currentTenant.UpdatedDate = System.DateTime.Now;
+            currentTenant.UpdatedByUser = currentUser?.Id;
             foreach (var item in currentTenant.TenantIdentifications)
             {
                 item.UpdatedDate = System.DateTime.Now;
+                item.UpdatedByUser = currentUser?.Id;
                 item.TenantId = tenant.Id;
                 item.Tenant = _unitOfWork.TenantRepository.Get(tenant.Id);
                 switch (item.Identification)
@@ -141,9 +167,10 @@ namespace HossamFullAuth.Services.Tenant
 
             _unitOfWork.TenantRepository.Edit(currentTenant);
             _unitOfWork.CommitChanges();
+            return TenantOperationResult.Success();
         }
 
-        public ViewTenantViewModel Get(int id)
+        public ViewTenantViewModel? Get(int id)
         {
             if (_unitOfWork.TenantRepository.IsExist(id))
             {
@@ -164,6 +191,58 @@ namespace HossamFullAuth.Services.Tenant
             }
 
             return tenantViewModel;
+        }
+
+        public TenantIndexViewModel BuildIndexViewModel()
+        {
+            var tenants = GetAllTenants();
+            var individuals = tenants.Count(tenant => tenant.Type == Models.Enums.Type.Person);
+            return new TenantIndexViewModel(
+                tenants,
+                new TenantSummaryViewModel(
+                    tenants.Count,
+                    tenants.Count(tenant => tenant.ContractCount > 0),
+                    individuals,
+                    tenants.Count - individuals));
+        }
+
+        private static TenantOperationResult ValidateIdentificationNumbers(
+            CreateTenantViewModel tenant)
+        {
+            var errors = new List<TenantOperationError>();
+            switch (tenant.Type)
+            {
+                case Models.Enums.Type.HossamFullAuth:
+                    if (string.IsNullOrWhiteSpace(tenant.TrnNo))
+                    {
+                        errors.Add(new TenantOperationError(nameof(tenant.TrnNo),
+                            "TRN number is required for a company tenant."));
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tenant.LicinseNo))
+                    {
+                        errors.Add(new TenantOperationError(nameof(tenant.LicinseNo),
+                            "License number is required for a company tenant."));
+                    }
+                    break;
+                case Models.Enums.Type.Person:
+                    if (string.IsNullOrWhiteSpace(tenant.PassportNo))
+                    {
+                        errors.Add(new TenantOperationError(nameof(tenant.PassportNo),
+                            "Passport number is required for an individual tenant."));
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tenant.IdNo))
+                    {
+                        errors.Add(new TenantOperationError(nameof(tenant.IdNo),
+                            "ID number is required for an individual tenant."));
+                    }
+                    break;
+            }
+
+            return errors.Count == 0
+                ? TenantOperationResult.Success()
+                : TenantOperationResult.Failure(errors);
         }
     }
 }

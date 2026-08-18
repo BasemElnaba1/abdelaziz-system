@@ -12,13 +12,13 @@ namespace HossamFullAuth.ViewModels.Cheque
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource),
             ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Bank Name")]
-        public string BankName { get; set; }
+        public string BankName { get; set; } = string.Empty;
 
         //
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource),
             ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Cheque No")]
-        public string ChequeNo { get; set; }
+        public string ChequeNo { get; set; } = string.Empty;
 
         //
         [DataType(DataType.Date)]
@@ -53,29 +53,29 @@ namespace HossamFullAuth.ViewModels.Cheque
         public bool ChequeStateValid => ReceivedDate.AddMonths(6) >= DateTime.Now;
 
         //
-        [Display(Name = "Copy Attachment")] public string CopyAtt { get; set; }
+        [Display(Name = "Copy Attachment")] public string? CopyAtt { get; set; }
 
         //
         [Display(Name = "Date Of Collect Attachment")]
-        public string DateOfCollectAtt { get; set; }
+        public string? DateOfCollectAtt { get; set; }
 
         //
         [Display(Name = "Bank State Attachment")]
-        public string BankStateAtt { get; set; }
+        public string? BankStateAtt { get; set; }
 
         //
         [Display(Name = "Copy Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase CopyAttachment { get; set; }
+        public HttpPostedFileBase? CopyAttachment { get; set; }
 
         //
         [Display(Name = "Date Of Collect Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase DateOfCollectAttachment { get; set; }
+        public HttpPostedFileBase? DateOfCollectAttachment { get; set; }
 
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase BankStateAttachment { get; set; }
+        public HttpPostedFileBase? BankStateAttachment { get; set; }
     }
 }

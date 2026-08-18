@@ -24,8 +24,11 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public void EditNoOfPayment(int? id, int noOfPayment)
         {
-            entities.FirstOrDefault(n => n.Id == id).NOOfPayment = noOfPayment;
-
+            var request = entities.FirstOrDefault(n => n.Id == id);
+            if (request != null)
+            {
+                request.NOOfPayment = noOfPayment;
+            }
         }
 
         public IEnumerable<Models.Entities.Request> GetAllByUniqueId(string id)
@@ -43,15 +46,25 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
             return entities.Where(n => n.IsDeleted == false).Include(n => n.Supplier).Include(n => n.Project).Include(n => n.Unit).Include(n =>n.TypeOfService).ToList();
         }
 
-        public void RemoveRequest(int? id)
+        public bool RemoveRequest(int id)
         {
             var entity = entities.FirstOrDefault(n => n.Id == id);
+            if (entity == null)
+            {
+                return false;
+            }
 
             entity.IsDeleted = !entity.IsDeleted;
             entity.UpdatedDate = DateTime.Now;
-
-            _context.SaveChanges();
+            return true;
         }
+
+        public Models.Entities.Request? GetDetails(int id) => entities
+            .Include(request => request.Expensess)
+            .Include(request => request.Supplier)
+            .Include(request => request.Project)
+            .Include(request => request.Unit)
+            .FirstOrDefault(request => request.Id == id && !request.IsDeleted);
 
         public IEnumerable<Models.Entities.Request> RequestReport(CreateRequestReportViewModel model)
         {

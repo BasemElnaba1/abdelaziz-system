@@ -18,74 +18,106 @@ namespace HossamFullAuth.Services.Unit
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public UnitManagerService()
+        public UnitManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
-        public bool CreateNew(CreateUnitViewModel unit)
+        public UnitOperationResult CreateNew(CreateUnitViewModel unit)
         {
-            Models.Entities.Project project;
+            var currentUser = ApplicationUserService.GetUser();
+            if (currentUser == null)
+            {
+                return UnitOperationResult.Failure(string.Empty,
+                    "Your session has expired. Sign in and try again.");
+            }
+
+            if (!unit.IndividualUnit)
+            {
+                var selectedProject = _unitOfWork.ProjectRepository.Get(unit.ProjectId);
+                if (selectedProject == null || selectedProject.IsDeleted)
+                {
+                    return UnitOperationResult.Failure(nameof(unit.ProjectId), "Select a valid property.");
+                }
+
+                if (selectedProject.UnitsCount >= selectedProject.NoofUnits)
+                {
+                    return UnitOperationResult.Failure(nameof(unit.ProjectId),
+                        "This property has reached its configured unit capacity.");
+                }
+            }
+
+            unit.State = UnitState.Vacant;
             switch (unit.IndividualUnit)
             {
                 case true:
                     var temppProject = _unitOfWork.ProjectRepository.Add(new Models.Entities.Project()
                     {
                         Id = 0,
-                        Address = unit.Address,
-                        ElectricityAndWaterAcoount = unit.ElectricityAndWaterAcoount,
+                        Address = unit.Address ?? string.Empty,
+                        ElectricityAndWaterAcoount = unit.ElectricityAndWaterAcoount ?? string.Empty,
                         Emirates = unit.Emirates,
                         Name = unit.Name,
                         OwnerId = unit.OwnerId,
                         Owner = _unitOfWork.OwnerRepository.Get(unit.OwnerId),
-                        PlotNo = unit.PlotNo,
-                        LandNo = unit.LandNo,
+                        PlotNo = unit.PlotNo ?? string.Empty,
+                        LandNo = unit.LandNo ?? string.Empty,
                         PrpNo = unit.PremiseNo,
                         NoofUnits = 1,
                         UnitsCount = 1,
                         TypeOfProject = TypeOfProject.Building,
-                       BankAccountsId = unit.BankAccountId
+                        BankAccountsId = unit.BankAccountId,
+                        CreatedByUser = currentUser.Id,
+                        UpdatedByUser = currentUser.Id
                     });
                     var tempunit = unit.UnitViewModelToModel();
+                    tempunit.CreatedByUser = currentUser.Id;
+                    tempunit.UpdatedByUser = currentUser.Id;
                     tempunit.Project = temppProject;
                     _unitOfWork.UnitRepository.Add(tempunit);
-                    _unitOfWork.CommitChanges();
                     break;
                 case false:
                     var tempProject = _unitOfWork.ProjectRepository.Get(unit.ProjectId);
                     var tempUnit = unit.UnitViewModelToModel();
+                    tempUnit.CreatedByUser = currentUser.Id;
+                    tempUnit.UpdatedByUser = currentUser.Id;
                     tempUnit.Project = tempProject;
                     _unitOfWork.UnitRepository.Add(tempUnit);
-                    _unitOfWork.CommitChanges();
-                    project = _unitOfWork.ProjectRepository.Get(unit.ProjectId);
-                    project.UnitsCount = project.UnitsCount + 1;
-                    _unitOfWork.CommitChanges();
+                    tempProject.UnitsCount++;
                     break;
             }
 
-            return true;
+            _unitOfWork.CommitChanges();
+            return UnitOperationResult.Success();
         }
 
         public bool Delete(int id)
         {
             bool resutl = false;
             var unit = _unitOfWork.UnitRepository.Get(id);
-            if (unit.State == UnitState.Vacant)
+            if (unit != null && unit.State == UnitState.Vacant)
             {
 
                 resutl = _unitOfWork.UnitRepository.Remove(id);
                 _unitOfWork.CommitChanges();
                 var project = _unitOfWork.ProjectRepository.Get(unit.ProjectId);
-                project.UnitsCount = project.UnitsCount != 0 ? project.UnitsCount - 1 : 0;
-                _unitOfWork.CommitChanges();
+                if (project != null)
+                {
+                    project.UnitsCount = project.UnitsCount != 0 ? project.UnitsCount - 1 : 0;
+                    _unitOfWork.CommitChanges();
+                }
             }
 
             return resutl;
         }
 
-        public void Edit(EditUnitViewModel unit)
+        public UnitOperationResult Edit(EditUnitViewModel unit)
         {
             var currentUnit = _unitOfWork.UnitRepository.Get(unit.Id);
+            if (currentUnit == null || currentUnit.IsDeleted)
+            {
+                return UnitOperationResult.Failure(string.Empty, "This unit no longer exists.");
+            }
             currentUnit.FloorNo = unit.FloorNo;
             currentUnit.Name = unit.Name;
             currentUnit.NumberOfRooms = unit.NumberOfRooms;
@@ -97,16 +129,17 @@ namespace HossamFullAuth.Services.Unit
             currentUnit.UpdatedDate = DateTime.Now;
             _unitOfWork.UnitRepository.Edit(currentUnit);
             _unitOfWork.CommitChanges();
+            return UnitOperationResult.Success();
         }
 
-        public ViewUnitViewModel Get(int id)
+        public ViewUnitViewModel? Get(int id)
         {
             var unit = _unitOfWork.UnitRepository.GetIncludeProjectAndOwner(id);
             if (unit != null)
             {
                 var unitViewModel = unit.UnitModelToViewModel();
                 unitViewModel.Project = unit.Project.ProjectModelToViewModel();
-                unitViewModel.Project.Owner = unit.Project.Owner.OwnerModelToViewModel();
+                unitViewModel.Project.Owner = unit.Project.Owner?.OwnerModelToViewModel();
                 return unitViewModel;
             }
 
@@ -159,11 +192,114 @@ namespace HossamFullAuth.Services.Unit
             {
                 var tempUnit = item.UnitModelToViewModel();
                 tempUnit.Project = item.Project.ProjectModelToViewModel();
-                tempUnit.Project.Owner = item.Project.Owner.OwnerModelToViewModel();
+                tempUnit.Project.Owner = item.Project.Owner?.OwnerModelToViewModel();
                 unitViewModel.Add(tempUnit);
             }
 
             return unitViewModel;
+        }
+
+        public UnitIndexViewModel? BuildIndexViewModel(int? propertyId)
+        {
+            if (!propertyId.HasValue)
+            {
+                var allUnits = GetAllUnits();
+                var allFloors = allUnits.Select(unit => unit.FloorNo)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(value => value).ToList();
+                var allProperties = allUnits.Where(unit => unit.Project != null)
+                    .Select(unit => unit.Project!).DistinctBy(project => project.Id)
+                    .OrderBy(project => project.Name).ToList();
+                return new UnitIndexViewModel(
+                    null,
+                    allUnits,
+                    1,
+                    allFloors,
+                    allProperties,
+                    new UnitSummaryViewModel(
+                        allUnits.Count,
+                        allUnits.Count(unit => unit.State == UnitState.Occupied),
+                        allUnits.Count(unit => unit.State == UnitState.Vacant),
+                        allFloors.Count));
+            }
+
+            var property = _unitOfWork.ProjectRepository.GetProjectIncludeOwner(propertyId.Value);
+            if (property == null || property.IsDeleted)
+            {
+                return null;
+            }
+
+            var propertyModel = property.ProjectModelToViewModel();
+            propertyModel.Owner = property.Owner?.OwnerModelToViewModel();
+            var units = _unitOfWork.UnitRepository.GetAllUnitbyProjectId(propertyId.Value)
+                .Select(item =>
+                {
+                    var model = item.UnitModelToViewModel();
+                    model.Project = propertyModel;
+                    return model;
+                })
+                .ToList();
+            var floors = units.Select(unit => unit.FloorNo)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(value => value)
+                .ToList();
+            var properties = units.Where(unit => unit.Project != null)
+                .Select(unit => unit.Project!)
+                .DistinctBy(project => project.Id)
+                .OrderBy(project => project.Name)
+                .ToList();
+            var remainingCapacity = propertyModel == null
+                ? 1
+                : Math.Max(propertyModel.NoofUnits - propertyModel.UnitsCount, 0);
+            return new UnitIndexViewModel(
+                propertyModel,
+                units,
+                remainingCapacity,
+                floors,
+                properties,
+                new UnitSummaryViewModel(
+                    units.Count,
+                    units.Count(unit => unit.State == UnitState.Occupied),
+                    units.Count(unit => unit.State == UnitState.Vacant),
+                    floors.Count));
+        }
+
+        public CreateUnitViewModel? BuildCreateViewModel(int? propertyId)
+        {
+            var model = new CreateUnitViewModel { ProjectId = propertyId ?? 0 };
+            PrepareCreateViewModel(model);
+            return model.ProjectOptions.Count == 0 && model.Project == null ? null : model;
+        }
+
+        public void PrepareCreateViewModel(CreateUnitViewModel unit)
+        {
+            unit.ProjectOptions = GetAllProjects();
+            unit.Project = unit.ProjectId > 0 ? GetProject(unit.ProjectId) : null;
+        }
+
+        public UnitProjectDetailsOptions BuildProjectDetailsOptions()
+        {
+            var owners = GetAllOwners();
+            var firstOwnerId = owners.FirstOrDefault()?.Id;
+            return new UnitProjectDetailsOptions(
+                owners,
+                GetAllProjects(),
+                firstOwnerId.HasValue
+                    ? GetBankAccountsByOwnersId(firstOwnerId.Value).ToList()
+                    : []);
+        }
+
+        private ViewProjectViewModel? GetProject(int id)
+        {
+            var project = _unitOfWork.ProjectRepository.GetProjectIncludeOwner(id);
+            if (project == null || project.IsDeleted)
+            {
+                return null;
+            }
+
+            var model = project.ProjectModelToViewModel();
+            model.Owner = project.Owner?.OwnerModelToViewModel();
+            return model;
         }
     }
 }

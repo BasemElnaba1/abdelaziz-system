@@ -12,9 +12,9 @@ namespace HossamFullAuth.Services.EmailHistory
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public EmailHistoryManagerService()
+        public EmailHistoryManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public void Add(int contractId,string title, string body, int contractTenantId)

@@ -225,6 +225,22 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
             return entities.Include(d => d.Contract).Where(w => !w.IsDeleted).OrderBy(o => o.CreateDate).ToList();
         }
 
+        public async Task<IReadOnlyList<Payment>> GetReceivedPaymentsForProjectsAsync(
+            IReadOnlyCollection<int> projectIds) => await entities
+            .AsNoTracking()
+            .Include(payment => payment.Contract)
+                .ThenInclude(contract => contract.Unit)
+                    .ThenInclude(unit => unit.Project)
+            .Include(payment => payment.Contract)
+                .ThenInclude(contract => contract.Tenant)
+            .Where(payment => !payment.IsDeleted
+                              && payment.State == State.ClearPayment
+                              && !payment.Contract.IsDeleted
+                              && !payment.Contract.Unit.IsDeleted
+                              && !payment.Contract.Unit.Project.IsDeleted
+                              && projectIds.Contains(payment.Contract.Unit.ProjectId))
+            .ToListAsync();
+
         //public bool IsExist(string name)
         //{
         //    return entities.Any(a => a. == name && a.IsDeleted == false);

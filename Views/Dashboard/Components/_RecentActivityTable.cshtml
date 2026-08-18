@@ -1,0 +1,56 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@model DashboardActivityTableModel
+
+<section class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-labelledby="recent-activity-title">
+    <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
+        <div>
+            <h2 id="recent-activity-title" class="text-base font-semibold text-[#0B2545]">@Model.Title</h2>
+            <p class="mt-1 text-sm text-slate-500">@Model.Subtitle</p>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.LinkLabel) && !string.IsNullOrWhiteSpace(Model.LinkController))
+        {
+            <a asp-controller="@Model.LinkController" asp-action="@Model.LinkAction" class="hidden text-sm font-semibold text-[#0B2545] no-underline transition-colors hover:text-blue-700 sm:block">@Model.LinkLabel</a>
+        }
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-215 border-collapse text-left">
+            <thead>
+                <tr class="bg-slate-50/70 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <th scope="col" class="px-6 py-3.5">Property / Unit</th>
+                    <th scope="col" class="px-5 py-3.5">Tenant</th>
+                    <th scope="col" class="px-5 py-3.5">Activity</th>
+                    <th scope="col" class="px-5 py-3.5">Date</th>
+                    <th scope="col" class="px-5 py-3.5">Amount</th>
+                    <th scope="col" class="px-6 py-3.5">Status</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (Model.Items.Count == 0)
+                {
+                    <tr><td colspan="6" class="px-6 py-12 text-center"><p class="font-semibold text-[#0B2545]">@Model.EmptyTitle</p><p class="mt-1 text-sm text-slate-500">@Model.EmptyMessage</p></td></tr>
+                }
+                @foreach (var item in Model.Items)
+                {
+                    <tr class="text-sm transition-colors hover:bg-slate-50/70">
+                        <td class="px-6 py-4 font-semibold text-slate-800">
+                            <span class="flex items-center gap-3">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B2545]" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M5.25 21V5.25A2.25 2.25 0 0 1 7.5 3h6.75a2.25 2.25 0 0 1 2.25 2.25V21m0-12.75h1.875A1.875 1.875 0 0 1 20.25 10.125V21" /></svg>
+                                </span>
+                                <a asp-controller="@item.Controller" asp-action="@item.Action" asp-route-id="@item.RouteId" class="text-slate-800 no-underline hover:text-blue-700">@item.Property</a>
+                            </span>
+                        </td>
+                        <td class="px-5 py-4 text-slate-600">@item.Tenant</td>
+                        <td class="px-5 py-4 text-slate-600">@item.Activity</td>
+                        <td class="whitespace-nowrap px-5 py-4 text-slate-500">@item.Date</td>
+                        <td class="whitespace-nowrap px-5 py-4 font-semibold text-slate-700">@item.Amount</td>
+                        <td class="px-6 py-4">
+                            <span class="badge badge-@item.StatusVariant">@item.Status</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

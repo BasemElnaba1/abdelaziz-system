@@ -20,7 +20,11 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
 
         public void EditNoOfPayment(int? id, int noOfPayment)
         {
-            entities.FirstOrDefault(n => n.Id == id).NOOfPayment = noOfPayment;
+            var contract = entities.FirstOrDefault(n => n.Id == id);
+            if (contract != null)
+            {
+                contract.NOOfPayment = noOfPayment;
+            }
         }
 
         public IEnumerable<Models.Entities.SupplierContract> GetAllForSupplier(int id)
@@ -28,16 +32,17 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
             return entities.Include(n =>n.Supplier).Include(n => n.Project).Include(n => n.Expensess).Where(n => n.SupplierId == id && n.IsDeleted == false);
         }
 
-        public void RemoveSupplierContract(int? id)
+        public bool RemoveSupplierContract(int id)
         {
             var entity = entities.FirstOrDefault(n => n.Id == id);
+            if (entity == null)
+            {
+                return false;
+            }
 
             entity.IsDeleted = !entity.IsDeleted;
             entity.UpdatedDate = DateTime.Now;
-
-            _context.SaveChanges();
-
-
+            return true;
         }
         public IEnumerable<Models.Entities.SupplierContract> GetSupplierContractToClose(DateTime now, DateTime addMonths)
         {
@@ -45,12 +50,16 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
                 .Where(n => n.EndDate <= addMonths).OrderByDescending(n => n.EndDate);
         }
 
-        public void CloseContract(int id)
+        public bool CloseContract(int id)
         {
             var entity = entities.FirstOrDefault(n => n.Id == id);
-            entity.IsClosed = true;
-            _context.SaveChanges();
+            if (entity == null)
+            {
+                return false;
+            }
 
+            entity.IsClosed = true;
+            return true;
         }
 
     }

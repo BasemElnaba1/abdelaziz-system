@@ -1,0 +1,6 @@
+@using HossamFullAuth.ViewModels.Unit
+@model IEnumerable<ViewUnitViewModel>
+@foreach (var unit in Model)
+{
+    <option value="@unit.Id">@unit.Name · @unit.TypeOfUnit · Floor @unit.FloorNo</option>
+}

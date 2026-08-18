@@ -6,6 +6,7 @@ using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.Services.Core;
 using HossamFullAuth.Services.Expenses;
+using HossamFullAuth.ViewModels.Project;
 using HossamFullAuth.ViewModels.SupplierContractViewModel;
 
 namespace HossamFullAuth.Services.SupplierContract
@@ -14,12 +15,12 @@ namespace HossamFullAuth.Services.SupplierContract
     {
        
         private readonly IUnitOfWork _unitOfWork;
-        private readonly ExpensesManagerServices _expensesServices;
+        private readonly IExpensesManagerServices _expensesServices;
         
-        public SupplierContractManagerService()
+        public SupplierContractManagerService(IUnitOfWork unitOfWork, IExpensesManagerServices expensesServices)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
-            _expensesServices = new ExpensesManagerServices();
+            _unitOfWork = unitOfWork;
+            _expensesServices = expensesServices;
         }
 
         public Models.Entities.SupplierContract CreateContractForSupplier(CreateSupplierContractViewModel supplierContract , string serverPath)
@@ -42,9 +43,19 @@ namespace HossamFullAuth.Services.SupplierContract
             return dbNewSupplierContract;
         }
 
-        public ViewSupplierContractViewModel Details(int? id)
+        public ViewSupplierContractViewModel? Details(int? id)
         {
-            var dbSupplierContract = _unitOfWork.SupplierContractRepository.Get((int)id);
+            if (!id.HasValue)
+            {
+                return null;
+            }
+
+            var dbSupplierContract = _unitOfWork.SupplierContractRepository.Get(id.Value);
+            if (dbSupplierContract == null)
+            {
+                return null;
+            }
+
             return new ViewSupplierContractViewModel
             {
                 Amount = dbSupplierContract.Amount,
@@ -63,10 +74,20 @@ namespace HossamFullAuth.Services.SupplierContract
             _unitOfWork.CommitChanges();
         }
 
-        public void EditSupplierContract(ViewSupplierContractViewModel supplierContract, string serverPath)
+        public bool EditSupplierContract(ViewSupplierContractViewModel supplierContract, string serverPath)
         {
-            int supContractId = (int)supplierContract.SupplierContractId;
+            if (!supplierContract.SupplierContractId.HasValue)
+            {
+                return false;
+            }
+
+            int supContractId = supplierContract.SupplierContractId.Value;
             var dbSupplierContract = _unitOfWork.SupplierContractRepository.Get(supContractId);
+            if (dbSupplierContract == null)
+            {
+                return false;
+            }
+
             dbSupplierContract.Amount = supplierContract.Amount;
             if (supplierContract.CreateCopyAtt != null)
             {
@@ -78,11 +99,16 @@ namespace HossamFullAuth.Services.SupplierContract
             dbSupplierContract.IsClosed = supplierContract.IsClosed;
 
             _unitOfWork.CommitChanges();
+            return true;
         }
 
-        public ViewSupplierContractViewModel Get(int id)
+        public ViewSupplierContractViewModel? Get(int id)
         {
             var dbSupplierContract = _unitOfWork.SupplierContractRepository.Get(id);
+            if (dbSupplierContract == null)
+            {
+                return null;
+            }
 
             return new ViewSupplierContractViewModel
             {
@@ -100,6 +126,16 @@ namespace HossamFullAuth.Services.SupplierContract
             }
             ;
         }
+
+        public IReadOnlyList<ViewProjectViewModel> GetProjectOptions() =>
+            _unitOfWork.ProjectRepository.GetAllNotDeleted()
+                .OrderBy(project => project.Name)
+                .Select(project => new ViewProjectViewModel
+                {
+                    Id = project.Id,
+                    Name = project.Name
+                })
+                .ToList();
 
         public List<ViewSupplierContractViewModel> GetAllContractForSupplier(int id)
         {
@@ -123,10 +159,23 @@ namespace HossamFullAuth.Services.SupplierContract
             }
             return vmSupplierContract;
         }
-        public void RemoveSupplierContract(int? id)
+        public bool RemoveSupplierContract(int? id)
         {
+            if (!id.HasValue || !_unitOfWork.SupplierContractRepository.IsExist(id.Value))
+            {
+                return false;
+            }
+
+            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
             _expensesServices.ChangeDeleteSatatforExpensesByContract(id);
-            _unitOfWork.SupplierContractRepository.RemoveSupplierContract((int)id);
+            if (!_unitOfWork.SupplierContractRepository.RemoveSupplierContract(id.Value))
+            {
+                return false;
+            }
+
+            _unitOfWork.CommitChanges();
+            transaction.Commit();
+            return true;
         }
 
         public List<ViewSupplierContractViewModel> GetSupplierContractToClose(DateTime now, DateTime addMonths)
@@ -154,9 +203,15 @@ namespace HossamFullAuth.Services.SupplierContract
         }
 
 
-        public void CloseContract(int? id)
+        public bool CloseContract(int? id)
         {
-            _unitOfWork.SupplierContractRepository.CloseContract((int)id);
+            if (!id.HasValue || !_unitOfWork.SupplierContractRepository.CloseContract(id.Value))
+            {
+                return false;
+            }
+
+            _unitOfWork.CommitChanges();
+            return true;
         }
 
     }

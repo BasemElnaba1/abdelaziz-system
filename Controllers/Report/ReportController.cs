@@ -18,11 +18,14 @@ namespace HossamFullAuth .Controllers.Report
         private readonly IPaymentManagerService _paymentManagerService;
         private readonly IProjectManagerService _projectManagerService;
 
-        public ReportController()
+        public ReportController(
+            IContractManagerService contractManagerService,
+            IPaymentManagerService paymentManagerService,
+            IProjectManagerService projectManagerService)
         {
-            _contractManagerService = new ContractManagerService();
-            _paymentManagerService = new PaymentManagerService();
-            _projectManagerService = new ProjectManagerService();
+            _contractManagerService = contractManagerService;
+            _paymentManagerService = paymentManagerService;
+            _projectManagerService = projectManagerService;
         }
 
         #region Actions

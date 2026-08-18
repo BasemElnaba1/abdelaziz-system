@@ -1,0 +1,25 @@
+@using HossamFullAuth.ViewModels.Account
+@model ViewAccountViewModel
+
+<div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden"></div>
+<input asp-for="Id" type="hidden" />
+<input asp-for="OwnerId" type="hidden" />
+
+<section aria-labelledby="bank-account-information-title">
+    <div class="mb-5">
+        <h2 id="bank-account-information-title" class="text-base font-bold text-[#0B2545]">Account Information</h2>
+        <p class="mt-1 text-sm text-slate-500">Enter the account name and current account value.</p>
+    </div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field md:col-span-2">
+            <label asp-for="AccountName" class="form-label">Account Name <span class="form-required">*</span></label>
+            <input asp-for="AccountName" class="input" placeholder="Enter account name" autofocus />
+            <span asp-validation-for="AccountName" class="form-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="AccountValue" class="form-label">Account Value <span class="form-required">*</span></label>
+            <input asp-for="AccountValue" type="number" step="0.01" class="input" />
+            <span asp-validation-for="AccountValue" class="form-error"></span>
+        </div>
+    </div>
+</section>

@@ -32,13 +32,13 @@ namespace HossamFullAuth.ViewModels.Tenant
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         public string Email { get; set; }
         [Display(Name = "Passport No")]
-        public string PassportNo { get; set; }//person
+        public string? PassportNo { get; set; }//person
         [Display(Name = "ID No")]
-        public string IdNo { get; set; }//person
+        public string? IdNo { get; set; }//person
         [Display(Name = "License No")]
-        public string LicinseNo { get; set; }//comany
+        public string? LicinseNo { get; set; }//comany
         [Display(Name = "Trn No")]
-        public string TrnNo { get; set; }//comany
+        public string? TrnNo { get; set; }//comany
         [Display(Name = "Contract Count")]
         public int ContractCount { get; set; }
         [Display(Name = "Contracts")]

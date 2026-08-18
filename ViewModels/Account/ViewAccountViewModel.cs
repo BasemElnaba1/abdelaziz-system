@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Web;
 using HossamFullAuth.ViewModels.Owner;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace HossamFullAuth.ViewModels.Account
 {
@@ -13,13 +14,17 @@ namespace HossamFullAuth.ViewModels.Account
 
         public int OwnerId { get; set; }
 
-        public ViewOwnerViewModel Owner { get; set; }
+        [ValidateNever]
+        public string OwnerName { get; set; } = string.Empty;
+
+        [ValidateNever]
+        public ViewOwnerViewModel? Owner { get; set; }
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Account Value")]
         public decimal AccountValue { get; set; }
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Account Name")]
-        public string AccountName { get; set; }
+        public string AccountName { get; set; } = string.Empty;
         public bool Selected { get; set; }
     }
 

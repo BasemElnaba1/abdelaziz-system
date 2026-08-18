@@ -1,0 +1,20 @@
+@model HossamFullAuth.ViewModels.UI.EmptyStateModel
+<div class="empty-state @Model.Class">
+    @if (!string.IsNullOrWhiteSpace(Model.Icon))
+    {
+        <span class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-6 w-6" aria-hidden="true">@Html.Raw(Model.Icon)</svg>
+        </span>
+    }
+    <h3 class="section-title">@Model.Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Model.Description))
+    {
+        <p class="mt-1 max-w-sm text-sm text-slate-500">@Model.Description</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Action))
+    {
+        <div class="mt-4">
+            @Html.Raw(Model.Action)
+        </div>
+    }
+</div>

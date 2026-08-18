@@ -48,7 +48,7 @@ namespace HossamFullAuth.Services.Core
             catch (Exception exception)
             {
                 result = false;
-                new ApplicationLog.ApplicationLogManagerService().Insert(exception);
+                ApplicationUserService.LogException(exception);
             }
 
             return result;
@@ -103,7 +103,7 @@ namespace HossamFullAuth.Services.Core
             catch (Exception exception)
             {
                 result = false;
-                new ApplicationLog.ApplicationLogManagerService().Insert(exception);
+                ApplicationUserService.LogException(exception);
             }
 
             return result;

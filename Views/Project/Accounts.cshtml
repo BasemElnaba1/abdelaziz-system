@@ -1,0 +1,6 @@
+@using HossamFullAuth.ViewModels.Account
+@model IEnumerable<ViewAccountViewModel>
+@foreach (var account in Model)
+{
+    <option value="@account.Id">@account.AccountName</option>
+}

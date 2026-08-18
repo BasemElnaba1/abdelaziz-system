@@ -18,9 +18,9 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
 
         public void AddToAccount(int AccId, decimal value)
         {
-            var acc = entities.FirstOrDefault(n => n.Id == AccId);
+            var acc = entities.FirstOrDefault(n => n.Id == AccId)
+                ?? throw new InvalidOperationException("The bank account no longer exists.");
             acc.AccountValue = acc.AccountValue + value;
-            _context.SaveChanges();
         }
 
         public IEnumerable<BankAccounts> GetAllByOwnerId(int id)
@@ -28,6 +28,11 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
             return entities.Include(o => o.Owner)
                 .Where(w => !w.IsDeleted && w.Owner.IsDeleted == false && w.OwnerId == id).ToList();
         }
+
+        public bool BelongsToOwner(int accountId, int ownerId) =>
+            entities.Any(account => !account.IsDeleted
+                                    && account.Id == accountId
+                                    && account.OwnerId == ownerId);
 
         public bool IsNameExist(string viewModelAccountName)
         {
@@ -47,9 +52,9 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
 
         public void SubtractFromAccount(int AccId, decimal value)
         {
-            var acc = entities.FirstOrDefault(n => n.Id == AccId);
+            var acc = entities.FirstOrDefault(n => n.Id == AccId)
+                ?? throw new InvalidOperationException("The bank account no longer exists.");
             acc.AccountValue = acc.AccountValue - value;
-            _context.SaveChanges();
         }
     }
 }

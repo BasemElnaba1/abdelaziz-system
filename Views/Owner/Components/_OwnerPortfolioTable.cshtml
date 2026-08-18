@@ -1,0 +1,22 @@
+@using HossamFullAuth.ViewModels.Owner
+@model IReadOnlyList<ProjectOwnershipViewModel>
+
+<div class="overflow-x-auto">
+    <table class="w-full min-w-200 text-left">
+        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <tr><th class="px-6 py-4">Project</th><th class="px-4 py-4">Location</th><th class="px-4 py-4">Ownership</th><th class="px-4 py-4">Units</th><th class="px-6 py-4 text-right">Action</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            @foreach (var ownership in Model)
+            {
+                <tr class="transition-colors hover:bg-slate-50">
+                    <td class="px-6 py-4"><p class="font-semibold text-slate-800">@ownership.ProjectName</p><p class="mt-1 text-xs text-slate-400">@(string.IsNullOrWhiteSpace(ownership.ProjectReference) ? "No property reference" : ownership.ProjectReference)</p></td>
+                    <td class="px-4 py-4 text-sm text-slate-500"><p class="font-medium text-slate-700">@ownership.Location</p><p class="mt-1 max-w-56 truncate text-xs text-slate-400">@ownership.Address</p></td>
+                    <td class="px-4 py-4"><span class="badge badge-blue">@ownership.OwnershipPercentage?.ToString("0.##")%</span></td>
+                    <td class="px-4 py-4 text-sm"><span class="font-semibold text-slate-700">@ownership.ConfiguredUnits configured</span><span class="mt-1 block text-xs text-slate-400">@ownership.UnitCapacity planned</span></td>
+                    <td class="px-6 py-4 text-right"><a asp-controller="Project" asp-action="Get" asp-route-id="@ownership.ProjectId" class="btn btn-ghost btn-sm no-underline">View Property</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -31,6 +31,6 @@ namespace HossamFullAuth.ViewModels.CloseContract
         //
         public int ContractId { get; set; }
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public ViewContractViewModel Contract { get; set; }
+        public ViewContractViewModel? Contract { get; set; }
     }
 }

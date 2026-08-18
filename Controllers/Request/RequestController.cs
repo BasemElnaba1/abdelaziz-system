@@ -17,17 +17,13 @@ namespace HossamFullAuth .Controllers.Request
     {
 
         private readonly IRequestManagerService _RequestManagerService;
-        private readonly IExpensesManagerServices _expensesManagerService;
-        private readonly IProjectManagerService _ProjectService;
-        private readonly ISupplierManagerServices _SupplierService;
         private readonly ISupplierServiceManagerService _SupplierServicesManager;
-        public RequestController()
+        public RequestController(
+            IRequestManagerService requestManagerService,
+            ISupplierServiceManagerService supplierServicesManager)
         {
-            _RequestManagerService = new RequestManagerService();
-            _ProjectService = new ProjectManagerService();
-            _SupplierService = new SupplierManagerServices();
-            _SupplierServicesManager = new SupplierServiceManagerService();
-            _expensesManagerService = new ExpensesManagerServices();
+            _RequestManagerService = requestManagerService;
+            _SupplierServicesManager = supplierServicesManager;
         }
         // GET: Request
         //[Authorize]
@@ -58,8 +54,7 @@ namespace HossamFullAuth .Controllers.Request
         [HttpGet]
         public ActionResult GenerateRequest()
         {
-            var listSuppliers = _SupplierService.GetAllSuppliers();
-            ViewBag.listSuppliers = new SelectList(listSuppliers, "Id", "Name");
+            PopulateLookups();
             return View();
         }
 
@@ -88,8 +83,7 @@ namespace HossamFullAuth .Controllers.Request
         {
             ViewBag.supplierId = id;
 
-            var listProjects = _ProjectService.GetAllProjects();
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name", 1);
+            PopulateLookups();
             return PartialView();
         }
 
@@ -101,8 +95,6 @@ namespace HossamFullAuth .Controllers.Request
             {
                 var newRequest = _RequestManagerService.CreateRequestForSupplier(request);
                 request.Id = newRequest.Id;
-                _expensesManagerService.CreateExpensesForRequest(request);
-
                 //---------------------------Send Email----------------------------
 
                 //var req = _RequestManagerService.GetAllByUniqueId(newRequest.UniqueColm).ElementAt(0);
@@ -135,16 +127,27 @@ namespace HossamFullAuth .Controllers.Request
         public ActionResult Edit(int id)
         {
             var request = _RequestManagerService.Get(id);
-            var listProjects = _ProjectService.GetAllProjects();
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name", request.ProjectId);
+            if (request == null) return NotFound();
+            var options = _RequestManagerService.GetLookupOptions();
+            ViewBag.listProjects = new SelectList(options.Projects, "Id", "Name", request.ProjectId);
             return View(request);
         }
 
         [HttpPost]
         public ActionResult Edit(ViewRequestViewModel request)
         {
-            var temp = Request.Form["Date"].ToString();
-            _RequestManagerService.EditRequest(request);
+            if (!ModelState.IsValid)
+            {
+                var options = _RequestManagerService.GetLookupOptions();
+                ViewBag.listProjects = new SelectList(options.Projects, "Id", "Name", request.ProjectId);
+                return View(request);
+            }
+
+            if (!_RequestManagerService.EditRequest(request))
+            {
+                return NotFound();
+            }
+
             return RedirectToAction("EditExpensesForContractOrRequest", "Expenses", new { id = request.Id, type = "request" });
         }
 
@@ -152,27 +155,32 @@ namespace HossamFullAuth .Controllers.Request
 
         public ActionResult Delete(int id)
         {
-            _RequestManagerService.RemoveRequest(id);
+            if (!_RequestManagerService.RemoveRequest(id))
+            {
+                return NotFound();
+            }
+
             return RedirectToAction("Index", "Request");
         }
 
         [HttpGet]
         public ActionResult Details(int id)
         {
-            return View(_RequestManagerService.Details(id));
+            var request = _RequestManagerService.Details(id);
+            return request == null ? NotFound() : View(request);
         }
 
         public ActionResult DetailsPartialView(int id)
         {
-            return PartialView("_DetailsPartialView", _RequestManagerService.Details(id));
+            var request = _RequestManagerService.Details(id);
+            return request == null ? NotFound() : PartialView("_DetailsPartialView", request);
         }
 
         public ActionResult CreateRequestInUnitForSupllier(int id)
         {
             ViewBag.supplierId = id;
 
-            var listProjects = _ProjectService.GetAllProjects();
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name");
+            PopulateLookups();
             return PartialView("_CreateRequestInUnitForSupllier");
         }
 
@@ -190,10 +198,7 @@ namespace HossamFullAuth .Controllers.Request
         [HttpGet]
         public ActionResult RequestReport()
         {
-            var listProjects = _ProjectService.GetAllProjects();
-            var listSuppliers = _SupplierService.GetAllSuppliers();
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name");
-            ViewBag.listSuppliers = new SelectList(listSuppliers, "Id", "Name");
+            PopulateLookups();
             return View();
         }
 
@@ -201,9 +206,9 @@ namespace HossamFullAuth .Controllers.Request
         public ActionResult RequestReport(CreateRequestReportViewModel model)
         {
             TempData["model"] = model;
-            var list = _RequestManagerService.RequestReport(model);
-            ViewBag.total = list.Sum(n => n.Amount);
-            return PartialView("_RequestReportResult", list);
+            var result = _RequestManagerService.BuildRequestReport(model);
+            ViewBag.total = result.Total;
+            return PartialView("_RequestReportResult", result.Items);
         }
 
 
@@ -227,5 +232,11 @@ namespace HossamFullAuth .Controllers.Request
         }
         */
 
+        private void PopulateLookups()
+        {
+            var options = _RequestManagerService.GetLookupOptions();
+            ViewBag.listProjects = new SelectList(options.Projects, "Id", "Name");
+            ViewBag.listSuppliers = new SelectList(options.Suppliers, "Id", "Name");
+        }
     }
 }

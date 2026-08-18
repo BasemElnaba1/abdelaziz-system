@@ -1,0 +1,66 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@using HossamFullAuth.ViewModels.UI
+@model DashboardPageViewModel
+
+@{
+    var brandDestination = Model.Navigation.FirstOrDefault();
+    var userMenu = new UserMenuModel
+    {
+        DisplayName = Model.UserName,
+        Subtitle = Model.UserSubtitle,
+        MenuItems =
+        [
+            new NavLinkItem
+            {
+                Label = "Profile",
+                Controller = "Account",
+                Action = "ChangePassword",
+                Icon = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z\" />",
+            },
+        ],
+    };
+}
+
+<header class="sticky top-0 z-40 bg-[#0B2545] text-white shadow-lg shadow-[#061A33]/10">
+    <div class="app-container flex min-h-20 items-center gap-4 py-3 lg:gap-8">
+        <a asp-controller="@(brandDestination?.Controller ?? "Dashboard")" asp-action="@(brandDestination?.Action ?? "Index")" class="flex shrink-0 items-center gap-3 text-white no-underline" aria-label="EstatePro dashboard">
+            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-6 w-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21V8.25L12 3l8.25 5.25V21M8.25 21v-6h7.5v6M8 10.25h.01M12 10.25h.01M16 10.25h.01" />
+                </svg>
+            </span>
+            <span class="hidden sm:block">
+                <span class="block text-base font-bold leading-tight tracking-tight">EstatePro</span>
+                <span class="block text-[11px] font-medium text-blue-100/70">Real Estate Management</span>
+            </span>
+        </a>
+
+        <div class="ml-auto flex shrink-0 items-center gap-1.5">
+            <button type="button" class="relative hidden h-10 w-10 items-center justify-center rounded-full text-blue-100 transition-colors hover:bg-white/10 hover:text-white sm:flex" aria-label="Messages">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3h5.25M21 12a8.38 8.38 0 0 1-.9 3.8A8.5 8.5 0 0 1 12.45 20H5.25A2.25 2.25 0 0 1 3 17.75v-7.5A6.25 6.25 0 0 1 9.25 4h5.5A6.25 6.25 0 0 1 21 10.25V12Z" /></svg>
+            </button>
+            <button type="button" class="relative flex h-10 w-10 items-center justify-center rounded-full text-blue-100 transition-colors hover:bg-white/10 hover:text-white" aria-label="Notifications">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9a6 6 0 0 0-12 0v.75a8.967 8.967 0 0 1-2.312 6.022 23.902 23.902 0 0 0 5.455 1.31m5.714 0a3 3 0 1 1-5.714 0" /></svg>
+                <span class="absolute top-2 right-2 h-2 w-2 rounded-full bg-sky-400 ring-2 ring-[#0B2545]" aria-hidden="true"></span>
+            </button>
+            <div class="dashboard-user-menu">
+                @await Html.PartialAsync("~/Views/Shared/Components/Navigation/_UserMenu.cshtml", userMenu)
+            </div>
+        </div>
+    </div>
+
+    <div class="border-t border-white/10 bg-[#061A33]">
+        <nav class="app-container flex items-center gap-7 overflow-x-auto text-sm hide-scrollbar" aria-label="Dashboard navigation">
+            @foreach (var item in Model.Navigation)
+            {
+                <a asp-controller="@item.Controller" asp-action="@item.Action" asp-fragment="@item.Fragment" class="relative flex h-13 shrink-0 items-center font-medium text-blue-100/75 no-underline transition-colors hover:text-white @(item.IsActive == true ? "text-white" : "")" aria-current="@(item.IsActive == true ? "page" : null)">
+                    @item.Label
+                    @if (item.IsActive == true)
+                    {
+                        <span class="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-sky-300" aria-hidden="true"></span>
+                    }
+                </a>
+            }
+        </nav>
+    </div>
+</header>

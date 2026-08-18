@@ -27,6 +27,7 @@ public class SeedService
             await AddRoleAsync(roleManager, ApplicationRoles.Admin);
             await AddRoleAsync(roleManager, ApplicationRoles.Employee);
             await AddRoleAsync(roleManager, ApplicationRoles.User);
+            await AddRoleAsync(roleManager, ApplicationRoles.Owner);
 
             await EnsureUserInRoleAsync(userManager, initialAdmin.Email, initialAdmin.UserName,
                 initialAdmin.FullName, initialAdmin.Password, ApplicationRoles.Admin);

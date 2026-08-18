@@ -12,9 +12,9 @@ namespace HossamFullAuth.Services.Deposit
     public class DepositManagerService : IDepositManagerService
     {
         private  readonly IUnitOfWork _unitOfWork;
-        public DepositManagerService()
+        public DepositManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public void Edit(EditContractViewModel editContract, string serverPath)

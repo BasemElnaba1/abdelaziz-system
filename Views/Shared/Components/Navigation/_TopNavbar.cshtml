@@ -1,0 +1,210 @@
+@using HossamFullAuth.Models
+@using HossamFullAuth.ViewModels.UI
+@using Microsoft.AspNetCore.Identity
+@model HossamFullAuth.ViewModels.UI.TopNavbarModel
+@inject SignInManager<Users> SignInManager
+@inject UserManager<Users> UserManager
+
+@{
+    var isSignedIn = SignInManager.IsSignedIn(User);
+
+    var displayName = User.Identity?.Name ?? "User";
+    var roleLabel = "";
+
+    if (isSignedIn)
+    {
+        var currentUser = await UserManager.GetUserAsync(User);
+        if (currentUser != null)
+        {
+            if (!string.IsNullOrWhiteSpace(currentUser.FullName))
+            {
+                displayName = currentUser.FullName;
+            }
+            var roles = await UserManager.GetRolesAsync(currentUser);
+            if (roles.Count > 0)
+            {
+                roleLabel = roles[0];
+            }
+        }
+    }
+
+    var userMenuModel = new UserMenuModel
+    {
+        DisplayName = displayName,
+        Subtitle = roleLabel,
+        MenuItems =
+        [
+            new NavLinkItem
+            {
+                Label = "Profile",
+                Controller = "Account",
+                Action = "ChangePassword",
+                Icon = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z\" />",
+            },
+        ],
+    };
+}
+
+<header class="navbar">
+    <div class="navbar-inner">
+
+        @* ============ LOGO / BRAND ============ *@
+        <a asp-controller="@Model.BrandController"
+           asp-action="@Model.BrandAction"
+           class="navbar-brand"
+           aria-label="@Model.BrandTitle home">
+            <span class="navbar-brand-icon" aria-hidden="true">
+                @if (!string.IsNullOrWhiteSpace(Model.BrandIcon))
+                {
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">@Html.Raw(Model.BrandIcon)</svg>
+                }
+                else
+                {
+                    <img src="~/images/brand-logo.svg"
+                         alt="@Model.BrandTitle"
+                         class="h-12 w-auto" />
+                }
+            </span>
+        </a>
+
+        @* ============ MAIN NAV (desktop) ============ *@
+        <nav class="navbar-nav" aria-label="Main navigation">
+            @foreach (var item in Model.NavItems)
+            {
+                if (item.Children is { Count: > 0 })
+                {
+                    @await Html.PartialAsync("Components/Navigation/_NavGroup", item)
+                }
+                else
+                {
+                    @await Html.PartialAsync("Components/Navigation/_NavLink", item)
+                }
+            }
+        </nav>
+
+        @* ============ RIGHT CONTROLS ============ *@
+        <div class="ml-auto flex items-center gap-1 sm:gap-1.5 lg:ml-0">
+            @if (Model.ShowSearch && isSignedIn)
+            {
+                <div class="app-dropdown dropdown" data-app-dropdown>
+                    <button type="button"
+                            class="navbar-icon-button"
+                            data-app-toggle="search"
+                            aria-label="Search"
+                            aria-haspopup="true"
+                            aria-expanded="false">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                        </svg>
+                    </button>
+                    <div data-app-panel="search"
+                         class="dropdown-panel hidden w-[min(320px,calc(100vw-2rem))] p-2">
+                        <form role="search" onsubmit="return false;" class="flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="ml-2 h-5 w-5 shrink-0 text-slate-400" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                            </svg>
+                            <input type="search"
+                                   class="w-full rounded-xl border-0 bg-transparent px-1 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                                   placeholder="Search…"
+                                   aria-label="Search" />
+                            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                        </form>
+                    </div>
+                </div>
+            }
+
+            @if (Model.ShowNotifications && isSignedIn)
+            {
+                <div class="app-dropdown dropdown" data-app-dropdown>
+                    <button type="button"
+                            class="navbar-icon-button relative"
+                            data-app-toggle="notifications"
+                            aria-label="Notifications"
+                            aria-haspopup="true"
+                            aria-expanded="false">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75v-.7V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                        </svg>
+                        <span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-navy-600 ring-2 ring-white" aria-hidden="true"></span>
+                    </button>
+                    <div data-app-panel="notifications" class="dropdown-panel hidden w-[min(320px,calc(100vw-2rem))] p-1.5">
+                        @await Html.PartialAsync("Components/Feedback/_EmptyState", new EmptyStateModel
+                        {
+                            Title = "No notifications",
+                            Description = "You're all caught up.",
+                            Class = "py-6!",
+                        })
+                    </div>
+                </div>
+            }
+
+            @if (Model.ShowUserMenu)
+            {
+                if (isSignedIn)
+                {
+                    @await Html.PartialAsync("Components/Navigation/_UserMenu", userMenuModel)
+                }
+                else
+                {
+                    <a asp-controller="Account"
+                       asp-action="Login"
+                       class="btn btn-primary no-underline">
+                        Sign In
+                    </a>
+                }
+            }
+
+            @* ============ MOBILE HAMBURGER ============ *@
+            <button type="button"
+                    class="navbar-icon-button lg:hidden"
+                    data-app-mobile-toggle
+                    aria-label="Open navigation menu"
+                    aria-controls="appMobileMenu"
+                    aria-expanded="false">
+                <svg data-app-mobile-icon="open" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-6 w-6" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                </svg>
+                <svg data-app-mobile-icon="close" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="hidden h-6 w-6" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    @* ============ MOBILE NAV ============ *@
+    <div id="appMobileMenu" class="mobile-nav-panel hidden" data-app-mobile-panel>
+        <nav class="app-container space-y-1 py-3" aria-label="Mobile navigation">
+            @foreach (var item in Model.NavItems)
+            {
+                if (item.Children is { Count: > 0 })
+                {
+                    <p class="px-3.5 pt-2 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">@item.Label</p>
+                    foreach (var child in item.Children)
+                    {
+                        <a asp-controller="@child.Controller"
+                           asp-action="@child.Action"
+                           class="nav-link w-full @(string.Equals((string?)ViewContext.RouteData.Values["controller"] ?? string.Empty, child.Controller, StringComparison.OrdinalIgnoreCase) ? "nav-link-active" : "nav-link-inactive")">
+                            @if (!string.IsNullOrWhiteSpace(child.Icon))
+                            {
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-[18px] w-[18px] shrink-0" aria-hidden="true">@Html.Raw(child.Icon)</svg>
+                            }
+                            @child.Label
+                        </a>
+                    }
+                }
+                else
+                {
+                    @await Html.PartialAsync("Components/Navigation/_NavLink", new NavLinkItem
+                    {
+                        Label = item.Label,
+                        Controller = item.Controller,
+                        Action = item.Action,
+                        Icon = item.Icon,
+                        Badge = item.Badge,
+                        FullWidth = true,
+                    })
+                }
+            }
+        </nav>
+    </div>
+</header>

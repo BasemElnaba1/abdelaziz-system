@@ -1,0 +1,23 @@
+@{
+    ViewData["Title"] = "Access Denied";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Access Denied · EstatePro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-[#F7F9FC] text-slate-800 antialiased">
+    <main class="flex min-h-screen items-center justify-center p-6">
+        <section class="w-full max-w-lg rounded-[20px] border border-[#E5EAF1] bg-white p-8 text-center shadow-sm">
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-2xl font-bold text-red-600" aria-hidden="true">!</span>
+            <h1 class="mt-5 text-2xl font-bold text-[#0B2545]">Access denied</h1>
+            <p class="mt-2 text-sm leading-6 text-slate-500">Your account does not have permission to view this page.</p>
+            <a asp-controller="OwnerDashboard" asp-action="Index" class="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-[#0B2545] px-5 text-sm font-semibold text-white no-underline">Return to My Portfolio</a>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+@model HossamFullAuth.ViewModels.UI.InputModel
+@{
+    var fieldId = string.IsNullOrWhiteSpace(Model.Id) ? Model.Name : Model.Id;
+    var hasError = !string.IsNullOrWhiteSpace(Model.Error);
+}
+<div class="form-field">
+    @if (!string.IsNullOrWhiteSpace(Model.Label))
+    {
+        <label for="@fieldId" class="form-label">
+            @Model.Label
+            @if (Model.Required)
+            {
+                <span class="form-required" aria-hidden="true">*</span>
+            }
+        </label>
+    }
+    <input id="@fieldId"
+           name="@Model.Name"
+           type="@Model.Type"
+           value="@Model.Value"
+           placeholder="@Model.Placeholder"
+           class="input @(hasError ? "input-error" : string.Empty)"
+           @(Model.Required ? "required" : null)
+           @(Model.Disabled ? "disabled" : null)
+           @(Model.Autofocus ? "autofocus" : null)
+           aria-invalid="@(hasError ? "true" : "false")"
+           aria-describedby="@(string.IsNullOrWhiteSpace(Model.Hint) ? null : $"{fieldId}-hint")" />
+    @if (!string.IsNullOrWhiteSpace(Model.Hint))
+    {
+        <p id="@(fieldId)-hint" class="form-hint">@Model.Hint</p>
+    }
+    @if (hasError)
+    {
+        <p class="form-error">@Model.Error</p>
+    }
+</div>

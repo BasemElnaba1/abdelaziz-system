@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using HossamFullAuth.Models;
+using HossamFullAuth.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,6 +18,17 @@ namespace HossamFullAuth.Controllers
         [Authorize]
         public IActionResult Index()
         {
+            if (HttpContext.User.IsInRole(ApplicationRoles.Admin) ||
+                HttpContext.User.IsInRole(ApplicationRoles.Employee))
+            {
+                return RedirectToAction("Index", "Dashboard");
+            }
+
+            if (HttpContext.User.IsInRole(ApplicationRoles.Owner))
+            {
+                return RedirectToAction("Index", "OwnerDashboard");
+            }
+
             return View();
         }
 

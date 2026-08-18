@@ -4,6 +4,8 @@ using HossamFullAuth.ViewModels.Payment;
 using HossamFullAuth.ViewModels.Tenant;
 using HossamFullAuth.ViewModels.Unit;
 using HossamFullAuth.ViewModels.Validations;
+using HossamFullAuth.ViewModels.Project;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -39,13 +41,13 @@ namespace HossamFullAuth.ViewModels.Contract
         public int UnitId { get; set; }
         //
         [Display(Name = "Unit")]
-        public ViewUnitViewModel Unit { get; set; }
+        public ViewUnitViewModel? Unit { get; set; }
         //
         [Display(Name = "Tenant")]
         public int TenantId { get; set; }
         //
         [Display(Name = "Tenant")]
-        public ViewTenantViewModel Tenant { get; set; }
+        public ViewTenantViewModel? Tenant { get; set; }
         //
         [Display(Name = "Contract Amount")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
@@ -60,6 +62,10 @@ namespace HossamFullAuth.ViewModels.Contract
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         [Range(minimum: 1, maximum: double.MaxValue, ErrorMessageResourceName = "RangeValidation", ErrorMessageResourceType = typeof(Localization.Shared.Resource))]
         public int NoOfPayments { get; set; }
+        [ValidateNever]
+        public int RentInstallmentCount { get; set; }
+        [ValidateNever]
+        public int RemainingDays { get; set; }
         //
         [Display(Name = "Type Of Payment")]
         public TypeOfPayment TypeOfPayment { get; set; }
@@ -70,7 +76,7 @@ namespace HossamFullAuth.ViewModels.Contract
         public int DepositId { get; set; }
         //
         [Display(Name = "Deposit")]
-        public ViewDepositViewModel Deposit { get; set; }
+        public ViewDepositViewModel? Deposit { get; set; }
         //
         [Display(Name = "Contract State")]
         public ContractState ContractState { get; set; }
@@ -79,19 +85,26 @@ namespace HossamFullAuth.ViewModels.Contract
         public ICollection<ViewPaymentViewModel> Payments { get; set; }
         //
         [Display(Name = "Sign Attachment")]
-        public string SignAtt { get; set; }
+        public string? SignAtt { get; set; }
         //
         [Display(Name = "Tawtheeq Attachment")]
-        public string TawtheeqAtt { get; set; }
+        public string? TawtheeqAtt { get; set; }
         public bool IsSend { get; set; } = false;
         public DateTime? SendDate { get; set; }
         [Display(Name = "Invoice No")]
-        public string InvoiceNo { get; set; }
+        public string? InvoiceNo { get; set; }
 
         //
         [Display(Name = "Notes")]
         [DataType(DataType.MultilineText)]
-        public string Notes { get; set; }
+        public string? Notes { get; set; }
+        //
+        [ValidateNever]
+        public IReadOnlyList<ViewProjectViewModel> ProjectOptions { get; set; } = [];
+        [ValidateNever]
+        public IReadOnlyList<ViewUnitViewModel> UnitOptions { get; set; } = [];
+        [ValidateNever]
+        public IReadOnlyList<ViewTenantViewModel> TenantOptions { get; set; } = [];
         //
         public ViewContractViewModel()
         {

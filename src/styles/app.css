@@ -1,0 +1,11 @@
+/* ============================================================
+   Tailwind UI foundation — entry point
+   Build: npm run tailwind:build   (watch: npm run tailwind:watch)
+   Output: wwwroot/css/app.css
+   ============================================================ */
+
+@config "../../tailwind.config.js";
+@import "tailwindcss";
+@import "./globals.css";
+@import "./components.css";
+@import "./utilities.css";

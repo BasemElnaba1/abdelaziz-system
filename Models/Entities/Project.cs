@@ -20,19 +20,21 @@ namespace HossamFullAuth.Models.Entities
         public int UnitsCount { get; set; }
         //relation//
         [ForeignKey("Owner")]
-        public int OwnerId { get; set; }
-        public Owner Owner { get; set; }
+        public int? OwnerId { get; set; }
+        public Owner? Owner { get; set; }
         [ForeignKey("BankAccounts")]
-        public int BankAccountsId { get; set; }
+        public int? BankAccountsId { get; set; }
 
-        public BankAccounts BankAccounts { get; set; }
+        public BankAccounts? BankAccounts { get; set; }
 
         //_______________
         public ICollection<Unit> Units { get; set; }
+        public ICollection<ProjectOwner> ProjectOwners { get; set; }
         public Project()
         {
             // ReSharper disable once VirtualMemberCallInConstructor
             Units = new HashSet<Unit>();
+            ProjectOwners = new HashSet<ProjectOwner>();
         }
 
     }

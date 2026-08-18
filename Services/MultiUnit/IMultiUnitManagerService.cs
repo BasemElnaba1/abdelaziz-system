@@ -6,10 +6,12 @@ namespace HossamFullAuth.Services.MultiUnit
 {
     public interface IMultiUnitManagerService
     {
-        bool CreateNew(ViewMultiUnitViewModel newDairy);
+        MultiUnitOperationResult CreateNew(ViewMultiUnitViewModel newDairy);
+        ViewMultiUnitViewModel? BuildAddViewModel(int contractId);
+        void PrepareAddViewModel(ViewMultiUnitViewModel viewModel);
         List<ViewMultiUnitViewModel> GetAllMultiUnits();
-        ViewMultiUnitViewModel Get(int id);
-        bool Delete(int id);
+        ViewMultiUnitViewModel? Get(int id);
+        MultiUnitOperationResult Delete(int id);
         List<ViewMultiUnitViewModel> GetAllUnitsByContractId(int id);
     }
 }

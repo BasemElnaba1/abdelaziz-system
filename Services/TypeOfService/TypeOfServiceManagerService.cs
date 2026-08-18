@@ -13,9 +13,9 @@ namespace HossamFullAuth.Services.TypeOfService
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public TypeOfServiceManagerService()
+        public TypeOfServiceManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
         public bool CreateNew(CreateTypeOfServiceViewModel TypeOfSupplier)
         {
@@ -32,6 +32,15 @@ namespace HossamFullAuth.Services.TypeOfService
         {
             _unitOfWork.TypeOfService.Remove(id);
             _unitOfWork.CommitChanges();
+        }
+
+        public bool DeleteWithSupplierLinks(int id)
+        {
+            if (!_unitOfWork.TypeOfService.IsExist(id)) return false;
+            _unitOfWork.SupplierServiceRepository.DeleteListForTypeOfService(id);
+            _unitOfWork.TypeOfService.Remove(id);
+            _unitOfWork.CommitChanges();
+            return true;
         }
 
         public void Edit(EditTypeOfServiceViewModel typeOfService)

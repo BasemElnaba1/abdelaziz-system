@@ -26,19 +26,22 @@ using Type = HossamFullAuth .Models.Enums.Type;
 
 namespace HossamFullAuth .Controllers.Contract
 {
-    [Authorize]
+    [Authorize(Roles = RoleName.All)]
     public class ContractController : Controller
     {
-        public static IEnumerable<CustomizeViewContractViewModel> Cache { get; set; }
+        public static IEnumerable<CustomizeViewContractViewModel>? Cache { get; set; }
         private readonly IContractManagerService _contractManagerService;
         private readonly IMultiUnitManagerService _unitManagerService;
         private readonly IEmailHistoryManagerService _emailHistoryManagerService;
 
-        public ContractController()
+        public ContractController(
+            IContractManagerService contractManagerService,
+            IMultiUnitManagerService unitManagerService,
+            IEmailHistoryManagerService emailHistoryManagerService)
         {
-            _contractManagerService = new ContractManagerService();
-            _unitManagerService = new MultiUnitManagerService();
-            _emailHistoryManagerService = new EmailHistoryManagerService();
+            _contractManagerService = contractManagerService;
+            _unitManagerService = unitManagerService;
+            _emailHistoryManagerService = emailHistoryManagerService;
         }
 
         #region Actions
@@ -47,55 +50,24 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index()
         {
-            return View();
+            return View(_contractManagerService.BuildIndexViewModel(DateTime.Today));
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult Create()
         {
-            if (_contractManagerService.NoVacantsUnits() > 0)
+            var preparation = _contractManagerService.PrepareCreate(DateTime.Now);
+            if (preparation.Model != null)
             {
-
-                if (_contractManagerService.NoOfTenants() > 0)
-                {
-                    var projectHavingEmptyUnits = _contractManagerService.GetAllProjectHavingEmptyUnits().ToList();
-
-                    ViewBag.projects = new SelectList(projectHavingEmptyUnits, "Id", "Name",
-                        // ReSharper disable once PossibleNullReferenceException
-                        projectHavingEmptyUnits.FirstOrDefault().Id);
-                    ViewBag.units =
-                        new SelectList(
-                            // ReSharper disable once PossibleNullReferenceException
-                            _contractManagerService.GetAllEmptyUnit(projectHavingEmptyUnits.FirstOrDefault().Id),
-                            "Id", "Name");
-                    ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name");
-                    return View(new CreateContractViewModel()
-                    {
-                        CreateDate = DateTime.Now,
-                        StartDate = DateTime.Now,
-                        EndDate = DateTime.Now.AddYears(1).AddDays(-1),
-                        ContractState = ContractState.New,
-                        HossamFullAuthTaxes = HossamFullAuthTaxes.WithTaxes,
-                        Deposit = new ViewDepositViewModel()
-                        {
-                            DepositType = DepositType.ChequeWithOutDate,
-                            ChequeWithOutDate = new ViewChequeWithOutDateViewModel()
-
-                        }
-                    });
-
-                }
-                else
-                {
-                    return RedirectToRoute(new {controller = "Tenant", action = "Create"});
-                }
-            }
-            else
-            {
-                return RedirectToRoute(new {controller = "Unit", action = "Create"});
+                return View(preparation.Model);
             }
 
+            return RedirectToRoute(new
+            {
+                controller = preparation.MissingController ?? "Unit",
+                action = "Create"
+            });
         }
 
         [HttpPost]
@@ -103,113 +75,22 @@ namespace HossamFullAuth .Controllers.Contract
         [ValidateAntiForgeryToken]
         public ActionResult Create(CreateContractViewModel contract)
         {
-            var tempId = Request.Form["item.Id"].ToString().Split(',');
-            var tempDate = Request.Form["item.Date"].ToString().Split(',');
-            var tempAmount = Request.Form["item.Amount"].ToString().Split(',');
-            var tempType = Request.Form["item.Type"].ToString().Split(',');
-            var tempState = Request.Form["item.State"].ToString().Split(',');
-            string[] tempChequeNo = { };
-            string[] tempBankName = { };
-            if (contract.TypeOfPayment == TypeOfPayment.Cheque)
+            if (ModelState.IsValid)
             {
-                tempBankName = Request.Form["item.Chqeue.BankName"].ToString().Split(',');
-                tempChequeNo = Request.Form["item.Chqeue.ChequeNo"].ToString().Split(',');
-            }
-
-            for (int i = 0; i < contract.NoOfPayments; i++)
-            {
-                Enum.TryParse(tempState[i], out State result);
-                contract.Payments.Add(new ViewPaymentViewModel
+                var result = _contractManagerService.CreateContract(
+                    contract,
+                    ReadPaymentSchedule(),
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
                 {
-                    Id = int.Parse(tempId[i]),
-                    Amount = decimal.Parse(tempAmount[i]),
-                    ContractId = contract.Id,
-                    Date = DateTime.Parse(tempDate[i]),
-                    State = result,
-                    TypeOfPayment = contract.TypeOfPayment,
-                    Type = tempType[i] == "0" ? PaymentType.VatPayment : PaymentType.RentPayment,
-                    Chqeue = contract.TypeOfPayment == TypeOfPayment.Cheque
-                        ? new ViewChequeViewModel()
-                        {
-                            ReceivedDate = DateTime.Parse(tempDate[i]), Id = 0,
-                            Amount = decimal.Parse(tempAmount[i]),
-                            BankName = tempBankName[i],
-                            ChequeNo = tempChequeNo[i]
-                        }
-                        : null,
-                    Cash = contract.TypeOfPayment == TypeOfPayment.Cheque
-                        ? new ViewCashViewModel()
-                        {
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i]),
-                            ReceivedDate = DateTime.Parse(tempDate[i]),
-                        }
-                        : null,
-                    Transfer = contract.TypeOfPayment == TypeOfPayment.BankTransfer
-                        ? new ViewTransferViewModel()
-                        {
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i])
-                        }
-                        : null,
-                    CashId = contract.TypeOfPayment == TypeOfPayment.Cash ? 0 : (int?) null,
-                    ChqeueId = contract.TypeOfPayment == TypeOfPayment.Cheque ? 0 : (int?) null,
-                    TransferId = contract.TypeOfPayment == TypeOfPayment.BankTransfer ? 0 : (int?) null
-
-
-
-                });
-            }
-
-            decimal amount = 00.00M;
-            decimal tax = 00.00M;
-            foreach (var p in contract.Payments)
-            {
-                if (p.Type == PaymentType.RentPayment)
-                {
-                    amount += p.Amount;
+                    return RedirectToAction("Get", new { id = result.ContractId });
                 }
 
-                if (p.Type == PaymentType.VatPayment)
-                {
-                    tax += p.Amount;
-                }
+                AddOperationErrors(result);
             }
 
-            var amountFlag = true;
-            var tenant = _contractManagerService.GetTenant(contract.TenantId);
-            if (tenant.Type == Type.HossamFullAuth )
-            {
-                amountFlag = (amount * (contract.HossamFullAuthTaxes == HossamFullAuthTaxes.WithTaxes ? 0.05M : 0.0M)) == tax;
-            }
-            else if (tenant.Type == Type.Person)
-            {
-                contract.HossamFullAuthTaxes = HossamFullAuthTaxes.NoTaxes;
-            }
-
-            if (ModelState.IsValid && amount == contract.ContractAmount && amountFlag &&
-                contract.StartDate < contract.EndDate)
-            {
-
-                var result = _contractManagerService.CreateNew(contract, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("Get",
-                    new
-                    {
-                        id = result.Id
-                    });
-            }
-
-            var projectHavingEmptyUnits = _contractManagerService.GetAllProjectHavingEmptyUnits().ToList();
-            ViewBag.projects = new SelectList(projectHavingEmptyUnits, "Id", "Name",
-                // ReSharper disable once PossibleNullReferenceException
-                projectHavingEmptyUnits.FirstOrDefault().Id);
-            ViewBag.units =
-                // ReSharper disable once PossibleNullReferenceException
-                new SelectList(_contractManagerService.GetAllEmptyUnit(projectHavingEmptyUnits.FirstOrDefault().Id),
-                    "Id", "Name");
-            ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name");
+            _contractManagerService.PrepareCreateViewModel(contract);
             return View(contract);
-
         }
 
         [HttpGet]
@@ -220,7 +101,6 @@ namespace HossamFullAuth .Controllers.Contract
             var contract = _contractManagerService.Get(id);
             if (contract != null)
             {
-                ViewBag.units = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit).ToList();
                 return View(contract);
             }
             else
@@ -235,22 +115,9 @@ namespace HossamFullAuth .Controllers.Contract
         public ActionResult Edit(int id)
         {
 
-            var temp = _contractManagerService.Get(id);
+            var temp = _contractManagerService.BuildEditViewModel(id);
             if (temp != null)
             {
-                var projectHavingEmptyUnits = _contractManagerService.GetAllProjectHavingEmptyUnits().ToList();
-                ViewBag.projects = new SelectList(projectHavingEmptyUnits, "Id", "Name",
-                    // ReSharper disable once PossibleNullReferenceException
-                    temp.Unit.Project);
-                var listOfUnits = _contractManagerService.GetAllEmptyUnit(projectHavingEmptyUnits.FirstOrDefault().Id);
-                listOfUnits.Add(temp.Unit);
-                ViewBag.units =
-                    new SelectList(listOfUnits
-                        // ReSharper disable once PossibleNullReferenceException
-                        , "Id",
-                        "Name", temp.Unit);
-                ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name", temp.Tenant);
-                ViewBag.mutliunits = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit).ToList();
                 return View(temp);
             }
             else
@@ -265,106 +132,22 @@ namespace HossamFullAuth .Controllers.Contract
         [ValidateAntiForgeryToken]
         public ActionResult Edit(EditContractViewModel contract)
         {
-
-            var tempId = Request.Form["item.Id"].ToString().Split(',');
-            var tempDate = Request.Form["item.Date"].ToString().Split(',');
-            var tempAmount = Request.Form["item.Amount"].ToString().Split(',');
-            var tempType = Request.Form["item.Type"].ToString().Split(',');
-            var tempState = Request.Form["item.State"].ToString().Split(',');
-            string[] tempChequeNo = { };
-            string[] tempBankName = { };
-            if (contract.TypeOfPayment == TypeOfPayment.Cheque)
+            if (ModelState.IsValid)
             {
-                tempBankName = Request.Form["item.Chqeue.BankName"].ToString().Split(',');
-                tempChequeNo = Request.Form["item.Chqeue.ChequeNo"].ToString().Split(',');
-            }
-
-            for (int i = 0; i < contract.NoOfPayments; i++)
-            {
-                Enum.TryParse(tempState[i], out State result);
-                contract.Payments.Add(new ViewPaymentViewModel
+                var result = _contractManagerService.UpdateContract(
+                    contract,
+                    ReadPaymentSchedule(),
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
                 {
-                    Id = int.Parse(tempId[i]),
-                    Amount = decimal.Parse(tempAmount[i]),
-                    ContractId = contract.Id,
-                    Date = DateTime.Parse(tempDate[i]),
-                    State = result,
-                    TypeOfPayment = contract.TypeOfPayment,
-                    Type = tempType[i] == "0" ? PaymentType.VatPayment : PaymentType.RentPayment,
-                    Chqeue = contract.TypeOfPayment == TypeOfPayment.Cheque
-                        ? new ViewChequeViewModel()
-                        {
-                            ReceivedDate = DateTime.Parse(tempDate[i]),
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i]),
-                            BankName = tempBankName[i],
-                            ChequeNo = tempChequeNo[i]
-                        }
-                        : null,
-                    Cash = contract.TypeOfPayment == TypeOfPayment.Cheque
-                        ? new ViewCashViewModel()
-                        {
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i]),
-                            ReceivedDate = DateTime.Parse(tempDate[i]),
-                        }
-                        : null,
-                    Transfer = contract.TypeOfPayment == TypeOfPayment.BankTransfer
-                        ? new ViewTransferViewModel()
-                        {
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i])
-                        }
-                        : null,
-                    CashId = contract.TypeOfPayment == TypeOfPayment.Cash ? 0 : (int?) null,
-                    ChqeueId = contract.TypeOfPayment == TypeOfPayment.Cheque ? 0 : (int?) null,
-                    TransferId = contract.TypeOfPayment == TypeOfPayment.BankTransfer ? 0 : (int?) null
-
-
-
-                });
-            }
-
-            decimal amount = 0;
-            decimal tax = 0;
-            foreach (var p in contract.Payments)
-            {
-                if (p.Type == PaymentType.RentPayment)
-                {
-                    amount += p.Amount;
+                    return RedirectToAction("Get", new { id = result.ContractId });
                 }
 
-                if (p.Type == PaymentType.VatPayment)
-                {
-                    tax += p.Amount;
-                }
+                AddOperationErrors(result);
             }
 
-            var amountFlag = true;
-            var tenant = _contractManagerService.GetTenant(contract.TenantId);
-            if (tenant.Type == Type.HossamFullAuth )
-            {
-                amountFlag = (amount * (contract.HossamFullAuthTaxes == HossamFullAuthTaxes.WithTaxes ? 0.05M : 0.0M)) ==
-                             Math.Round(tax, 2);
-            }
-            else if (tenant.Type == Type.Person)
-            {
-                contract.HossamFullAuthTaxes = HossamFullAuthTaxes.NoTaxes;
-            }
-
-            if (ModelState.IsValid && amount == contract.ContractAmount && amountFlag &&
-                contract.StartDate < contract.EndDate)
-            {
-
-                _contractManagerService.Edit(contract, true, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("Get",
-                    new
-                    {
-                        id = contract.Id
-                    });
-            }
-
-            return RedirectToAction("Edit", new {id = contract.Id});
+            _contractManagerService.PrepareEditViewModel(contract);
+            return View(contract);
         }
 
 
@@ -461,39 +244,10 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult NewContract(int id)
         {
-
-            var contract = _contractManagerService.Get(id);
-            if (contract != null /*&& contract.Payments.All(l => l.State == State.ClearPayment)*/ &&
-                contract.ContractState == ContractState.New)
-            {
-                //    ViewBag.projects = new SelectList(new List<ViewProjectViewModel>()
-                //    {
-                //        contract.Unit.Project
-                //    }, "Id", "Name");
-                //    ViewBag.units = new SelectList(new List<ViewUnitViewModel>()
-                //    {
-                //        contract.Unit
-                //    }, "Id", "Name", contract.UnitId);
-                //    ViewBag.tenants = new SelectList(new List<ViewTenantViewModel>()
-                //        {
-                //            contract.Tenant
-                //        }, "Id", "Name",
-                //        contract.TenantId);
-                contract.CreateDate = DateTime.Now;
-                contract.StartDate = contract.EndDate;
-                contract.EndDate = contract.EndDate.AddYears(1).AddDays(-1);
-                contract.ContractState = ContractState.New;
-                contract.SignAtt = "";
-                ViewBag.units = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit);
-
-                return View(contract);
-            }
-
-            else
-            {
-                return RedirectToAction("RenewContract");
-            }
-
+            var contract = _contractManagerService.BuildRenewalViewModel(id, DateTime.Now);
+            return contract == null
+                ? RedirectToAction("RenewContract")
+                : View(contract);
         }
 
         [HttpPost]
@@ -501,103 +255,22 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult NewContract(CreateContractViewModel contract)
         {
-
-            var tempId = Request.Form["item.Id"].ToString().Split(',');
-            var tempDate = Request.Form["item.Date"].ToString().Split(',');
-            var tempAmount = Request.Form["item.Amount"].ToString().Split(',');
-            var tempType = Request.Form["item.Type"].ToString().Split(',');
-            var tempState = Request.Form["item.State"].ToString().Split(',');
-            string[] tempChequeNo = { };
-            string[] tempBankName = { };
-            if (contract.TypeOfPayment == TypeOfPayment.Cheque)
+            if (ModelState.IsValid)
             {
-                tempBankName = Request.Form["item.Chqeue.BankName"].ToString().Split(',');
-                tempChequeNo = Request.Form["item.Chqeue.ChequeNo"].ToString().Split(',');
-            }
-
-            for (int i = 0; i < contract.NoOfPayments; i++)
-            {
-                Enum.TryParse(tempState[i], out State result);
-                contract.Payments.Add(new ViewPaymentViewModel
+                var result = _contractManagerService.RenewContract(
+                    contract,
+                    ReadPaymentSchedule(),
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
                 {
-                    Id = int.Parse(tempId[i]),
-                    Amount = decimal.Parse(tempAmount[i]),
-                    ContractId = contract.Id,
-                    Date = DateTime.Parse(tempDate[i]),
-                    State = result,
-                    TypeOfPayment = contract.TypeOfPayment,
-                    Type = tempType[i] == "0" ? PaymentType.VatPayment : PaymentType.RentPayment,
-                    Chqeue = contract.TypeOfPayment == TypeOfPayment.Cheque
-                        ? new ViewChequeViewModel()
-                        {
-                            ReceivedDate = DateTime.Parse(tempDate[i]),
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i]),
-                            BankName = tempBankName[i],
-                            ChequeNo = tempChequeNo[i]
-                        }
-                        : null,
-                    Cash = contract.TypeOfPayment == TypeOfPayment.Cheque
-                        ? new ViewCashViewModel()
-                        {
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i]),
-                            ReceivedDate = DateTime.Parse(tempDate[i]),
-                        }
-                        : null,
-                    Transfer = contract.TypeOfPayment == TypeOfPayment.BankTransfer
-                        ? new ViewTransferViewModel()
-                        {
-                            Id = 0,
-                            Amount = decimal.Parse(tempAmount[i])
-                        }
-                        : null,
-                    CashId = contract.TypeOfPayment == TypeOfPayment.Cash ? 0 : (int?) null,
-                    ChqeueId = contract.TypeOfPayment == TypeOfPayment.Cheque ? 0 : (int?) null,
-                    TransferId = contract.TypeOfPayment == TypeOfPayment.BankTransfer ? 0 : (int?) null
-
-
-
-                });
-            }
-
-            decimal amount = 00.00M;
-            decimal tax = 00.00M;
-            foreach (var p in contract.Payments)
-            {
-                if (p.Type == PaymentType.RentPayment)
-                {
-                    amount += p.Amount;
+                    return RedirectToAction("Get", new { id = result.ContractId });
                 }
 
-                if (p.Type == PaymentType.VatPayment)
-                {
-                    tax += p.Amount;
-                }
+                AddOperationErrors(result);
             }
 
-            var amountFlag = true;
-            var tenant = _contractManagerService.GetTenant(contract.TenantId);
-            if (tenant.Type == Type.HossamFullAuth )
-            {
-                amountFlag = (amount * (contract.HossamFullAuthTaxes == HossamFullAuthTaxes.WithTaxes ? 0.05M : 0.0M)) == tax;
-            }
-            else if (tenant.Type == Type.Person)
-            {
-                contract.HossamFullAuthTaxes = HossamFullAuthTaxes.NoTaxes;
-            }
-
-            if (ModelState.IsValid && amount == contract.ContractAmount && amountFlag)
-            {
-                var result = _contractManagerService.ReNewContract(contract, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("Get",
-                    new
-                    {
-                        id = result.Id
-                    });
-            }
-
-            return RedirectToAction("NewContract", new {id = contract.Id});
+            _contractManagerService.PrepareRenewalViewModel(contract);
+            return View("NewContract", contract);
         }
 
 
@@ -605,15 +278,7 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult RenewContract()
         {
-            var allProjects = _contractManagerService.GetAllProject();
-            ViewBag.projects = new SelectList(allProjects, "Id", "Name",
-                // ReSharper disable once PossibleNullReferenceException
-                allProjects.FirstOrDefault().Id);
-            ViewBag.units =
-                // ReSharper disable once PossibleNullReferenceException
-                new SelectList(_contractManagerService.GetAllUnitByProjectId(allProjects.FirstOrDefault().Id), "Id",
-                    "Name");
-            ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name");
+            PopulateLookupOptions(ContractLookupMode.Renewal);
             return View();
 
         }
@@ -626,24 +291,7 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult CloseContract()
         {
-
-            var allProjects = _contractManagerService.GetAllProject();
-            ViewProjectViewModel first = null;
-            foreach (var project in allProjects)
-            {
-                first = project;
-                break;
-            }
-
-            ViewBag.projects = new SelectList(allProjects, "Id", "Name",
-                first?.Id);
-            if (first != null)
-                ViewBag.units =
-                    new SelectList(_contractManagerService.GetAllOccupiesUnitsByProject(first.Id),
-                        "Id",
-                        "Name");
-            ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name");
-            //
+            PopulateLookupOptions(ContractLookupMode.Occupied);
             return View();
 
         }
@@ -653,8 +301,8 @@ namespace HossamFullAuth .Controllers.Contract
         public ActionResult CloseContractConfirm(int id)
         {
 
-            return View(new CreateCloseContractViewModel()
-                {ContractId = id, Date = DateTime.Now, Contract = null, Id = 0});
+            var model = _contractManagerService.BuildCloseContractViewModel(id, DateTime.Now);
+            return model == null ? RedirectToAction("CloseContract") : View(model);
 
         }
 
@@ -666,8 +314,15 @@ namespace HossamFullAuth .Controllers.Contract
 
             if (ModelState.IsValid)
             {
-                _contractManagerService.Close(closeContract, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("Index");
+                var result = _contractManagerService.CloseContract(
+                    closeContract,
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Index");
+                }
+
+                AddOperationErrors(result);
             }
 
             return View(closeContract);
@@ -679,11 +334,9 @@ namespace HossamFullAuth .Controllers.Contract
         public ActionResult Close(int id)
         {
 
-            var temp = _contractManagerService.Get(id);
-            if (temp != null && temp.ContractState == ContractState.New &&
-                _contractManagerService.CheckAllPayments(temp.Id))
+            var temp = _contractManagerService.GetClosableContract(id);
+            if (temp != null)
             {
-                ViewBag.units = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit);
                 return View(temp);
             }
 
@@ -696,7 +349,7 @@ namespace HossamFullAuth .Controllers.Contract
             var close = _contractManagerService.GetClose(id);
             if (close == null)
             {
-                RedirectToAction("Index");
+                return RedirectToAction("Index");
             }
 
             return View(close);
@@ -711,24 +364,7 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult CaseContract()
         {
-
-            var allProjects = _contractManagerService.GetAllProject();
-            ViewProjectViewModel first = null;
-            foreach (var project in allProjects)
-            {
-                first = project;
-                break;
-            }
-
-            ViewBag.projects = new SelectList(allProjects, "Id", "Name",
-                first?.Id);
-            if (first != null)
-                ViewBag.units =
-                    new SelectList(_contractManagerService.GetAllOccupiesUnitsByProject(first.Id),
-                        "Id",
-                        "Name");
-            ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name");
-            //
+            PopulateLookupOptions(ContractLookupMode.Occupied);
             return View();
 
         }
@@ -738,8 +374,8 @@ namespace HossamFullAuth .Controllers.Contract
         public ActionResult CaseContractConfirm(int id)
         {
 
-            return View(new CreateCaseContractViewModel()
-                {ContractId = id, Date = DateTime.Now, Contract = null, Id = 0});
+            var model = _contractManagerService.BuildCaseContractViewModel(id, DateTime.Now);
+            return model == null ? RedirectToAction("CaseContract") : View(model);
 
         }
 
@@ -751,8 +387,15 @@ namespace HossamFullAuth .Controllers.Contract
 
             if (ModelState.IsValid)
             {
-                _contractManagerService.Case(model, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("Index");
+                var result = _contractManagerService.CaseContract(
+                    model,
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Index");
+                }
+
+                AddOperationErrors(result);
             }
 
             return View(model);
@@ -764,10 +407,9 @@ namespace HossamFullAuth .Controllers.Contract
         public ActionResult Case(int id)
         {
 
-            var temp = _contractManagerService.Get(id);
-            if (temp != null && temp.ContractState == ContractState.New )
+            var temp = _contractManagerService.GetCaseEligibleContract(id);
+            if (temp != null)
             {
-                ViewBag.units = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit);
                 return View(temp);
             }
 
@@ -780,7 +422,7 @@ namespace HossamFullAuth .Controllers.Contract
             var caseContract = _contractManagerService.GetCase(id);
             if (caseContract == null)
             {
-                RedirectToAction("Index");
+                return RedirectToAction("Index");
             }
 
             return View(caseContract);
@@ -794,17 +436,7 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult TerminateContract()
         {
-            var allProjects = _contractManagerService.GetAllProject();
-            ViewBag.projects = new SelectList(allProjects, "Id", "Name",
-                // ReSharper disable once PossibleNullReferenceException
-                allProjects.FirstOrDefault().Id);
-            ViewBag.units =
-                // ReSharper disable once PossibleNullReferenceException
-                new SelectList(_contractManagerService.GetAllOccupiesUnitsByProject(allProjects.FirstOrDefault().Id),
-                    "Id",
-                    "Name");
-            ViewBag.tenants = new SelectList(_contractManagerService.GetAllTenants(), "Id", "Name");
-            //
+            PopulateLookupOptions(ContractLookupMode.Occupied);
             return View();
 
         }
@@ -814,12 +446,10 @@ namespace HossamFullAuth .Controllers.Contract
         public ActionResult Terminate(int id)
         {
 
-            var temp = _contractManagerService.Get(id);
-            if (temp != null && temp.ContractState == ContractState.New)
+            var model = _contractManagerService.BuildTerminationViewModel(id, DateTime.Now);
+            if (model != null)
             {
-                ViewBag.units = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit);
-                return View(new ViewTerminationViewModel()
-                    {Id = 0, Date = DateTime.Now, ContractId = temp.Id, Contract = temp});
+                return View(model);
             }
 
             return RedirectToAction("TerminateContract");
@@ -830,14 +460,22 @@ namespace HossamFullAuth .Controllers.Contract
         [Authorize(Roles = RoleName.All)]
         public ActionResult Terminate(CreateTerminationViewModel terminationViewModel)
         {
-
             if (ModelState.IsValid)
             {
-                _contractManagerService.Terminate(terminationViewModel, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("Get", new {id = terminationViewModel.ContractId});
+                var result = _contractManagerService.TerminateContract(
+                    terminationViewModel,
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Get", new {id = terminationViewModel.ContractId});
+                }
+
+                AddOperationErrors(result);
             }
 
-            return RedirectToAction("Terminate", new {id = terminationViewModel.ContractId});
+            terminationViewModel.Contract = _contractManagerService.Get(
+                terminationViewModel.ContractId);
+            return View("Terminate", terminationViewModel);
 
         }
 
@@ -846,7 +484,7 @@ namespace HossamFullAuth .Controllers.Contract
             var ter = _contractManagerService.GetTerminate(id);
             if (ter == null)
             {
-                RedirectToAction("Index");
+                return RedirectToAction("Index");
             }
 
             return View(ter);
@@ -1009,7 +647,31 @@ namespace HossamFullAuth .Controllers.Contract
 
         #endregion
 
+        private ContractPaymentScheduleSubmission ReadPaymentSchedule() => new(
+            Request.Form["item.Id"].ToArray(),
+            Request.Form["item.Date"].ToArray(),
+            Request.Form["item.Amount"].ToArray(),
+            Request.Form["item.Type"].ToArray(),
+            Request.Form["item.State"].ToArray(),
+            Request.Form["item.Chqeue.BankName"].ToArray(),
+            Request.Form["item.Chqeue.ChequeNo"].ToArray());
 
+        private void AddOperationErrors(ContractOperationResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+        }
+
+        private void PopulateLookupOptions(ContractLookupMode mode)
+        {
+            var options = _contractManagerService.GetLookupOptions(mode);
+            var firstProjectId = options.Projects.FirstOrDefault()?.Id;
+            ViewBag.projects = new SelectList(options.Projects, "Id", "Name", firstProjectId);
+            ViewBag.units = new SelectList(options.Units, "Id", "Name");
+            ViewBag.tenants = new SelectList(options.Tenants, "Id", "Name");
+        }
 
     }
 }

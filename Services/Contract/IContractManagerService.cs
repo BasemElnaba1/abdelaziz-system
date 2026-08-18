@@ -17,7 +17,27 @@ namespace HossamFullAuth.Services.Contract
     {
         bool CheckAllPayments(ICollection<Models.Entities.Payment> payments);
         ViewContractViewModel CreateNew(CreateContractViewModel contract, string serverPath);
+        ContractCreatePreparation PrepareCreate(DateTime today);
+        void PrepareCreateViewModel(CreateContractViewModel contract);
+        ViewContractViewModel? BuildEditViewModel(int id);
+        void PrepareEditViewModel(ViewContractViewModel contract);
+        ContractOperationResult CreateContract(
+            CreateContractViewModel contract,
+            ContractPaymentScheduleSubmission schedule,
+            string serverPath);
+        ContractOperationResult UpdateContract(
+            EditContractViewModel contract,
+            ContractPaymentScheduleSubmission schedule,
+            string serverPath);
+        ContractOperationResult RenewContract(
+            CreateContractViewModel contract,
+            ContractPaymentScheduleSubmission schedule,
+            string serverPath);
+        ViewContractViewModel? BuildRenewalViewModel(int id, DateTime today);
+        void PrepareRenewalViewModel(ViewContractViewModel contract);
+        ContractLookupOptions GetLookupOptions(ContractLookupMode mode);
         IEnumerable<CustomizeViewContractViewModel> GetAllContracts();
+        ContractIndexViewModel BuildIndexViewModel(DateTime today);
         ViewContractViewModel Get(int id);
         void Edit(EditContractViewModel contract, bool flage, string serverPath);
         int NoVacantsUnits();
@@ -32,6 +52,20 @@ namespace HossamFullAuth.Services.Contract
         IEnumerable<ViewUnitViewModel> GetAllUnit();
         IEnumerable<CustomizeViewContractViewModel> Search(string tawtheeqNo, string status);
         void Terminate(CreateTerminationViewModel terminationViewModel, string serverPath);
+        ViewContractViewModel? GetClosableContract(int id);
+        CreateCloseContractViewModel? BuildCloseContractViewModel(int contractId, DateTime date);
+        ViewContractViewModel? GetCaseEligibleContract(int id);
+        CreateCaseContractViewModel? BuildCaseContractViewModel(int contractId, DateTime date);
+        ViewTerminationViewModel? BuildTerminationViewModel(int id, DateTime today);
+        ContractOperationResult TerminateContract(
+            CreateTerminationViewModel termination,
+            string serverPath);
+        ContractOperationResult CloseContract(
+            CreateCloseContractViewModel closeContract,
+            string serverPath);
+        ContractOperationResult CaseContract(
+            CreateCaseContractViewModel caseContract,
+            string serverPath);
         IEnumerable<ViewProjectViewModel> GetAllProjectHavingEmptyUnits();
         bool CheckPayments(int id);
         bool CheckAllPayments(int id);
@@ -50,6 +84,9 @@ namespace HossamFullAuth.Services.Contract
        List<CustomizeViewContractViewModel> GetAllContractsWillClose(DateTime now, DateTime addMonths);
 
         void SendMail(int id);
+        bool SendRenewalNotice(int id, decimal amount, string templatePath);
+        bool SendEvacuationNotice(int id, string evacuation, DateTime date, string templatePath);
+        bool SendAnnouncementNotice(int id, string announcing, string templatePath);
         List<CustomizeViewContractViewModel> GetAllExpContract();
         ViewContractViewModel GetTest(int i);
         ViewContractViewModel ReNewContract(CreateContractViewModel contract, string mapPath);

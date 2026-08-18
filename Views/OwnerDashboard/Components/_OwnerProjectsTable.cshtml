@@ -1,0 +1,73 @@
+@using HossamFullAuth.ViewModels.Owner
+@model IReadOnlyList<OwnerDashboardProjectViewModel>
+
+<section class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-labelledby="owner-projects-title">
+    <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
+        <div>
+            <h2 id="owner-projects-title" class="text-base font-semibold text-[#0B2545]">My Projects</h2>
+            <p class="mt-1 text-sm text-slate-500">Received property income and your calculated ownership share</p>
+        </div>
+        <span class="badge badge-blue">@Model.Count total</span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-215 border-collapse text-left">
+            <thead>
+                <tr class="bg-slate-50/70 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <th scope="col" class="px-6 py-3.5">Project</th>
+                    <th scope="col" class="px-5 py-3.5">Location</th>
+                    <th scope="col" class="px-5 py-3.5">Total Property Income</th>
+                    <th scope="col" class="px-5 py-3.5">My Ownership</th>
+                    <th scope="col" class="px-5 py-3.5">My Income Share</th>
+                    <th scope="col" class="px-5 py-3.5">Monthly Share</th>
+                    <th scope="col" class="px-5 py-3.5">Units</th>
+                    <th scope="col" class="px-5 py-3.5">Occupancy</th>
+                    <th scope="col" class="px-6 py-3.5 text-right"><span class="sr-only">Action</span></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="px-6 py-12 text-center">
+                            <p class="font-semibold text-[#0B2545]">No projects assigned.</p>
+                            <p class="mt-1 text-sm text-slate-500">Your portfolio will appear here when an administrator assigns ownership.</p>
+                        </td>
+                    </tr>
+                }
+                @foreach (var project in Model)
+                {
+                    <tr class="text-sm transition-colors hover:bg-slate-50/70">
+                        <td class="px-6 py-4">
+                            <span class="flex items-center gap-3">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0B2545]" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M5.25 21V5.25A2.25 2.25 0 0 1 7.5 3h6.75a2.25 2.25 0 0 1 2.25 2.25V21m0-12.75h1.875A1.875 1.875 0 0 1 20.25 10.125V21" /></svg>
+                                </span>
+                                <span class="min-w-0">
+                                    <a asp-controller="OwnerDashboard" asp-action="Project" asp-route-id="@project.ProjectId" class="block truncate font-semibold text-slate-800 no-underline hover:text-blue-700">@project.Name</a>
+                                    <span class="mt-0.5 block truncate text-xs text-slate-400">@(string.IsNullOrWhiteSpace(project.Reference) ? "No property reference" : project.Reference)</span>
+                                </span>
+                            </span>
+                        </td>
+                        <td class="px-5 py-4 text-slate-600">
+                            <span class="block">@project.Location</span>
+                            <span class="mt-0.5 block max-w-48 truncate text-xs text-slate-400">@project.Address</span>
+                        </td>
+                        <td class="whitespace-nowrap px-5 py-4 font-semibold text-slate-700">AED @project.TotalPropertyIncome.ToString("N2")</td>
+                        <td class="px-5 py-4"><span class="badge badge-blue">@project.OwnershipPercentage.ToString("0.##")%</span></td>
+                        <td class="whitespace-nowrap px-5 py-4 font-bold text-emerald-700">AED @project.OwnerIncomeShare.ToString("N2")</td>
+                        <td class="whitespace-nowrap px-5 py-4 font-semibold text-slate-700">AED @project.MonthlyOwnerIncomeShare.ToString("N2")</td>
+                        <td class="px-5 py-4 font-semibold text-slate-700">@project.TotalUnits</td>
+                        <td class="px-5 py-4">
+                            <span class="font-semibold text-slate-700">@project.OccupancyRate.ToString("N1")%</span>
+                            <span class="mt-0.5 block text-xs text-slate-400">@project.OccupiedUnits occupied · @project.VacantUnits vacant</span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a asp-controller="OwnerDashboard" asp-action="Project" asp-route-id="@project.ProjectId" class="btn btn-ghost btn-sm no-underline">View</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

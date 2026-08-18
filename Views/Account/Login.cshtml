@@ -26,6 +26,21 @@
                     fontFamily: {
                         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
                     },
+                    colors: {
+                        navy: {
+                            50: '#f0f4f9',
+                            100: '#dde7f2',
+                            200: '#bccfe4',
+                            300: '#93b1d1',
+                            400: '#648dbb',
+                            500: '#406aa0',
+                            600: '#2f548a',
+                            700: '#28466e',
+                            800: '#213858',
+                            900: '#182a42',
+                            950: '#0f1b2e',
+                        },
+                    },
                 },
             },
         };
@@ -37,11 +52,52 @@
             to   { opacity: 1; }
         }
         @@keyframes fadeUp {
-            from { opacity: 0; transform: translateY(24px); }
+            from { opacity: 0; transform: translateY(16px); }
             to   { opacity: 1; transform: translateY(0); }
         }
         .animate-fade-in { animation: fadeIn 0.9s ease-out both; }
-        .animate-fade-up { animation: fadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .animate-fade-up { animation: fadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+
+        @@keyframes pageTransitionLogo {
+            from { opacity: 0; transform: scale(0.94); }
+            to   { opacity: 1; transform: scale(1); }
+        }
+        @@keyframes pageTransitionLine {
+            from { opacity: 0; transform: scaleX(0); }
+            to   { opacity: 1; transform: scaleX(1); }
+        }
+        @@keyframes pageTransitionFadeOut {
+            from { opacity: 1; }
+            to   { opacity: 0; visibility: hidden; }
+        }
+        .page-transition {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f8fafc;
+            pointer-events: none;
+            animation: pageTransitionFadeOut 0.4s ease-out 0.6s both;
+        }
+        .page-transition__logo {
+            animation: pageTransitionLogo 0.4s ease-out both;
+        }
+        .page-transition__line {
+            height: 3px;
+            width: 56px;
+            border-radius: 9999px;
+            background-color: #2f548a;
+            transform-origin: center;
+            animation: pageTransitionLine 0.3s ease-out 0.4s both;
+        }
+        @@media (prefers-reduced-motion: reduce) {
+            .page-transition { display: none; }
+            .page-transition__logo,
+            .page-transition__line,
+            .animate-fade-up { animation: none; }
+        }
 
         :focus-visible {
             outline: 2px solid #2563eb;
@@ -67,6 +123,13 @@
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
 
+    <div class="page-transition" id="pageTransition" aria-hidden="true">
+        <div class="flex flex-col items-center gap-5">
+            <img src="~/images/brand-logo.svg" alt="" class="page-transition__logo h-28 w-auto" />
+            <span class="page-transition__line"></span>
+        </div>
+    </div>
+
     <main class="grid min-h-screen lg:grid-cols-2">
 
         <!-- ============ LEFT · HERO ============ -->
@@ -80,19 +143,9 @@
 
             <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-slate-900/10" aria-hidden="true"></div>
 
-            @* <!-- Logo -->
-            <header class="absolute left-0 top-0 flex items-center gap-3 p-6 sm:p-8 lg:p-12">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 shadow-lg">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#2563EB" class="h-6 w-6" aria-hidden="true">
-                        <path fill-rule="evenodd" d="M11.47 2.47a.75.75 0 0 1 1.06 0l7.5 7.5a.75.75 0 0 1-1.06 1.06l-1.72-1.72v8.44a1.5 1.5 0 0 1-1.5 1.5h-3.75a.75.75 0 0 1-.75-.75v-4.5h-1.5v4.5a.75.75 0 0 1-.75.75H6a1.5 1.5 0 0 1-1.5-1.5V9.31L3.53 11.03a.75.75 0 0 1-1.06-1.06l9-7.5Z" clip-rule="evenodd" />
-                    </svg>
-                </span>
-                <span class="text-xl font-bold tracking-tight text-white">EstatePro</span>
-            </header> *@
-
             <!-- Headline -->
             <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8 lg:p-12">
-                <p class="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Real Estate Management</p>
+                <p class="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-navy-300">Real Estate Management</p>
                 <h1 class="max-w-md text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
                     Manage Your Properties Smarter
                 </h1>
@@ -169,17 +222,17 @@
                         <!-- Remember / Forgot -->
                         <div class="flex items-center justify-between">
                             <label class="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
-                                <input asp-for="RememberMe" class="h-4 w-4 rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-600" />
+                                <input asp-for="RememberMe" class="h-4 w-4 rounded border-slate-300 text-navy-600 accent-navy-600 focus:ring-navy-600" />
                                 <span>Remember Me</span>
                             </label>
-                            <a asp-controller="Account" asp-action="VerifyEmail" class="text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700">
+                            <a asp-controller="Account" asp-action="VerifyEmail" class="text-sm font-semibold text-navy-600 transition-colors hover:text-navy-700">
                                 Forgot Password?
                             </a>
                         </div>
 
                         <!-- Submit -->
                         <button type="submit"
-                                class="btn-lift w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-700">
+                                class="btn-lift w-full rounded-xl bg-navy-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-navy-600/25 hover:bg-navy-700">
                             Sign In
                         </button>
                     </form>
@@ -196,7 +249,7 @@
                     <!-- Bottom -->
                     <p class="mt-8 text-center text-sm text-slate-500">
                         Don't have an account?
-                        <a asp-controller="Account" asp-action="Register" class="font-semibold text-blue-600 transition-colors hover:text-blue-700">Create Account</a>
+                        <a asp-controller="Account" asp-action="Register" class="font-semibold text-navy-600 transition-colors hover:text-navy-700">Create Account</a>
                     </p>
                 </div>
             </div>
@@ -209,6 +262,13 @@
             window.addEventListener('popstate', function () {
                 history.pushState(null, null, location.href);
             });
+        })();
+
+        (function () {
+            var overlay = document.getElementById('pageTransition');
+            if (overlay) {
+                window.setTimeout(function () { overlay.remove(); }, 1100);
+            }
         })();
 
         (function () {

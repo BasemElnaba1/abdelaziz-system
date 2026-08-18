@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("HossamFullAuth")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4f4d56ecbe3d5d26855874c36eb8234b0ded90d0")]
 [assembly: System.Reflection.AssemblyProductAttribute("HossamFullAuth")]
 [assembly: System.Reflection.AssemblyTitleAttribute("HossamFullAuth")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

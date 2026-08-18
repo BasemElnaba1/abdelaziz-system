@@ -1,0 +1,17 @@
+<partial name="_ValidationScriptsPartial" />
+<script>
+    (function () {
+        var enabled = document.getElementById('EnablePortalAccess');
+        var email = document.getElementById('PortalEmail');
+        if (enabled && email) {
+            function updatePortalField() {
+                email.setAttribute('aria-required', enabled.checked ? 'true' : 'false');
+                email.closest('.form-field').classList.toggle('opacity-70', !enabled.checked && !email.value);
+            }
+            enabled.addEventListener('change', updatePortalField);
+            email.addEventListener('input', updatePortalField);
+            updatePortalField();
+        }
+
+    }());
+</script>

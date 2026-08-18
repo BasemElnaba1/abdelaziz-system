@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Web;
 using HossamFullAuth.ViewModels.Account;
 using HossamFullAuth.ViewModels.Investment;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 
 namespace HossamFullAuth.ViewModels.Installment
@@ -17,7 +18,7 @@ namespace HossamFullAuth.ViewModels.Installment
         public int InvestmentId { get; set; }
         //
         [Display(Name = "Investment")]
-        public ViewInvestmentViewModel Investment { get; set; }
+        public ViewInvestmentViewModel? Investment { get; set; }
         //
         [Display(Name = "Amount")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
@@ -39,19 +40,22 @@ namespace HossamFullAuth.ViewModels.Installment
         public int BankAccountsId { get; set; }
         //
         [Display(Name = "Bank Account")]
-        public ViewAccountViewModel BankAccounts { get; set; }
+        public ViewAccountViewModel? BankAccounts { get; set; }
+
+        [ValidateNever]
+        public IReadOnlyList<ViewAccountViewModel> BankAccountOptions { get; set; } = [];
         //
         [Display(Name = "Check Attachment")]
-        public string CheckAttachment { get; set; }
+        public string? CheckAttachment { get; set; }
         //
         [Display(Name = "Receipt Attachment")]
-        public string ReceiptAttachment { get; set; }
+        public string? ReceiptAttachment { get; set; }
         //
         [Display(Name = "Check Attachment")]
-        public HttpPostedFileBase CheckAtt { get; set; }
+        public HttpPostedFileBase? CheckAtt { get; set; }
         //
         [Display(Name = "Receipt Attachment")]
-        public HttpPostedFileBase ReceiptAtt { get; set; }
+        public HttpPostedFileBase? ReceiptAtt { get; set; }
     }
 
     public class CreateInstallmentViewModel: ViewInstallmentViewModel

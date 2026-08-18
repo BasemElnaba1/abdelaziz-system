@@ -18,20 +18,14 @@ namespace HossamFullAuth .Controllers.Expenses
     public class ExpensesController : Controller
     {
         private readonly IExpensesManagerServices _ExpensesServices;
-        private readonly ISupplierContractManagerService _SupplierContractServices;
         private readonly IRequestManagerService _RequestServices;
-        private readonly IProjectManagerService _ProjectService;
-        private readonly ISupplierManagerServices _SupplierService;
-        private readonly IBankAccountServiceManager _BankAccountManagerService;
 
-        public ExpensesController()
+        public ExpensesController(
+            IExpensesManagerServices expensesServices,
+            IRequestManagerService requestServices)
         {
-            _ExpensesServices = new ExpensesManagerServices();
-            _SupplierContractServices = new SupplierContractManagerService();
-            _RequestServices = new RequestManagerService();
-            _ProjectService = new ProjectManagerService();
-            _SupplierService = new SupplierManagerServices();
-            _BankAccountManagerService = new BankAccountServiceManager();
+            _ExpensesServices = expensesServices;
+            _RequestServices = requestServices;
         }
 
         //public ActionResult ClearExpenses(int id)
@@ -54,44 +48,18 @@ namespace HossamFullAuth .Controllers.Expenses
         [HttpGet]
         public ActionResult GetExpensesForContractOrRequest(int? id, string type)
         {
-            if (type == "contract")
-            {
-                var accounts = _BankAccountManagerService.GetAllAccounts();
-                ViewBag.listAccounts = new SelectList(accounts, "Id", "AccountName", 1);
-                var expenses = _ExpensesServices.GetExpensesForContract(id);
-                return PartialView(expenses);
-            }
-            else
-            {
-                var accounts = _BankAccountManagerService.GetAllAccounts();
-                ViewBag.listAccounts = new SelectList(accounts, "Id", "AccountName", 1);
-                var expenses = _ExpensesServices.GetExpensesForRequest(id);
-                return PartialView(expenses);
-            }
+            var model = _ExpensesServices.GetExpenseLines(id, type);
+            ViewBag.listAccounts = new SelectList(model.Accounts, "Id", "AccountName", 1);
+            return PartialView(model.Expenses);
 
         }
 
         [HttpGet]
         public ActionResult EditNoOfPayment(int? id, string type, int noOfPayment)
         {
-            if (type == "contract")
-            {
-                _ExpensesServices.DeleteAllExpensesForContract(id);
-                _SupplierContractServices.EditNoOfPayment(id, noOfPayment);
-                _ExpensesServices.CreateExpensesForContract(id);
-                return RedirectToAction("EditExpensesForContractOrRequest", new { id = id, type = "contract" });
-            }
-            else if (type == "request")
-            {
-                _ExpensesServices.DeleteAllExpensesForRequest(id);
-                _RequestServices.EditNoOfPayment(id, noOfPayment);
-                _ExpensesServices.CreateExpensesForRequest(id);
-                return RedirectToAction("EditExpensesForContractOrRequest", new { id = id, type = "request" });
-            }
-            else
-            {
-                return View("error");
-            }
+            return _ExpensesServices.ChangePaymentCount(id, type, noOfPayment)
+                ? RedirectToAction("EditExpensesForContractOrRequest", new { id, type })
+                : View("error");
 
         }
 
@@ -111,7 +79,12 @@ namespace HossamFullAuth .Controllers.Expenses
             else
             {
                 id = expenses.RequestId;
-                _RequestServices.CheckState((int)id);
+                if (!id.HasValue)
+                {
+                    return BadRequest();
+                }
+
+                _RequestServices.CheckState(id.Value);
                 return RedirectToAction("EditExpensesForContractOrRequest", new { id = id, type = "request" });
 
             }
@@ -129,13 +102,7 @@ namespace HossamFullAuth .Controllers.Expenses
         [HttpGet]
         public ActionResult ExpensesReport()
         {
-            var listSuppliers = _SupplierService.GetAllSuppliers();
-            var listProjects = _ProjectService.GetAllProjects();
-            var accounts = _BankAccountManagerService.GetAllAccounts();
-
-            ViewBag.listAccounts = new SelectList(accounts, "Id", "AccountName");
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name");
-            ViewBag.listSuppliers = new SelectList(listSuppliers, "Id", "Name");
+            PopulateReportLookups();
             return View();
         }
 
@@ -144,20 +111,12 @@ namespace HossamFullAuth .Controllers.Expenses
         {
 
             TempData["model"] = model; // for Export to Exel
-            var list = _ExpensesServices.RBySupplier(model);
-            var costs = list.Sum(n => n.Amount);
-            
-            ViewBag.total = costs;
-            ViewBag.type = "project";
-
-            if (model.UnitId != 0)
-            {
-                ViewBag.type = "unit";
-                var unitShareFromProjectExp = _ExpensesServices.UnitShareFromProjectExp(model);
-                ViewBag.unitShareFromProjectExp = unitShareFromProjectExp;
-                ViewBag.costsIncliudeProject = unitShareFromProjectExp + costs;
-            }
-            return PartialView("_ExpensesReport", list);
+            var result = _ExpensesServices.BuildExpensesReport(model);
+            ViewBag.total = result.Total;
+            ViewBag.type = result.IsUnitReport ? "unit" : "project";
+            ViewBag.unitShareFromProjectExp = result.UnitShareFromProjectExpenses;
+            ViewBag.costsIncliudeProject = result.TotalIncludingProjectExpenses;
+            return PartialView("_ExpensesReport", result.Items);
         }
 
 
@@ -183,8 +142,7 @@ namespace HossamFullAuth .Controllers.Expenses
         [HttpGet]
         public ActionResult ProjectExpensesReport()
         {
-            var listProjects = _ProjectService.GetAllProjects();
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name");
+            PopulateReportLookups();
             return View();
         }
 
@@ -220,8 +178,7 @@ namespace HossamFullAuth .Controllers.Expenses
         [HttpGet]
         public ActionResult SupplierExpensesReport()
         {
-            var listSuppliers = _SupplierService.GetAllSuppliers();
-            ViewBag.listSuppliers = new SelectList(listSuppliers, "Id", "Name");
+            PopulateReportLookups();
             return View();
         }
 
@@ -264,11 +221,7 @@ namespace HossamFullAuth .Controllers.Expenses
         [HttpGet]
         public ActionResult DebitsReport()
         {
-            var listProjects = _ProjectService.GetAllProjects();
-            var listAccounts = _BankAccountManagerService.GetAllAccounts();
-
-            ViewBag.listAccounts = new SelectList(listAccounts, "Id", "AccountName");
-            ViewBag.listProjects = new SelectList(listProjects, "Id", "Name");
+            PopulateReportLookups();
             return View();
         }
 
@@ -276,10 +229,9 @@ namespace HossamFullAuth .Controllers.Expenses
         public ActionResult DebitsReport(CreateDebitsReportViewModel model)
         {
             TempData["model"] = model; // for Export to Exel
-            var list = _ExpensesServices.DebitsReport(model);
-            var total = list.Sum(n => n.Ammount);
-            ViewBag.total = total;
-            return PartialView("_DebitsReport",list);
+            var result = _ExpensesServices.BuildDebitsReport(model);
+            ViewBag.total = result.Total;
+            return PartialView("_DebitsReport", result.Items);
         }
 
         /* TODO: DebitsReportExport disabled until Excel migration (DebitsExpensesExcel excluded from build).
@@ -321,6 +273,14 @@ namespace HossamFullAuth .Controllers.Expenses
                 return RedirectToAction(actionName: "GetExpensesForContractOrRequest", controllerName: "Expenses", routeValues: new { id = typeid, type = "request" });
 
             }
+        }
+
+        private void PopulateReportLookups()
+        {
+            var options = _ExpensesServices.GetReportLookupOptions();
+            ViewBag.listAccounts = new SelectList(options.Accounts, "Id", "AccountName");
+            ViewBag.listProjects = new SelectList(options.Projects, "Id", "Name");
+            ViewBag.listSuppliers = new SelectList(options.Suppliers, "Id", "Name");
         }
     }
 }

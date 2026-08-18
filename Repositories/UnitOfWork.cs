@@ -34,6 +34,8 @@ using HossamFullAuth.Repositories.TypeOfService.Interfaces;
 using HossamFullAuth.Repositories.Unit.Interfaces;
 using HossamFullAuth.Repositories.UnitHistory.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HossamFullAuth.Repositories
 {
@@ -120,6 +122,12 @@ namespace HossamFullAuth.Repositories
         {
             return _context.SaveChanges();
         }
+
+        public Task<IDbContextTransaction> BeginTransactionAsync(IsolationLevel isolationLevel) =>
+            _context.Database.BeginTransactionAsync(isolationLevel);
+
+        public IDbContextTransaction BeginTransaction(IsolationLevel isolationLevel) =>
+            _context.Database.BeginTransaction(isolationLevel);
 
         public void Dispose()
         {

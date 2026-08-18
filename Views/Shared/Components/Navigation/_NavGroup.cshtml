@@ -1,0 +1,48 @@
+@model HossamFullAuth.ViewModels.UI.NavLinkItem
+
+@{
+    var dropdownId = $"nav-group-{Model.Label.ToLowerInvariant().Replace(" ", "-")}";
+    var children = Model.Children ?? [];
+    var anyChildActive = children.Any(c =>
+        c.IsActive
+        ?? string.Equals((string?)ViewContext.RouteData.Values["controller"] ?? string.Empty, c.Controller, StringComparison.OrdinalIgnoreCase));
+}
+<div class="app-dropdown dropdown" data-app-dropdown>
+    <button type="button"
+            class="nav-link @(anyChildActive ? "nav-link-active" : "nav-link-inactive")"
+            data-app-toggle="@dropdownId"
+            aria-haspopup="true"
+            aria-expanded="false">
+        @if (!string.IsNullOrWhiteSpace(Model.Icon))
+        {
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-[18px] w-[18px] shrink-0" aria-hidden="true">@Html.Raw(Model.Icon)</svg>
+        }
+        <span>@Model.Label</span>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 text-slate-400" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+        </svg>
+    </button>
+
+    <div data-app-panel="@dropdownId" role="menu" aria-label="@Model.Label" class="dropdown-panel hidden">
+        @foreach (var child in children)
+        {
+            @if (child.IsSectionHeader)
+            {
+                <p class="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">@child.Label</p>
+            }
+            else
+            {
+                <a asp-controller="@child.Controller"
+                   asp-action="@child.Action"
+                   role="menuitem"
+                   class="dropdown-item">
+                    @if (!string.IsNullOrWhiteSpace(child.Icon))
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-[18px] w-[18px] shrink-0 text-slate-400" aria-hidden="true">@Html.Raw(child.Icon)</svg>
+                    }
+                    @child.Label
+                </a>
+            }
+        }
+    </div>
+</div>

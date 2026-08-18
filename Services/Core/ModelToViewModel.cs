@@ -109,6 +109,9 @@ namespace HossamFullAuth.Services.Core
 
         public static ViewProjectViewModel ProjectModelToViewModel(this Models.Entities.Project project)
         {
+            var utilityAccounts = global::HossamFullAuth.Services.Project.ProjectUtilityAccountCodec.Deserialize(
+                project.ElectricityAndWaterAcoount);
+
             return new ViewProjectViewModel
             {
                 Name = project.Name,
@@ -118,7 +121,8 @@ namespace HossamFullAuth.Services.Core
                 LandNo = project.LandNo,
                 Id = project.Id,
                 Emirates = project.Emirates,
-                ElectricityAndWaterAcoount = project.ElectricityAndWaterAcoount,
+                ElectricityAndWaterAcoount = utilityAccounts[0],
+                ElectricityAndWaterAccounts = utilityAccounts,
                 NoofUnits = project.NoofUnits,
                 OwnerId = project.OwnerId,
                 PlotNo = project.PlotNo,
@@ -370,7 +374,7 @@ namespace HossamFullAuth.Services.Core
                 State = payment.State,
                 Amount = payment.Amount,
                 DepositType = payment.Contract.Deposit.DepositType,
-                OwnerName = payment.Contract.Unit.Project.Owner.Name,
+                OwnerName = payment.Contract.Unit.Project.Owner?.Name ?? "Unassigned",
                 ProjectName = payment.Contract.Unit.Project.Name,
                 TenantId = payment.Contract.TenantId,
                 UnitId = payment.Contract.UnitId,
@@ -380,19 +384,19 @@ namespace HossamFullAuth.Services.Core
                 UnitState = payment.Contract.Unit.State.ToString(),
                 ProjectId = payment.Contract.Unit.Project.Id,
                 Cheque = payment.TypeOfPayment == TypeOfPayment.Cheque
-                    ? payment.Chqeue.ChequeModelToViewModel()
+                    ? payment.Chqeue?.ChequeModelToViewModel()
                     : null,
                 Transfer = payment.TypeOfPayment == TypeOfPayment.BankTransfer
-                    ? payment.Transfer.TransferModelToViewModel()
+                    ? payment.Transfer?.TransferModelToViewModel()
                     : null,
-                Cash = payment.TypeOfPayment == TypeOfPayment.Cash ? payment.Cash.CashModelToViewModel() : null,
-                OwnerId = payment.Contract.Unit.Project.Owner.Id,
+                Cash = payment.TypeOfPayment == TypeOfPayment.Cash ? payment.Cash?.CashModelToViewModel() : null,
+                OwnerId = payment.Contract.Unit.Project.Owner?.Id ?? 0,
                 Type = payment.Type,
                 DateOfCollect = payment.TypeOfPayment == TypeOfPayment.BankTransfer
-                    ? payment.Transfer.DateOfCollect
+                    ? payment.Transfer?.DateOfCollect
                     : (payment.TypeOfPayment == TypeOfPayment.Cheque
-                        ? payment.Chqeue.DateOfCollect
-                        : (payment.TypeOfPayment == TypeOfPayment.Cash ? payment.Cash.DateInsideAccount : null))
+                        ? payment.Chqeue?.DateOfCollect
+                        : (payment.TypeOfPayment == TypeOfPayment.Cash ? payment.Cash?.DateInsideAccount : null))
             };
         }
 
@@ -461,10 +465,10 @@ namespace HossamFullAuth.Services.Core
                 Status = status,
                 UnitName = contract.Unit.Name,
                 UnitState = contract.Unit.State.ToString(),
-                OwnerName = contract.Unit.Project.Owner.Name,
+                OwnerName = contract.Unit.Project.Owner?.Name ?? "Unassigned",
                 ProjectName = contract.Unit.Project.Name,
                 ProjectId = contract.Unit.ProjectId,
-                OwnerId = contract.Unit.Project.Owner.Id,
+                OwnerId = contract.Unit.Project.Owner?.Id ?? 0,
                 ContractAmount = contract.ContractAmount,
                 InvoiceNo = contract.InvoiceNo,
                 TenantEmail = contract.Tenant.Email
@@ -498,8 +502,8 @@ namespace HossamFullAuth.Services.Core
                         TenantIdentifications = tenant.TenantIdentifications
                             .Select(t => t.TenantIdentificationModelToViewModel()).ToList(),
                         ContractCount = tenant.Contracts.Count(c =>
-                            c.IsDeleted == false && c.EndDate > DateTime.Now &&
-                            c.ContractState != ContractState.New)
+                            !c.IsDeleted && c.EndDate >= DateTime.Today &&
+                            c.ContractState == ContractState.New)
                     };
                     break;
                 //person
@@ -524,8 +528,8 @@ namespace HossamFullAuth.Services.Core
                         TenantIdentifications = tenant.TenantIdentifications
                             .Select(t => t.TenantIdentificationModelToViewModel()).ToList(),
                         ContractCount = tenant.Contracts.Count(c =>
-                            c.IsDeleted == false && c.EndDate > DateTime.Now &&
-                            c.ContractState != ContractState.New)
+                            !c.IsDeleted && c.EndDate >= DateTime.Today &&
+                            c.ContractState == ContractState.New)
                     };
                     break;
             }

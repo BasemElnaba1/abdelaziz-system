@@ -28,5 +28,6 @@ using Payment = HossamFullAuth.Models.Entities.Payment;
         IEnumerable<Payment> GetInRange(int id, DateTime from, DateTime to);
         ICollection<Payment> GetByContractIdRentPaymnet(int contractId);
         IEnumerable<Payment> GetAllPaymentsInFullDate(DateTime startDate, DateTime endDate, int projectId);
+        Task<IReadOnlyList<Payment>> GetReceivedPaymentsForProjectsAsync(IReadOnlyCollection<int> projectIds);
     }
 }

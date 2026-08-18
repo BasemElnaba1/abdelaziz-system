@@ -1,0 +1,13 @@
+@using HossamFullAuth.ViewModels.Payment
+@model IReadOnlyList<CustomizeViewPaymentViewModel>
+@{
+    ViewData["Title"] = "Record Payment";
+    ViewData["HideTopNavbar"] = true;
+    var contractId = ViewBag.ContractId as int?;
+}
+@await Html.PartialAsync("Components/_PaymentPageHeader")
+<main class="min-h-full bg-[#F7F9FC]"><div class="app-container py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-[#0B2545]">Payments</a><span>/</span><span class="font-medium text-slate-700">Record Payment</span></nav>
+<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">Record Payment</h1><p class="mt-2 text-sm text-slate-500">Select an existing scheduled payment to record against its tenant contract.</p></div>
+<section class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]"><div class="border-b border-slate-100 p-4"><input id="pendingPaymentSearch" type="search" class="input max-w-xl" placeholder="Search by tenant, contract, property, or unit..." /></div>
+@if(Model.Count>0){@await Html.PartialAsync("Components/_PaymentTable",Model)}else{<div class="px-6 py-16 text-center"><h2 class="text-lg font-bold text-[#0B2545]">No pending payments found.</h2><p class="mt-2 text-sm text-slate-500">@(contractId.HasValue ? "This contract has no payment waiting to be recorded." : "All scheduled payments have already been recorded, or no contract schedule exists.")</p><a asp-action="Index" class="btn btn-outline mt-5 no-underline">Back to Payments</a></div>}</section></div></main>
+<script>document.getElementById('pendingPaymentSearch')?.addEventListener('input',function(){var query=this.value.trim().toLowerCase();document.querySelectorAll('.payment-row').forEach(function(row){row.classList.toggle('hidden',query&&!row.dataset.search.includes(query));});});</script>

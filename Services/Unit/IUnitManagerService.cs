@@ -10,11 +10,15 @@ namespace HossamFullAuth.Services.Unit
 {
     public interface IUnitManagerService
     {
-        bool CreateNew(CreateUnitViewModel unit);
+        UnitOperationResult CreateNew(CreateUnitViewModel unit);
+        UnitIndexViewModel? BuildIndexViewModel(int? propertyId);
+        CreateUnitViewModel? BuildCreateViewModel(int? propertyId);
+        void PrepareCreateViewModel(CreateUnitViewModel unit);
+        UnitProjectDetailsOptions BuildProjectDetailsOptions();
         List<ViewUnitViewModel> GetAllUnits();
         List<ViewProjectViewModel> GetAllProjects();
-        ViewUnitViewModel Get(int id);
-        void Edit(EditUnitViewModel unit);
+        ViewUnitViewModel? Get(int id);
+        UnitOperationResult Edit(EditUnitViewModel unit);
         bool Delete(int id);
         List<ViewOwnerViewModel> GetAllOwners();
         List<ViewUnitHistoryViewModel> GetUnitHistory(int id);

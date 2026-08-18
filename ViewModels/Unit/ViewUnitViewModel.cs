@@ -52,7 +52,7 @@ namespace HossamFullAuth.ViewModels.Unit
         [Display(Name = "Project")] public int ProjectId { get; set; } 
         //
         [Display(Name = "Project")]
-        public  ViewProjectViewModel Project { get; set; }
+        public ViewProjectViewModel? Project { get; set; }
 
     }
 }

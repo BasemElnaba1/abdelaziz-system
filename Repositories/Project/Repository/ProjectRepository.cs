@@ -40,6 +40,7 @@ using Project = HossamFullAuth.Models.Entities.Project;
         public Project GetProjectIncludeOwner(int id)
         {
             return entities.Include(p => p.Owner).Include(p => p.BankAccounts)
+                .Include(p => p.ProjectOwners).ThenInclude(ownership => ownership.Owner)
                 .FirstOrDefault(p => p.IsDeleted == false && p.Id == id);
         }
 
@@ -47,5 +48,18 @@ using Project = HossamFullAuth.Models.Entities.Project;
         {
             return entities.Include(o => o.Owner).Where(p => p.IsDeleted == false).ToList();
         }
+
+        public void RemoveOwnership(ProjectOwner ownership)
+        {
+            _context.Set<ProjectOwner>().Remove(ownership);
+        }
+
+        public IEnumerable<Project> GetAllWithOwnerships() => entities
+            .AsNoTracking()
+            .Include(project => project.ProjectOwners)
+                .ThenInclude(ownership => ownership.Owner)
+            .Where(project => !project.IsDeleted)
+            .OrderBy(project => project.Name)
+            .ToList();
     }
 }

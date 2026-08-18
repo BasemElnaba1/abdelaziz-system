@@ -1,0 +1,24 @@
+@using HossamFullAuth.ViewModels.Tenant
+@using TenantType = HossamFullAuth.Models.Enums.Type
+@model IReadOnlyList<ViewTenantViewModel>
+<div class="overflow-x-auto">
+    <table class="w-full min-w-225 text-left">
+        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-6 py-4">Tenant</th><th class="px-4 py-4">Contact</th><th class="px-4 py-4">Type</th><th class="px-4 py-4">Identification</th><th class="px-4 py-4">Contracts</th><th class="px-4 py-4">Status</th><th class="px-6 py-4 text-right">Actions</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+        @foreach (var tenant in Model)
+        {
+            var identification = tenant.Type == TenantType.Person ? tenant.IdNo : tenant.TrnNo;
+            var initials = $"{tenant.FirstName.FirstOrDefault()}{tenant.LastName?.FirstOrDefault()}".Trim();
+            <tr class="tenant-row transition-colors hover:bg-slate-50/70" data-search="@($"{tenant.Name} {tenant.Email} {tenant.PhoneNo} {tenant.OfficeNumber} {identification}".ToLowerInvariant())" data-type="@tenant.Type" data-status="@(tenant.ContractCount > 0 ? "active" : "inactive")">
+                <td class="px-6 py-4"><div class="flex items-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-blue-700">@initials</span><div><p class="font-semibold text-slate-800">@tenant.Name</p><p class="mt-0.5 text-xs text-slate-400">Tenant #@tenant.Id.ToString("D5")</p></div></div></td>
+                <td class="px-4 py-4"><a href="mailto:@tenant.Email" class="block text-sm text-slate-700 hover:text-[#0B2545]">@tenant.Email</a><a href="tel:@tenant.PhoneNo" class="mt-1 block text-xs text-slate-500 hover:text-[#0B2545]">@tenant.PhoneNo</a></td>
+                <td class="px-4 py-4 text-sm text-slate-600">@(tenant.Type == TenantType.Person ? "Individual" : "Company")</td>
+                <td class="px-4 py-4 text-sm text-slate-600">@(string.IsNullOrWhiteSpace(identification) ? "—" : identification)</td>
+                <td class="px-4 py-4 text-sm text-slate-600">@tenant.ContractCount active</td>
+                <td class="px-4 py-4">@await Html.PartialAsync("Components/_TenantStatusBadge", tenant.ContractCount)</td>
+                <td class="px-6 py-4"><div class="flex justify-end gap-1"><a asp-action="Get" asp-route-id="@tenant.Id" class="btn btn-ghost btn-sm no-underline">View</a><a asp-action="Edit" asp-route-id="@tenant.Id" class="btn btn-ghost btn-sm no-underline">Edit</a><a asp-action="Delete" asp-route-id="@tenant.Id" class="btn btn-ghost btn-sm text-red-600 no-underline hover:bg-red-50">Delete</a></div></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

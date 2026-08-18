@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using HossamFullAuth.ViewModels.Account;
 using HossamFullAuth.ViewModels.Installment;
 using HossamFullAuth.ViewModels.Owner;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace HossamFullAuth.ViewModels.Investment
 {
@@ -12,21 +13,27 @@ namespace HossamFullAuth.ViewModels.Investment
         //
         [Display(Name = "Name")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
         //
         [Display(Name = "Owner")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         public int OwnerId { get; set; }
         //
         [Display(Name = "Owner")]
-        public ViewOwnerViewModel Owner { get; set; }
+        public ViewOwnerViewModel? Owner { get; set; }
         //
         [Display(Name = "Bank Account")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         public int BankAccountsId { get; set; }
         //
         [Display(Name = "Bank Account")]
-        public ViewAccountViewModel BankAccounts { get; set; }
+        public ViewAccountViewModel? BankAccounts { get; set; }
+
+        [ValidateNever]
+        public IReadOnlyList<ViewOwnerViewModel> OwnerOptions { get; set; } = [];
+
+        [ValidateNever]
+        public IReadOnlyList<ViewAccountViewModel> BankAccountOptions { get; set; } = [];
         //
         [Display(Name = "Amount")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]

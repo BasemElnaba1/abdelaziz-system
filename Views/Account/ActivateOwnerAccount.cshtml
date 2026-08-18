@@ -1,0 +1,174 @@
+@using HossamFullAuth.ViewModels.Owner
+@model ActivateOwnerAccountViewModel
+@{
+    ViewData["Title"] = "Activate Owner Account";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Securely activate your EstatePro owner account." />
+    <title>Activate Owner Account · EstatePro</title>
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <style>
+        @@keyframes activation-card-enter {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @@keyframes activation-mark-enter {
+            from { opacity: 0; transform: scale(.88); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .activation-card {
+            animation: activation-card-enter 560ms cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .activation-mark {
+            animation: activation-mark-enter 480ms cubic-bezier(.22, 1, .36, 1) 120ms both;
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .activation-card,
+            .activation-mark {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-[#F5F7FA] font-sans text-slate-800 antialiased">
+    <main class="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 sm:px-6 sm:py-14">
+        <div class="pointer-events-none absolute -top-24 right-[-5rem] h-72 w-72 rounded-full bg-[#EAF0F6]" aria-hidden="true"></div>
+        <div class="pointer-events-none absolute -bottom-32 left-[-6rem] h-80 w-80 rounded-full bg-[#EDF2F7]" aria-hidden="true"></div>
+
+        <section class="activation-card relative w-full max-w-lg overflow-hidden rounded-[24px] border border-[#E2E8F0] bg-white shadow-[0_24px_60px_-24px_rgba(6,26,51,0.22)]" aria-labelledby="activation-title">
+            <div class="border-b border-slate-100 px-6 py-5 sm:px-9">
+                <a asp-controller="Account" asp-action="Login" class="inline-flex items-center gap-3 no-underline" aria-label="EstatePro login">
+                    <img src="~/images/brand-logo.svg" alt="" class="activation-mark h-11 w-12 object-contain" />
+                    <span>
+                        <span class="block text-lg font-bold tracking-tight text-[#0B2545]">EstatePro</span>
+                        <span class="block text-[11px] font-semibold tracking-[0.16em] text-slate-400 uppercase">Real Estate ERP</span>
+                    </span>
+                </a>
+            </div>
+
+            <div class="px-6 py-8 sm:px-9 sm:py-9">
+                @if (Model.IsInvalid)
+                {
+                    <div class="activation-mark flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-inset ring-red-100" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-6 w-6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9.303 3.376c.866 1.5-.217 3.374-1.948 3.374H4.645c-1.73 0-2.813-1.874-1.948-3.374L10.052 3.38c.865-1.5 3.03-1.5 3.896 0l7.355 12.746ZM12 16.5h.008v.008H12V16.5Z" />
+                        </svg>
+                    </div>
+
+                    <h1 id="activation-title" class="mt-5 text-2xl font-bold tracking-tight text-[#0B2545] sm:text-3xl">Activation Link Unavailable</h1>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">This activation link is invalid or has expired. Ask an administrator to generate a new owner activation link.</p>
+
+                    <div class="mt-6 rounded-xl border border-red-100 bg-red-50/70 px-4 py-3 text-sm leading-6 text-red-700" role="alert">
+                        For your security, expired or previously used links cannot be reused.
+                    </div>
+
+                    <a asp-controller="Account" asp-action="Login" class="mt-7 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#0B2545] px-5 text-sm font-semibold text-white no-underline shadow-sm shadow-[#061A33]/10 transition duration-200 hover:-translate-y-0.5 hover:bg-[#061A33] hover:shadow-[0_12px_24px_-10px_rgba(6,26,51,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2545] focus-visible:ring-offset-2">
+                        Back to Login
+                    </a>
+                }
+                else
+                {
+                    <div class="activation-mark flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF4FA] text-[#0B2545] ring-1 ring-inset ring-[#DCE7F2]" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-6 w-6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m5.25-3.474c.54.18.99.587 1.13 1.14a11.06 11.06 0 0 1 .37 2.834c0 5.112-3.46 9.414-8.17 10.702a1.61 1.61 0 0 1-.83 0C8.04 19.664 4.58 15.362 4.58 10.25c0-.977.127-1.925.367-2.828.148-.558.6-.968 1.146-1.147A18.48 18.48 0 0 0 11.4 3.49a1.5 1.5 0 0 1 1.2 0 18.48 18.48 0 0 0 5.306 2.786c.774.252 1.56.252 2.344 0Z" />
+                        </svg>
+                    </div>
+
+                    <h1 id="activation-title" class="mt-5 text-2xl font-bold tracking-tight text-[#0B2545] sm:text-3xl">Activate Your Owner Account</h1>
+                    <p class="mt-3 text-sm leading-6 text-slate-500">Set up your account to securely access your real estate portfolio.</p>
+
+                    <form id="owner-activation-form" asp-action="ActivateOwnerAccount" method="post" class="mt-7 space-y-5">
+                        @Html.AntiForgeryToken()
+                        <input asp-for="UserId" type="hidden" />
+                        <input asp-for="Code" type="hidden" />
+
+                        <div asp-validation-summary="ModelOnly" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700 empty:hidden" role="alert"></div>
+
+                        <div class="form-field">
+                            <label asp-for="NewPassword" class="form-label font-semibold"></label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-5 w-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 0 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                    </svg>
+                                </span>
+                                <input asp-for="NewPassword" autocomplete="new-password" placeholder="Create a secure password" class="input h-12 bg-slate-50 pl-11 focus:bg-white" />
+                            </div>
+                            <span asp-validation-for="NewPassword" class="form-error leading-5"></span>
+                        </div>
+
+                        <div class="form-field">
+                            <label asp-for="ConfirmPassword" class="form-label font-semibold"></label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-5 w-5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 0 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                    </svg>
+                                </span>
+                                <input asp-for="ConfirmPassword" autocomplete="new-password" placeholder="Re-enter your password" class="input h-12 bg-slate-50 pl-11 focus:bg-white" />
+                            </div>
+                            <span asp-validation-for="ConfirmPassword" class="form-error leading-5"></span>
+                        </div>
+
+                        <button id="activate-account-button" type="submit" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0B2545] px-5 text-sm font-semibold text-white shadow-sm shadow-[#061A33]/10 transition duration-200 hover:-translate-y-0.5 hover:bg-[#061A33] hover:shadow-[0_12px_24px_-10px_rgba(6,26,51,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2545] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70">
+                            <svg data-activation-spinner class="hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle class="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M21 12a9 9 0 0 0-9-9v3a6 6 0 0 1 6 6h3Z"></path>
+                            </svg>
+                            <span data-activation-button-text>Activate Account</span>
+                        </button>
+                    </form>
+
+                    <div class="mt-6 text-center">
+                        <a asp-controller="Account" asp-action="Login" class="text-sm font-semibold text-[#0B2545] no-underline transition-colors hover:text-[#061A33] hover:underline">Back to Login</a>
+                    </div>
+
+                    <div class="mt-7 flex items-center justify-center gap-2 border-t border-slate-100 pt-5 text-xs text-slate-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-4 w-4" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m5.25-3.474c.54.18.99.587 1.13 1.14a11.06 11.06 0 0 1 .37 2.834c0 5.112-3.46 9.414-8.17 10.702a1.61 1.61 0 0 1-.83 0C8.04 19.664 4.58 15.362 4.58 10.25c0-.977.127-1.925.367-2.828.148-.558.6-.968 1.146-1.147A18.48 18.48 0 0 0 11.4 3.49a1.5 1.5 0 0 1 1.2 0 18.48 18.48 0 0 0 5.306 2.786c.774.252 1.56.252 2.344 0Z" />
+                        </svg>
+                        <span>Your account details are securely protected</span>
+                    </div>
+                }
+            </div>
+        </section>
+    </main>
+
+    @if (!Model.IsInvalid)
+    {
+        <script src="~/lib/jquery/dist/jquery.min.js"></script>
+        <partial name="_ValidationScriptsPartial" />
+        <script>
+            (() => {
+                const form = document.getElementById('owner-activation-form');
+                const button = document.getElementById('activate-account-button');
+
+                form?.addEventListener('submit', (event) => {
+                    const clientValidationFailed = window.jQuery
+                        && window.jQuery.validator
+                        && !window.jQuery(form).valid();
+
+                    if (event.defaultPrevented || !form.checkValidity() || clientValidationFailed) {
+                        return;
+                    }
+
+                    button.disabled = true;
+                    button.setAttribute('aria-busy', 'true');
+                    button.querySelector('[data-activation-spinner]')?.classList.remove('hidden');
+                    const label = button.querySelector('[data-activation-button-text]');
+                    if (label) label.textContent = 'Activating...';
+                });
+            })();
+        </script>
+    }
+</body>
+</html>

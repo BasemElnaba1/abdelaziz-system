@@ -25,17 +25,17 @@ namespace HossamFullAuth.ViewModels.Cash
         public decimal Amount { get; set; }
         //
         [Display(Name = "Bank State Attachment")]
-        public string BankState { get; set; }
+        public string? BankState { get; set; }
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase BankStateAtt { get; set; }
+        public HttpPostedFileBase? BankStateAtt { get; set; }
         //
         [Display(Name = "Deposit receipt Attachment")]
-        public string DepositRec { get; set; }
+        public string? DepositRec { get; set; }
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase DepositRecAtt { get; set; }
+        public HttpPostedFileBase? DepositRecAtt { get; set; }
     }
 }

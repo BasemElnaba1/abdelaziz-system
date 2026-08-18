@@ -1,0 +1,100 @@
+@using HossamFullAuth.ViewModels.Project
+@model ViewProjectViewModel
+
+<partial name="_ValidationScriptsPartial" />
+<script>
+    (function () {
+        var utilityEditor = document.querySelector('[data-utility-account-editor]');
+        if (utilityEditor) {
+            var utilityRows = utilityEditor.querySelector('[data-utility-account-rows]');
+            var utilityTemplate = utilityEditor.querySelector('[data-utility-account-template]');
+
+            function reindexUtilityAccounts() {
+                utilityRows.querySelectorAll('[data-utility-account-row]').forEach(function (row, index) {
+                    var input = row.querySelector('[data-utility-account-input]');
+                    var validation = row.querySelector('[data-valmsg-for], [data-valmsg-replace]');
+                    var fieldName = 'ElectricityAndWaterAccounts[' + index + ']';
+                    input.name = fieldName;
+                    input.id = 'ElectricityAndWaterAccounts_' + index + '_';
+                    if (validation) validation.setAttribute('data-valmsg-for', fieldName);
+                });
+            }
+
+            function addUtilityAccount() {
+                var currentInputs = utilityRows.querySelectorAll('[data-utility-account-input]');
+                var lastInput = currentInputs[currentInputs.length - 1];
+                if (lastInput && !lastInput.value.trim()) {
+                    lastInput.focus();
+                    lastInput.reportValidity();
+                    return;
+                }
+
+                utilityRows.appendChild(utilityTemplate.content.cloneNode(true));
+                reindexUtilityAccounts();
+                var inputs = utilityRows.querySelectorAll('[data-utility-account-input]');
+                inputs[inputs.length - 1].focus();
+            }
+
+            utilityEditor.addEventListener('click', function (event) {
+                if (event.target.closest('[data-add-utility-account]')) {
+                    addUtilityAccount();
+                    return;
+                }
+
+                var removeButton = event.target.closest('[data-remove-utility-account]');
+                if (removeButton) {
+                    removeButton.closest('[data-utility-account-row]').remove();
+                    reindexUtilityAccounts();
+                }
+            });
+
+            reindexUtilityAccounts();
+        }
+
+        var owner = document.getElementById('propertyOwner');
+        var account = document.getElementById('propertyBankAccount');
+        var ownershipRows = document.querySelector('[data-project-owner-rows]');
+        var managePrimaryFromRows = @(Model is CreateProjectViewModel ? "true" : "false");
+        if (!owner || !account) return;
+
+        function updateAccountState() {
+            account.disabled = !owner.value;
+        }
+
+        function loadAccounts() {
+            if (!owner.value) {
+                account.innerHTML = '<option value="">No bank account assigned</option>';
+                updateAccountState();
+                return;
+            }
+            account.disabled = true;
+            fetch('@Url.Action("GetAccounts", "Project")?id=' + encodeURIComponent(owner.value), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (response) { if (!response.ok) throw new Error(); return response.text(); })
+                .then(function (html) { account.innerHTML = '<option value="">No bank account assigned</option>' + html; updateAccountState(); })
+                .catch(function () { account.innerHTML = '<option value="">Unable to load accounts</option>'; account.disabled = false; });
+        }
+
+        function synchronizePrimaryOwner() {
+            if (!managePrimaryFromRows || !ownershipRows) return;
+            var firstOwner = Array.from(ownershipRows.querySelectorAll('[data-project-owner-row] [data-owner-select], [data-project-owner-row] [data-owner-id]'))
+                .find(function (control) { return Boolean(control.value); });
+            var nextOwnerId = firstOwner ? firstOwner.value : '';
+            if (owner.value === nextOwnerId) return;
+            owner.value = nextOwnerId;
+            loadAccounts();
+        }
+
+        updateAccountState();
+        if (managePrimaryFromRows && ownershipRows) {
+            ownershipRows.addEventListener('change', function (event) {
+                if (event.target.matches('[data-owner-select]')) synchronizePrimaryOwner();
+            });
+            ownershipRows.addEventListener('click', function (event) {
+                if (event.target.closest('[data-remove-project-owner]')) {
+                    setTimeout(synchronizePrimaryOwner, 0);
+                }
+            });
+            synchronizePrimaryOwner();
+        }
+    }());
+</script>

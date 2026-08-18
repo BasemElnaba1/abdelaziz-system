@@ -1,0 +1,13 @@
+@using HossamFullAuth.Models
+@using HossamFullAuth.ViewModels.Dashboard
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<Users> UserManager
+@{
+    var currentUser = await UserManager.GetUserAsync(User);
+    var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName)
+        ? currentUser.FullName
+        : User.Identity?.Name;
+    var navigation = DashboardNavigation.CreateShell(displayName, "Owner");
+}
+
+@await Html.PartialAsync("~/Views/Dashboard/Components/_DashboardHeader.cshtml", navigation)

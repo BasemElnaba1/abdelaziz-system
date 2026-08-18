@@ -13,8 +13,8 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
     {
         IEnumerable<Models.Entities.SupplierContract> GetAllForSupplier(int id);
         void EditNoOfPayment(int? id, int noOfPayment);
-        void RemoveSupplierContract(int? id);
-        void CloseContract(int id);
+        bool RemoveSupplierContract(int id);
+        bool CloseContract(int id);
 
         IEnumerable<Models.Entities.SupplierContract> GetSupplierContractToClose(DateTime now, DateTime addMonths);
     }

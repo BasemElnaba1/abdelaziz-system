@@ -1,63 +1,54 @@
-﻿using System.Linq;
-using HossamFullAuth .Services.Project;
+﻿using HossamFullAuth .Services.Project;
 using HossamFullAuth .ViewModels.Project;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
+using HossamFullAuth.Security;
 
 namespace HossamFullAuth .Controllers.Project
 {
-    [Authorize]
+    [Authorize(Roles = RoleName.All)]
     public class ProjectController : Controller
     {
         private readonly IProjectManagerService _projectManagerService;
 
-        public ProjectController()
+        public ProjectController(IProjectManagerService projectManagerService)
         {
-            _projectManagerService = new ProjectManagerService();
+            _projectManagerService = projectManagerService;
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index()
         {
-            return View(_projectManagerService.GetAllProjects());
+            return View(_projectManagerService.BuildIndexViewModel());
         }
 
         #region Actions
 
         [HttpGet]
-        [Authorize(Roles = RoleName.All)]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
         public ActionResult Create()
         {
-
-            if (_projectManagerService.GetAllOwners().Count > 0)
-            {
-                var owners = _projectManagerService.GetAllOwners();
-                ViewBag.owners = new SelectList(owners, "Id", "Name");
-                ViewBag.bankAccounts = new SelectList(_projectManagerService.GetBankAccountsByOwnersId(owners.FirstOrDefault().Id),
-                    "Id", "AccountName");
-                return View();
-            }
-
-            return RedirectToRoute(new {controller = "Owner", action = "Create"});
+            return View(_projectManagerService.BuildCreateViewModel());
         }
 
 
         [HttpPost]
-        [Authorize(Roles = RoleName.All)]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
         [ValidateAntiForgeryToken]
         public ActionResult Create(CreateProjectViewModel project)
         {
-
             if (ModelState.IsValid)
             {
-                _projectManagerService.CreateNew(project);
-                return RedirectToAction("Index");
+                var result = _projectManagerService.CreateNew(project);
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Index");
+                }
+                AddOperationErrors(result);
             }
-            var owners = _projectManagerService.GetAllOwners();
-            ViewBag.owners = new SelectList(owners, "Id", "Name");
-            ViewBag.bankAccounts = new SelectList(_projectManagerService.GetBankAccountsByOwnersId(owners.FirstOrDefault().Id),
-                "Id", "AccountName");
+
+            _projectManagerService.PrepareCreateViewModel(project);
             return View(project);
         }
 
@@ -65,13 +56,10 @@ namespace HossamFullAuth .Controllers.Project
         [Authorize(Roles = RoleName.All)]
         public ActionResult Edit(int id)
         {
-            var project = _projectManagerService.Get(id);
+            var project = _projectManagerService.GetForEdit(id);
             if (project != null)
             {
-                var owners = _projectManagerService.GetAllOwners();
-                ViewBag.owners = new SelectList(owners, "Id", "Name");
-                ViewBag.bankAccounts = new SelectList(_projectManagerService.GetBankAccountsByOwnersId(project.OwnerId),
-                    "Id", "AccountName");
+                _projectManagerService.PrepareEditViewModel(project);
                 return View(project);
             }
 
@@ -83,17 +71,17 @@ namespace HossamFullAuth .Controllers.Project
         [ValidateAntiForgeryToken]
         public ActionResult Edit(EditProjectViewModel project)
         {
-
             if (ModelState.IsValid)
             {
-                _projectManagerService.Edit(project);
-                return RedirectToAction("Index");
+                var result = _projectManagerService.Edit(project);
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Index");
+                }
+                AddOperationErrors(result);
             }
 
-            var owners = _projectManagerService.GetAllOwners();
-            ViewBag.owners = new SelectList(owners, "Id", "Name");
-            ViewBag.bankAccounts = new SelectList(_projectManagerService.GetBankAccountsByOwnersId(owners.FirstOrDefault().Id),
-                "Id", "AccountName");
+            _projectManagerService.PrepareEditViewModel(project);
             return View(project);
 
         }
@@ -116,12 +104,47 @@ namespace HossamFullAuth .Controllers.Project
         [Authorize(Roles = RoleName.All)]
         public ActionResult Delete(int id)
         {
-            _projectManagerService.Delete(id);
+            var project = _projectManagerService.Get(id);
+            if (project != null)
+            {
+                return View(project);
+            }
+
             return RedirectToAction("Index");
+        }
+
+        [HttpPost]
+        [ActionName("Delete")]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public ActionResult DeleteConfirmed(int id)
+        {
+            if (_projectManagerService.Delete(id))
+            {
+                return RedirectToAction("Index");
+            }
+
+            var project = _projectManagerService.Get(id);
+            if (project == null)
+            {
+                return RedirectToAction("Index");
+            }
+
+            ModelState.AddModelError(string.Empty,
+                "This property cannot be deleted while it has linked units or other records.");
+            return View("Delete", project);
 
         }
 
         #endregion
+
+        private void AddOperationErrors(ProjectOperationResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+        }
 
         #region Return Json
         [HttpGet]
@@ -133,9 +156,11 @@ namespace HossamFullAuth .Controllers.Project
 
         #region Return PartialView
 
-        public ActionResult GetAccounts(int id)
+        public ActionResult GetAccounts(int? id)
         {
-            return PartialView("Accounts", _projectManagerService.GetBankAccountsByOwnersId(id));
+            return PartialView("Accounts", id.HasValue
+                ? _projectManagerService.GetBankAccountsByOwnersId(id.Value)
+                : []);
         }
 
         #endregion

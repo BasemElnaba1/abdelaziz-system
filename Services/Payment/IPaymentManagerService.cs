@@ -44,5 +44,22 @@ namespace HossamFullAuth.Services.Payment
         void EditNotes(EditContractNotesViewModel model);
         void EditPaymentNotes(EditPaymentNotesViewModel model);
         IEnumerable<CustomizeViewPaymentViewModel> GetAllPendingToToday();
+        IReadOnlyList<CustomizeViewPaymentViewModel> GetPaymentIndex();
+        PaymentIndexViewModel GetPaymentIndexPage(DateTime asOfDate);
+        IReadOnlyList<CustomizeViewPaymentViewModel> GetOutstandingPayments(int? contractId);
+        ViewPaymentViewModel? GetPayablePayment(int id);
+        ViewPaymentViewModel? GetActiveContractPayment(int id);
+        PaymentOperationResult UpdatePaymentSchedule(
+            EditContractViewModel contract,
+            ContractPaymentScheduleSubmission schedule,
+            string serverPath);
+        PaymentOperationResult RecordPayment(ViewPaymentViewModel payment, string serverPath);
+        bool PreparePaymentForRetry(ViewPaymentViewModel payment);
+        PaymentOperationResult BouncePayment(
+            int paymentId,
+            string reason,
+            bool sendEmail,
+            string templatePath,
+            string attachmentsPath);
     }
 }

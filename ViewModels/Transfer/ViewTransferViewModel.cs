@@ -14,11 +14,11 @@ namespace HossamFullAuth.ViewModels.Transfer
         public decimal Amount { get; set; }
         //
         [Display(Name = "Transfer Approval Attachment")]
-        public string TransferApprovalAtt { get; set; }
+        public string? TransferApprovalAtt { get; set; }
         //
         [Display(Name = "Transfer Approval Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase TransferApprovalAttachment { get; set; }
+        public HttpPostedFileBase? TransferApprovalAttachment { get; set; }
         //
         [Display(Name = "Date of Collect")]
         [DataType(DataType.Date)]
@@ -26,10 +26,10 @@ namespace HossamFullAuth.ViewModels.Transfer
         public DateTime? DateOfCollect { get; set; }
         //
         [Display(Name = "Bank State Attachment")]
-        public string BankStateAtt { get; set; }
+        public string? BankStateAtt { get; set; }
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase BankStateAttachment { get; set; }
+        public HttpPostedFileBase? BankStateAttachment { get; set; }
     }
 }

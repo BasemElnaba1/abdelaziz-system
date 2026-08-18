@@ -1,4 +1,5 @@
-﻿using HossamFullAuth.ViewModels.SupplierContractViewModel;
+﻿using HossamFullAuth.ViewModels.Project;
+using HossamFullAuth.ViewModels.SupplierContractViewModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,12 +13,13 @@ namespace HossamFullAuth.Services.SupplierContract
         Models.Entities.SupplierContract CreateContractForSupplier(CreateSupplierContractViewModel supplierContract , string serverPath);
         List<ViewSupplierContractViewModel> GetAllContractForSupplier(int id);
         void EditNoOfPayment(int? id, int noOfPayment);
-        ViewSupplierContractViewModel Get(int id);
-        ViewSupplierContractViewModel Details(int? id);
-        void EditSupplierContract(ViewSupplierContractViewModel supplierContract, string serverPath);
-        void RemoveSupplierContract(int? id);
+        ViewSupplierContractViewModel? Get(int id);
+        ViewSupplierContractViewModel? Details(int? id);
+        IReadOnlyList<ViewProjectViewModel> GetProjectOptions();
+        bool EditSupplierContract(ViewSupplierContractViewModel supplierContract, string serverPath);
+        bool RemoveSupplierContract(int? id);
 
-        void CloseContract(int? id);
+        bool CloseContract(int? id);
 
         List<ViewSupplierContractViewModel> GetSupplierContractToClose(DateTime now, DateTime addMonths);
     }

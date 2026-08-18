@@ -13,7 +13,8 @@ using Request = HossamFullAuth.Models.Entities.Request;
         IEnumerable<Models.Entities.Request> GetAllForSupplier(int id);
         IEnumerable<Models.Entities.Request> GetAllByUniqueId(string id);
         void EditNoOfPayment(int? id, int noOfPayment);
-        void RemoveRequest(int? id);
+        bool RemoveRequest(int id);
+        Models.Entities.Request? GetDetails(int id);
 
         IEnumerable<Models.Entities.Request> RequestReport(ViewModels.Request.CreateRequestReportViewModel model);
 

@@ -8,6 +8,11 @@ using System.Web;
 
 namespace HossamFullAuth.ViewModels.Expenses
 {
+    public sealed record ClearExpensesWorkflowResult(
+        bool ReturnToHome,
+        int? RelatedId = null,
+        string? RelatedType = null);
+
     public class ClearExpensesViewModel
     {
         public string ProjectName { get; set; }

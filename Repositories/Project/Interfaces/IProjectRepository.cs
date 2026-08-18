@@ -13,5 +13,7 @@ using Project = HossamFullAuth.Models.Entities.Project;
         IEnumerable<Project> GetAllProjectHavingEmptyUnits();
         Project GetProjectIncludeOwner(int id);
         IEnumerable<Project> GetAllIncludeOwners();
+        void RemoveOwnership(ProjectOwner ownership);
+        IEnumerable<Project> GetAllWithOwnerships();
     }
 }

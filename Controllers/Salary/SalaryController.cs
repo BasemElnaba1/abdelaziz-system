@@ -11,18 +11,15 @@ namespace HossamFullAuth .Controllers.Salary
     public class SalaryController : Controller
     {
         private readonly ISalaryManagerService _SalaryManagerService;
-        private readonly IBounceManagerService _BounceService;
 
-        public SalaryController()
+        public SalaryController(ISalaryManagerService salaryManagerService)
         {
-            _SalaryManagerService = new SalaryManagerService();
-            _BounceService = new BounceManagerService();
+            _SalaryManagerService = salaryManagerService;
         }
 
         public ActionResult ClearSalary(int EmpId , DateTime date)
         {
-            var salary = _SalaryManagerService.ClearSalary(EmpId , date);
-            _SalaryManagerService.CreateSalaryExpensesAfterPay(salary);
+            _SalaryManagerService.ClearAndScheduleNextSalary(EmpId, date);
 
             //_BounceService.ClearBounces(salary.EmployeeId , salary.Date);
 

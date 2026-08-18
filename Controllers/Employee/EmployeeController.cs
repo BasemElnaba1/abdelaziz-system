@@ -12,13 +12,9 @@ namespace HossamFullAuth .Controllers.Employee
     public class EmployeeController : Controller
     {
         private readonly IEmployeeManagerService _EmployeeService;
-        private readonly ISalaryManagerService _SalaryService;
-
-
-        public EmployeeController()
+        public EmployeeController(IEmployeeManagerService employeeService)
         {
-            _EmployeeService = new EmployeeManagerService();
-            _SalaryService = new SalaryManagerService();
+            _EmployeeService = employeeService;
         }
 
         // GET: Employee
@@ -44,37 +40,36 @@ namespace HossamFullAuth .Controllers.Employee
         public ActionResult Create(CreateEmployeeViewModel model)
         {
 
-            var newEmp = _EmployeeService.CreateNew(model);
-            _SalaryService.CreateSalaryExpenses(newEmp,model.Accounts);
+            _EmployeeService.CreateWithSalary(model);
             return RedirectToAction("GetAll");
         }
 
         [HttpGet]
         public ActionResult Delete(int id)
         {
-            _EmployeeService.Delete(id);
-            _SalaryService.DeleteSalaryExpenses(id);
+            _EmployeeService.DeleteWithSalary(id);
             return RedirectToAction("index");
         }
 
         [HttpGet]
         public ActionResult Edit(int id)
         {
-            return PartialView("_Edit", _EmployeeService.GetById(id));
+            var employee = _EmployeeService.GetById(id);
+            return employee == null ? NotFound() : PartialView("_Edit", employee);
         }
 
         [HttpPost]
         public ActionResult Edit(ViewEmployeeViewModel employee)
         {
-            _EmployeeService.Edit(employee);
-            _SalaryService.EditSalaryExpenses(employee.Id , employee.Salary);
+            _EmployeeService.EditWithSalary(employee);
             return RedirectToAction("GetAll");
         }
 
         [HttpGet]
         public ActionResult Details(int id)
         {
-            return View(_EmployeeService.GetById(id));
+            var employee = _EmployeeService.GetById(id);
+            return employee == null ? NotFound() : View(employee);
         }
     }
 }

@@ -1,0 +1,38 @@
+@model HossamFullAuth.ViewModels.UI.ModalModel
+@{
+    var maxWidth = Model.Size switch
+    {
+        "sm" => "max-w-sm",
+        "lg" => "max-w-2xl",
+        _ => "max-w-lg",
+    };
+}
+<div id="@Model.Id"
+     class="modal-overlay @(Model.Open ? string.Empty : "hidden")"
+     data-app-modal
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="@(string.IsNullOrWhiteSpace(Model.Title) ? null : $"{Model.Id}-title")">
+    <div class="modal-panel @maxWidth">
+        <div class="modal-header">
+            @if (!string.IsNullOrWhiteSpace(Model.Title))
+            {
+                <h3 id="@(Model.Id)-title" class="modal-title">@Model.Title</h3>
+            }
+            <button type="button" class="modal-close" data-app-modal-close aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            @Html.Raw(Model.Content)
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Footer))
+        {
+            <div class="modal-footer">
+                @Html.Raw(Model.Footer)
+            </div>
+        }
+    </div>
+</div>

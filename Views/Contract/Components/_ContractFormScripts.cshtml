@@ -1,0 +1,207 @@
+<script>
+(function () {
+    var project = document.getElementById('contractProject');
+    var unit = document.getElementById('contractUnit');
+
+    if (project && unit) {
+        project.addEventListener('change', async function () {
+            unit.disabled = true;
+            unit.innerHTML = '<option value="">Loading units...</option>';
+            try {
+                var response = await fetch('@Url.Action("GetAllEmptyUnit", "Contract")?id=' + encodeURIComponent(project.value), { credentials: 'same-origin' });
+                unit.innerHTML = '<option value="">Select a unit</option>' + await response.text();
+            } catch (error) {
+                unit.innerHTML = '<option value="">Unable to load units</option>';
+            }
+            unit.disabled = false;
+        });
+    }
+
+    var deposit = document.getElementById('depositType');
+    var amount = document.getElementById('ContractAmount');
+    var number = document.getElementById('NoOfPayments');
+    var installmentCount = document.getElementById('InstallmentCount');
+    var start = document.getElementById('StartDate');
+    var method = document.getElementById('TypeOfPayment');
+    var tax = document.getElementById('HossamFullAuthTaxes');
+    var schedule = document.getElementById('paymentSchedule');
+
+    function updateDeposit() {
+        if (!deposit) return;
+
+        document.querySelectorAll('[data-deposit]').forEach(function (section) {
+            var active = section.dataset.deposit === deposit.options[deposit.selectedIndex].text;
+            section.classList.toggle('hidden', !active);
+            section.querySelectorAll('input,select').forEach(function (input) {
+                input.disabled = !active;
+            });
+        });
+        generate(true);
+    }
+
+    function dateAt(value, months) {
+        var date = new Date(value + 'T00:00:00');
+        if (isNaN(date)) date = new Date();
+        date.setMonth(date.getMonth() + months);
+        return date.toISOString().slice(0, 10);
+    }
+
+    function money(value) {
+        return (Math.round((value || 0) * 100) / 100).toFixed(2);
+    }
+
+    function selectedDepositAmount() {
+        var activeDepositAmount = document.querySelector('[data-deposit]:not(.hidden) input[name$=".Amount"]');
+        var depositElement = document.getElementById('depositTotal');
+        return activeDepositAmount
+            ? (parseFloat(activeDepositAmount.value) || 0)
+            : (parseFloat(depositElement?.dataset.existingValue) || 0);
+    }
+
+    function currentRows() {
+        if (!schedule) return [];
+
+        return Array.from(schedule.querySelectorAll('tbody tr')).map(function (row) {
+            return {
+                id: row.querySelector('[name="item.Id"]')?.value || '0',
+                state: row.querySelector('[name="item.State"]')?.value || 'PendingPayment',
+                date: row.querySelector('[name="item.Date"]')?.value || '',
+                amount: row.querySelector('[name="item.Amount"]')?.value || '',
+                type: row.querySelector('[name="item.Type"]')?.value || '1',
+                bank: row.querySelector('[name="item.Chqeue.BankName"]')?.value || '',
+                cheque: row.querySelector('[name="item.Chqeue.ChequeNo"]')?.value || ''
+            };
+        });
+    }
+
+    function generate(preserveValues) {
+        if (!schedule || !number || !installmentCount) return;
+
+        var existing = preserveValues ? currentRows() : [];
+        var standaloneInstallments = Math.max(parseInt(installmentCount.value, 10) || 0, 0);
+        var withTax = tax && tax.value === '0';
+        var rentCount = standaloneInstallments + 1;
+        var entryCount = rentCount + (withTax ? 1 : 0);
+        var contractValue = parseFloat(amount?.value) || 0;
+        var depositAmount = selectedDepositAmount();
+        var downPayment = Math.min(Math.max(depositAmount, 0), contractValue);
+        var installmentBalance = Math.max(contractValue - downPayment, 0);
+        var installmentBase = standaloneInstallments > 0
+            ? Math.floor(installmentBalance / standaloneInstallments * 100) / 100
+            : 0;
+        var installmentUsed = 0;
+        installmentCount.value = standaloneInstallments;
+        number.value = entryCount;
+        var rows = [];
+        for (var index = 0; index < rentCount; index++) {
+            var oldRow = existing[index];
+            var generatedAmount;
+            if (index === 0) {
+                generatedAmount = downPayment;
+            } else {
+                generatedAmount = index === standaloneInstallments
+                    ? installmentBalance - installmentUsed
+                    : installmentBase;
+                installmentUsed += generatedAmount;
+            }
+            rows.push({
+                id: oldRow?.id || '0',
+                state: oldRow?.state || 'PendingPayment',
+                date: oldRow?.date || dateAt(start?.value || '', index),
+                amount: money(generatedAmount),
+                type: '1',
+                label: index === 0 ? 'Down payment' : 'Installment ' + index,
+                bank: oldRow?.bank || '',
+                cheque: oldRow?.cheque || ''
+            });
+        }
+
+        if (withTax) {
+            var oldVat = existing.find(function (row) { return row.type === '0'; });
+            rows.push({
+                id: oldVat?.id || '0',
+                state: oldVat?.state || 'PendingPayment',
+                date: oldVat?.date || dateAt(start?.value || '', Math.max(rentCount - 1, 0)),
+                amount: money(contractValue * 0.05),
+                type: '0',
+                label: 'VAT',
+                bank: oldVat?.bank || '',
+                cheque: oldVat?.cheque || ''
+            });
+        }
+
+        schedule.innerHTML = '<table class="w-full min-w-175 text-left"><thead class="text-xs uppercase text-slate-400"><tr><th class="px-4 py-3">Payment</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Standalone Amount</th><th class="px-4 py-3">Entry Type</th><th class="px-4 py-3">Cheque details</th></tr></thead><tbody class="divide-y divide-slate-100">' +
+            rows.map(function (row) {
+                return '<tr>' +
+                    '<td class="px-4 py-3"><span class="text-sm font-semibold text-slate-700">' + row.label + '</span><input type="hidden" name="item.Id" value="' + row.id + '"><input type="hidden" name="item.State" value="' + row.state + '"></td>' +
+                    '<td class="px-4 py-3"><input type="date" name="item.Date" value="' + row.date + '" required class="input h-10 min-w-38"></td>' +
+                    '<td class="px-4 py-3"><input type="number" name="item.Amount" value="' + row.amount + '" step="0.01" min="0.01" required class="input h-10 min-w-32" placeholder="0.00"></td>' +
+                    '<td class="px-4 py-3"><input type="hidden" name="item.Type" value="' + row.type + '"><span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">' + (row.type === '0' ? 'VAT' : 'Rent') + '</span></td>' +
+                    '<td class="px-4 py-3"><div class="flex gap-2"><input name="item.Chqeue.BankName" value="' + row.bank + '" class="input h-10 min-w-28" placeholder="Bank"><input name="item.Chqeue.ChequeNo" value="' + row.cheque + '" class="input h-10 min-w-28" placeholder="Cheque #"></div></td>' +
+                    '</tr>';
+            }).join('') + '</tbody></table>';
+
+        updateCheque();
+        updateTotals();
+    }
+
+    function updateCheque() {
+        if (!schedule || !method) return;
+        var cheque = method.value === '0';
+        schedule.querySelectorAll('input[name^="item.Chqeue"]').forEach(function (input) {
+            input.disabled = !cheque;
+            input.closest('div').classList.toggle('hidden', !cheque);
+        });
+    }
+
+    function updateTotals() {
+        if (!schedule) return;
+
+        var rentAmounts = Array.from(schedule.querySelectorAll('tbody tr'))
+            .filter(function (row) { return row.querySelector('[name="item.Type"]')?.value === '1'; })
+            .map(function (row) { return parseFloat(row.querySelector('[name="item.Amount"]')?.value) || 0; });
+        var downPayment = rentAmounts[0] || 0;
+        var installments = rentAmounts.slice(1).reduce(function (total, value) { return total + value; }, 0);
+        var contractValue = parseFloat(amount?.value) || 0;
+        var depositElement = document.getElementById('depositTotal');
+        var depositAmount = selectedDepositAmount();
+        var balance = contractValue - downPayment - installments;
+
+        var downPaymentElement = document.getElementById('downPaymentTotal');
+        var installmentElement = document.getElementById('installmentTotal');
+        var balanceElement = document.getElementById('contractBalance');
+        if (downPaymentElement) downPaymentElement.textContent = 'AED ' + money(downPayment);
+        if (installmentElement) installmentElement.textContent = 'AED ' + money(installments);
+        if (depositElement) depositElement.textContent = 'AED ' + money(depositAmount);
+        if (balanceElement) {
+            balanceElement.textContent = 'AED ' + money(balance);
+            balanceElement.classList.toggle('text-red-600', Math.abs(balance) >= 0.01);
+            balanceElement.classList.toggle('text-emerald-600', Math.abs(balance) < 0.01);
+            balanceElement.classList.toggle('text-[#0B2545]', false);
+        }
+    }
+
+    if (deposit) {
+        deposit.addEventListener('change', updateDeposit);
+        document.querySelectorAll('[data-deposit] input[name$=".Amount"]').forEach(function (input) {
+            input.addEventListener('input', function () { generate(true); });
+        });
+        updateDeposit();
+    }
+
+    document.getElementById('regeneratePayments')?.addEventListener('click', function () { generate(false); });
+    installmentCount?.addEventListener('change', function () { generate(true); });
+    start?.addEventListener('change', function () { generate(true); });
+    amount?.addEventListener('input', function () { generate(true); });
+    method?.addEventListener('change', updateCheque);
+    tax?.addEventListener('change', function () { generate(true); });
+    schedule?.addEventListener('input', updateTotals);
+    schedule?.addEventListener('change', updateTotals);
+
+    if (schedule && !schedule.querySelector('tbody')) generate(false);
+    else {
+        updateCheque();
+        updateTotals();
+    }
+}());
+</script>

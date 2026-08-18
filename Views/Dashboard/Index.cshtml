@@ -1,0 +1,34 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@using HossamFullAuth.ViewModels.UI
+@model DashboardPageViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["HideTopNavbar"] = true;
+    ViewData["TopNavbarModel"] = new TopNavbarModel
+    {
+        BrandTitle = "EstatePro",
+        BrandController = "Dashboard",
+        BrandAction = "Index",
+    };
+
+}
+
+@await Html.PartialAsync("Components/_DashboardHeader", Model)
+
+<div class="min-h-full bg-[#F7F9FC]">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        @await Html.PartialAsync("Components/_WelcomeSection", Model)
+
+        <div class="mt-6">
+            @await Html.PartialAsync("Components/_StatsGrid", Model.Stats)
+        </div>
+
+        <div class="mt-6">
+            @await Html.PartialAsync("Components/_AnalyticsSection", Model)
+        </div>
+
+        <div class="mt-6">
+            @await Html.PartialAsync("Components/_RecentActivityTable", new DashboardActivityTableModel(Model.RecentActivity))
+        </div>
+    </div>
+</div>

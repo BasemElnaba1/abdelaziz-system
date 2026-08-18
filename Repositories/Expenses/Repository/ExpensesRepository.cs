@@ -31,7 +31,6 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
             {
                 item.IsDeleted = !item.IsDeleted;
                 item.UpdatedDate = DateTime.Now;
-                _context.SaveChanges();
             }
         }
 
@@ -42,7 +41,6 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
             {
                 item.IsDeleted = !item.IsDeleted;
                 item.UpdatedDate = DateTime.Now;
-                _context.SaveChanges();
             }
         }
 
@@ -195,10 +193,10 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
         #region ClearExpenses
         public Models.Entities.Expenses ClearExpenses(int expensesId, int bankAccountId)
         {
-            var expenses = entities.FirstOrDefault(n => n.Id == expensesId);
+            var expenses = entities.FirstOrDefault(n => n.Id == expensesId)
+                ?? throw new InvalidOperationException("The expense no longer exists.");
             expenses.IsDone = true;
             expenses.BankAccountsId = bankAccountId;
-            _context.SaveChanges();
             return expenses;
         }
 
@@ -214,9 +212,9 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public Models.Entities.Expenses UnClearExpenses(int id)
         {
-            var expenses = entities.FirstOrDefault(n => n.Id == id);
+            var expenses = entities.FirstOrDefault(n => n.Id == id)
+                ?? throw new InvalidOperationException("The expense no longer exists.");
             expenses.IsDone = false;
-            _context.SaveChanges();
             return expenses;
         }
         #endregion

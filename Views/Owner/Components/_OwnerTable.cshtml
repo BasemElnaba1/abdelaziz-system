@@ -1,0 +1,59 @@
+@using HossamFullAuth.ViewModels.Owner
+@model IReadOnlyList<ViewOwnerViewModel>
+
+<div class="overflow-x-auto">
+    <table class="w-full min-w-240 text-left">
+        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <tr>
+                <th class="px-6 py-4">Owner</th>
+                <th class="px-4 py-4">Contact</th>
+                <th class="px-4 py-4">Properties</th>
+                <th class="px-4 py-4">Units</th>
+                <th class="px-4 py-4">TRN</th>
+                <th class="px-6 py-4 text-right">Actions</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            @foreach (var owner in Model)
+            {
+                var words = (owner.Name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var initials = words.Length == 0 ? "OW" : string.Concat(words.Take(2).Select(word => char.ToUpperInvariant(word[0])));
+                var projects = owner.Projects?.ToList() ?? [];
+                var firstProperty = projects.FirstOrDefault()?.Name;
+                var searchText = $"{owner.Name} {owner.PhoneNumber} {owner.OfficeNumber} {owner.TrnNo} {owner.Address} {owner.PortalEmail} {string.Join(' ', projects.Select(property => property.Name))}".ToLowerInvariant();
+                var locations = string.Join('|', projects.Select(property => property.Emirates.ToString()).Distinct());
+                <tr class="owner-row transition-colors hover:bg-slate-50" data-search="@searchText" data-portfolio="@(projects.Count > 0 ? "with" : "without")" data-location="@locations">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-[#0B2545]">@initials</span>
+                            <div class="min-w-0">
+                                <a asp-action="Get" asp-route-id="@owner.Id" class="block truncate font-semibold text-slate-800 no-underline hover:text-[#0B2545]">@owner.Name</a>
+                                <p class="mt-0.5 text-xs text-slate-400">Record #@owner.Id.ToString("D5")</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-4 text-sm">
+                        <a href="tel:@owner.PhoneNumber" class="block font-medium text-slate-700 no-underline hover:text-[#0B2545]">@owner.PhoneNumber</a>
+                        <span class="mt-1 block text-xs text-slate-400">Office: @owner.OfficeNumber</span>
+                    </td>
+                    <td class="px-4 py-4 text-sm">
+                        <span class="font-semibold text-slate-700">@projects.Count @(projects.Count == 1 ? "Property" : "Properties")</span>
+                        @if (!string.IsNullOrWhiteSpace(firstProperty))
+                        {
+                            <span class="mt-1 block max-w-44 truncate text-xs text-slate-400">@firstProperty@(projects.Count > 1 ? $" +{projects.Count - 1}" : string.Empty)</span>
+                        }
+                    </td>
+                    <td class="px-4 py-4 text-sm font-semibold text-slate-700">@owner.ConfiguredUnits Units</td>
+                    <td class="px-4 py-4 text-sm text-slate-500">@owner.TrnNo</td>
+                    <td class="px-6 py-4">
+                        <div class="flex justify-end gap-1">
+                            <a asp-action="Get" asp-route-id="@owner.Id" class="btn btn-primary btn-sm no-underline">View</a>
+                            <a asp-action="Edit" asp-route-id="@owner.Id" class="btn btn-ghost btn-sm no-underline">Edit</a>
+                            <a asp-action="Delete" asp-route-id="@owner.Id" class="btn btn-ghost btn-sm text-red-600 no-underline hover:bg-red-50">Delete</a>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

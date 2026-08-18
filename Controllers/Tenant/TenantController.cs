@@ -2,8 +2,6 @@
 using HossamFullAuth .ViewModels.Tenant;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
-using HossamFullAuth .Models.Enums;
-using Type = HossamFullAuth.Models.Enums.Type;
 
 namespace HossamFullAuth .Controllers.Tenant
 {
@@ -12,9 +10,9 @@ namespace HossamFullAuth .Controllers.Tenant
     {
         private readonly ITenantManagerService _tenantManagerService;
 
-        public TenantController()
+        public TenantController(ITenantManagerService tenantManagerService)
         {
-            _tenantManagerService = new TenantManagerService();
+            _tenantManagerService = tenantManagerService;
         }
 
         #region Actions
@@ -23,7 +21,7 @@ namespace HossamFullAuth .Controllers.Tenant
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index()
         {
-            return View(_tenantManagerService.GetAllTenants());
+            return View(_tenantManagerService.BuildIndexViewModel());
 
         }
 
@@ -31,7 +29,7 @@ namespace HossamFullAuth .Controllers.Tenant
         [Authorize(Roles = RoleName.All)]
         public ActionResult Create()
         {
-            return View();
+            return View(new CreateTenantViewModel());
 
         }
 
@@ -43,26 +41,15 @@ namespace HossamFullAuth .Controllers.Tenant
 
             if (ModelState.IsValid)
             {
-                switch (tenant.Type)
+                var result = _tenantManagerService.CreateNew(
+                    tenant,
+                    Server.MapPath("~/Attachments/Tenant"));
+                if (result.Succeeded)
                 {
-                    case Type.HossamFullAuth :
-                        if (string.IsNullOrEmpty(tenant.TrnNo) || string.IsNullOrEmpty(tenant.LicinseNo))
-                        {
-                            return View(tenant);
-                        }
-
-                        break;
-                    case Type.Person:
-                        if (string.IsNullOrEmpty(tenant.PassportNo) || string.IsNullOrEmpty(tenant.IdNo))
-                        {
-                            return View(tenant);
-                        }
-
-                        break;
+                    return RedirectToAction("Index");
                 }
 
-                _tenantManagerService.CreateNew(tenant, Server.MapPath("~/Attachments/Tenant"));
-                return RedirectToAction("Index");
+                AddOperationErrors(result);
             }
 
             return View(tenant);
@@ -93,8 +80,15 @@ namespace HossamFullAuth .Controllers.Tenant
 
             if (ModelState.IsValid)
             {
-                _tenantManagerService.Edit(tenant, Server.MapPath("~/Attachments/Tenant"));
-                return RedirectToAction("Index");
+                var result = _tenantManagerService.Edit(
+                    tenant,
+                    Server.MapPath("~/Attachments/Tenant"));
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("Index");
+                }
+
+                AddOperationErrors(result);
             }
 
             return View(tenant);
@@ -119,11 +113,41 @@ namespace HossamFullAuth .Controllers.Tenant
         [Authorize(Roles = RoleName.All)]
         public ActionResult Delete(int id)
         {
-            _tenantManagerService.Delete(id);
-            return RedirectToAction("Index");
+            var tenant = _tenantManagerService.Get(id);
+            return tenant == null ? RedirectToAction("Index") : View(tenant);
+        }
+
+        [HttpPost]
+        [ActionName("Delete")]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public ActionResult DeleteConfirmed(int id)
+        {
+            if (_tenantManagerService.Delete(id))
+            {
+                return RedirectToAction("Index");
+            }
+
+            var tenant = _tenantManagerService.Get(id);
+            if (tenant == null)
+            {
+                return RedirectToAction("Index");
+            }
+
+            ModelState.AddModelError(string.Empty,
+                "This tenant cannot be deleted while active contracts or related records exist.");
+            return View("Delete", tenant);
         }
 
         #endregion
+
+        private void AddOperationErrors(TenantOperationResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+        }
 
         #region Return Json
         [HttpGet]

@@ -5,10 +5,11 @@ namespace HossamFullAuth.Services.Tenant
 {
     public interface ITenantManagerService
     {
-        bool CreateNew(CreateTenantViewModel tenant,string serverPath);
+        TenantOperationResult CreateNew(CreateTenantViewModel tenant,string serverPath);
         List<ViewTenantViewModel> GetAllTenants();
-        ViewTenantViewModel Get(int id);
-        void Edit(EditTenantViewModel tenant,string serverPath);
+        TenantIndexViewModel BuildIndexViewModel();
+        ViewTenantViewModel? Get(int id);
+        TenantOperationResult Edit(EditTenantViewModel tenant,string serverPath);
         bool Delete(int id);
     }
 }

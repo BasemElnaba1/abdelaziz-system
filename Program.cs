@@ -7,8 +7,10 @@ using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.Services.ApplicationLog;
 using HossamFullAuth.Services.Accounts;
 using HossamFullAuth.Services.Contract;
+using HossamFullAuth.Services.Cheques;
 using HossamFullAuth.Services.Core;
 using HossamFullAuth.Services.Deposit;
+using HossamFullAuth.Services.Dashboard;
 using HossamFullAuth.Services.EmailHistory;
 using HossamFullAuth.Services.Employee;
 using HossamFullAuth.Services.Expenses;
@@ -34,6 +36,7 @@ using HossamFullAuth.Services.UnitHistory;
 using ApplicationUserService = HossamFullAuth.Services.Core.ApplicationUserService;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,17 +58,23 @@ builder.Services
         "Initial employee email addresses must be unique.")
     .ValidateOnStart();
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (string.IsNullOrWhiteSpace(connectionString) ||
+    connectionString.Contains("(localdb)", StringComparison.OrdinalIgnoreCase))
 {
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
-});
+    connectionString = "Data Source=auth.db";
+}
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(connectionString));
 
 // AddDbContext registers DbContextOptions<AppDbContext> as scoped, which cannot be
 // resolved from the root provider. Register an eager singleton (built without a
 // scope, so it holds no IServiceProvider reference) for the legacy static
 // compatibility layer (AppDbContext.Options) and for root-level resolution below.
 builder.Services.AddSingleton(new DbContextOptionsBuilder<AppDbContext>()
-    .UseSqlServer(builder.Configuration.GetConnectionString("Default"))
+    .UseSqlite(connectionString)
     .Options);
 
 builder.Services.AddHttpContextAccessor();
@@ -76,14 +85,18 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<IApplicationLogManagerService, ApplicationLogManagerService>();
 builder.Services.AddScoped<IBankAccountServiceManager, BankAccountServiceManager>();
+builder.Services.AddScoped<IOwnerAccountActivationService, OwnerAccountActivationService>();
 builder.Services.AddScoped<IContractManagerService, ContractManagerService>();
+builder.Services.AddScoped<IChequeManagerService, ChequeManagerService>();
 builder.Services.AddScoped<IDepositManagerService, DepositManagerService>();
+builder.Services.AddScoped<IDashboardManagerService, DashboardManagerService>();
 builder.Services.AddScoped<IEmailHistoryManagerService, EmailHistoryManagerService>();
 builder.Services.AddScoped<IEmployeeManagerService, EmployeeManagerService>();
 builder.Services.AddScoped<IExpensesManagerServices, ExpensesManagerServices>();
 builder.Services.AddScoped<IInstallmentManagerService, InstallmentManagerService>();
 builder.Services.AddScoped<IInvestmentManagerService, InvestmentManagerService>();
 builder.Services.AddScoped<IMultiUnitManagerService, MultiUnitManagerService>();
+builder.Services.AddScoped<IOwnerIncomeService, OwnerIncomeService>();
 builder.Services.AddScoped<IOwnerManagerService, OwnerManagerService>();
 builder.Services.AddScoped<IPaymentManagerService, PaymentManagerService>();
 builder.Services.AddScoped<IProjectManagerService, ProjectManagerService>();
@@ -102,6 +115,7 @@ builder.Services.AddScoped<IUnitHistoryManagerService, UnitHistoryManagerService
 
 builder.Services.AddIdentity<Users, IdentityRole>(options =>
 {
+    options.User.RequireUniqueEmail = true;
     options.Password.RequiredLength = 6;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = false;
@@ -125,6 +139,9 @@ builder.Services.AddAuthorization(options =>
 
     options.AddPolicy(AuthorizationPolicies.AnyApplicationUser,
         policy => policy.RequireRole(ApplicationRoles.Admin, ApplicationRoles.Employee, ApplicationRoles.User));
+
+    options.AddPolicy(AuthorizationPolicies.OwnersOnly,
+        policy => policy.RequireRole(ApplicationRoles.Owner));
 });
 
 var app = builder.Build();
@@ -151,6 +168,35 @@ app.UseHttpsRedirection();
 app.UseRouting();
 
 app.UseAuthentication();
+
+// Owner accounts have a deliberately narrow surface. This guards legacy MVC
+// endpoints that predate policy-based authorization, while the Owner dashboard
+// still performs record-level filtering in its database queries.
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true
+        && context.User.IsInRole(ApplicationRoles.Owner)
+        && !context.User.IsInRole(ApplicationRoles.Admin)
+        && !context.User.IsInRole(ApplicationRoles.Employee))
+    {
+        var controller = context.Request.RouteValues["controller"]?.ToString();
+        var action = context.Request.RouteValues["action"]?.ToString();
+        var allowedAccountAction = string.Equals(controller, "Account", StringComparison.OrdinalIgnoreCase)
+                                   && action is "Login" or "Logout" or "ChangePassword" or "ActivateOwnerAccount" or "AccessDenied";
+        var allowedOwnerPortal = string.Equals(controller, "OwnerDashboard", StringComparison.OrdinalIgnoreCase);
+        var allowedError = string.Equals(controller, "Error", StringComparison.OrdinalIgnoreCase)
+                           || (string.Equals(controller, "Home", StringComparison.OrdinalIgnoreCase)
+                               && string.Equals(action, "Error", StringComparison.OrdinalIgnoreCase));
+
+        if (controller != null && !allowedOwnerPortal && !allowedAccountAction && !allowedError)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+    }
+
+    await next();
+});
 app.UseAuthorization();
 
 app.MapStaticAssets();

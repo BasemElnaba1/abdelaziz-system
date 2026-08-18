@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Data;
 using HossamFullAuth.Data;
 using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Interfaces;
@@ -15,26 +16,38 @@ namespace HossamFullAuth.Services.Expenses
     public class ExpensesManagerServices : IExpensesManagerServices
     {
         private readonly IUnitOfWork _unitOfWork;
-        public ExpensesManagerServices()
+        public ExpensesManagerServices(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public void ChangeDeleteSatatforExpensesByContract(int? id)
         {
             _unitOfWork.ExpensesRepository.ChangeDeleteSatatforExpensesByContract(id);
+            _unitOfWork.CommitChanges();
         }
 
         public void ChangeDeleteSatatforExpensesByRequest(int? id)
         {
             _unitOfWork.ExpensesRepository.ChangeDeleteSatatforExpensesByRequest(id);
+            _unitOfWork.CommitChanges();
         }
 
 
 
         public bool CreateExpensesForContract(int? supplierContractId)
         {
-            var supplierContract = _unitOfWork.SupplierContractRepository.Get((int)supplierContractId);
+            if (!supplierContractId.HasValue)
+            {
+                return false;
+            }
+
+            var supplierContract = _unitOfWork.SupplierContractRepository.Get(supplierContractId.Value);
+            if (supplierContract == null)
+            {
+                return false;
+            }
+
             int countOfDonePayment = supplierContract.Expensess.Count;
             int noOfPay = supplierContract.NOOfPayment - countOfDonePayment;
             //int noOfPay = _unitOfWork.SupplierContractRepository.Get((int)supplierContractId).NOOfPayment;
@@ -58,7 +71,17 @@ namespace HossamFullAuth.Services.Expenses
 
         public bool CreateExpensesForRequest(int? requestId)
         {
-            var request = _unitOfWork.RequestRepository.Get((int)requestId);
+            if (!requestId.HasValue)
+            {
+                return false;
+            }
+
+            var request = _unitOfWork.RequestRepository.Get(requestId.Value);
+            if (request == null)
+            {
+                return false;
+            }
+
             int countOfDonePayment = request.Expensess.Count;
             int noOfPay = request.NOOfPayment - countOfDonePayment;
 
@@ -169,6 +192,55 @@ namespace HossamFullAuth.Services.Expenses
             }
 
             return vmExpenses;
+        }
+
+        public ExpenseLinesViewModel GetExpenseLines(int? id, string type)
+        {
+            var expenses = string.Equals(type, "contract", StringComparison.OrdinalIgnoreCase)
+                ? GetExpensesForContract(id)
+                : GetExpensesForRequest(id);
+            var accounts = _unitOfWork.BankAccountRepository.GetAllNotDeleted()
+                .Select(account => account.BankAccountModelToViewModel()).ToList();
+            return new ExpenseLinesViewModel(expenses, accounts);
+        }
+
+        public ExpenseLookupOptions GetReportLookupOptions()
+        {
+            return new ExpenseLookupOptions(
+                _unitOfWork.BankAccountRepository.GetAllNotDeleted()
+                    .Select(account => account.BankAccountModelToViewModel()).ToList(),
+                _unitOfWork.ProjectRepository.GetAllNotDeleted()
+                    .Select(project => project.ProjectModelToViewModel()).ToList(),
+                _unitOfWork.SupplierRepository.GetAllNotDeleted()
+                    .Select(supplier => new ViewSupplierViewModel
+                    {
+                        Id = supplier.Id,
+                        Name = supplier.Name
+                    }).ToList());
+        }
+
+        public bool ChangePaymentCount(int? id, string type, int numberOfPayments)
+        {
+            if (!id.HasValue || numberOfPayments < 0)
+                return false;
+
+            if (string.Equals(type, "contract", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!_unitOfWork.SupplierContractRepository.IsExist(id.Value)) return false;
+                DeleteAllExpensesForContract(id);
+                _unitOfWork.SupplierContractRepository.EditNoOfPayment(id, numberOfPayments);
+                _unitOfWork.CommitChanges();
+                return CreateExpensesForContract(id);
+            }
+            if (string.Equals(type, "request", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!_unitOfWork.RequestRepository.IsExist(id.Value)) return false;
+                DeleteAllExpensesForRequest(id);
+                _unitOfWork.RequestRepository.EditNoOfPayment(id, numberOfPayments);
+                _unitOfWork.CommitChanges();
+                return CreateExpensesForRequest(id);
+            }
+            return false;
         }
 
         public List<ViewExpensesReportViewModel> RBySupplier(CreateExpensesReportViewModel model)
@@ -287,6 +359,17 @@ namespace HossamFullAuth.Services.Expenses
             return vmExpenses;
         }
 
+        public ExpensesReportResult BuildExpensesReport(CreateExpensesReportViewModel model)
+        {
+            var items = RBySupplier(model);
+            var total = items.Sum(item => item.Amount);
+            if (model.UnitId == 0)
+                return new ExpensesReportResult(items, total, false, 0, total);
+
+            var unitShare = UnitShareFromProjectExp(model);
+            return new ExpensesReportResult(items, total, true, unitShare, total + unitShare);
+        }
+
 
 
         public EditExpensesViewModel GetEditViewModel(int? id, string type)
@@ -324,11 +407,20 @@ namespace HossamFullAuth.Services.Expenses
 
         public decimal UnitShareFromProjectExp(CreateExpensesReportViewModel model)
         {
-            //var numberOfUnit = _unitOfWork.ProjectRepository.Get(model.ProjectId).Units.Count();
             var numberOfUnit = _unitOfWork.UnitRepository.GetAll().Where(n => n.ProjectId == model.ProjectId).Count();
-            model.UnitId = 0;
-            var projectExpenses = RBySupplier(model).Where(n => n.UnitName == "_").Sum(n => n.Amount);
-            return (projectExpenses / numberOfUnit);
+            if (numberOfUnit == 0) return 0;
+            var projectModel = new CreateExpensesReportViewModel
+            {
+                ProjectId = model.ProjectId,
+                UnitId = 0,
+                SupplierId = model.SupplierId,
+                FromDate = model.FromDate,
+                ToDate = model.ToDate,
+                State = model.State,
+                Account = model.Account
+            };
+            var projectExpenses = RBySupplier(projectModel).Where(n => n.UnitName == "_").Sum(n => n.Amount);
+            return projectExpenses / numberOfUnit;
         }
 
         //-------------------------EXEL EXPORT-------------------------------
@@ -424,6 +516,7 @@ namespace HossamFullAuth.Services.Expenses
             UploadAttachment(model, path);
             var expenses = _unitOfWork.ExpensesRepository.ClearExpenses(model.Id, (int)model.BankAccountId);
             _unitOfWork.BankAccountRepository.SubtractFromAccount((int)expenses.BankAccountsId, expenses.Amount);
+            _unitOfWork.CommitChanges();
             ClearExpensesViewModel vmExp;
             if (expenses.SupplierContract != null)
             {
@@ -442,6 +535,69 @@ namespace HossamFullAuth.Services.Expenses
 
 
             return vmExp;
+        }
+
+        public ClearExpensesWorkflowResult ClearExpensesAndResolveDestination(
+            ClearExpensesViewModel model,
+            string path)
+        {
+            using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+            var expenses = ClearExpenses(model, path);
+            if (string.Equals(model.Path, "home", StringComparison.OrdinalIgnoreCase))
+            {
+                transaction.Commit();
+                return new ClearExpensesWorkflowResult(true);
+            }
+
+            if (expenses.SupplierContract != null)
+            {
+                transaction.Commit();
+                return new ClearExpensesWorkflowResult(
+                    false,
+                    expenses.SupplierContract.SupplierContractId,
+                    "contract");
+            }
+
+            if (expenses.Request == null)
+            {
+                throw new InvalidOperationException(
+                    "The cleared expense is not linked to a supplier contract or request.");
+            }
+
+            UpdateRequestPaymentState(expenses.Request.Id);
+            transaction.Commit();
+            return new ClearExpensesWorkflowResult(false, expenses.Request.Id, "request");
+        }
+
+        private void UpdateRequestPaymentState(int requestId)
+        {
+            var hasUnpaidExpenses = _unitOfWork.ExpensesRepository
+                .GetExpensesForRequest(requestId)
+                .Any(expense => !expense.IsDone);
+            var request = _unitOfWork.RequestRepository.Get(requestId)
+                ?? throw new InvalidOperationException("The related request no longer exists.");
+
+            if (!hasUnpaidExpenses)
+            {
+                if (request.State == Models.Enums.StateOfRequest.CompletedNotPaid)
+                {
+                    request.State = Models.Enums.StateOfRequest.completed;
+                }
+                else if (request.State == Models.Enums.StateOfRequest.inprogress)
+                {
+                    request.State = Models.Enums.StateOfRequest.PaidNotCompleted;
+                }
+            }
+            else if (request.State == Models.Enums.StateOfRequest.PaidNotCompleted)
+            {
+                request.State = Models.Enums.StateOfRequest.inprogress;
+            }
+            else if (request.State == Models.Enums.StateOfRequest.completed)
+            {
+                request.State = Models.Enums.StateOfRequest.CompletedNotPaid;
+            }
+
+            _unitOfWork.CommitChanges();
         }
 
         public bool UploadAttachment(ClearExpensesViewModel model, string serverPath)
@@ -485,6 +641,7 @@ namespace HossamFullAuth.Services.Expenses
         {
             var expenses = _unitOfWork.ExpensesRepository.UnClearExpenses(id);
             _unitOfWork.BankAccountRepository.AddToAccount((int)expenses.BankAccountsId, expenses.Amount);
+            _unitOfWork.CommitChanges();
 
 
             ViewExpensesViewModel vmExp;
@@ -637,6 +794,12 @@ namespace HossamFullAuth.Services.Expenses
             }
 
             return vmList;
+        }
+
+        public DebitsReportResult BuildDebitsReport(CreateDebitsReportViewModel model)
+        {
+            var items = DebitsReport(model);
+            return new DebitsReportResult(items, items.Sum(item => item.Ammount));
         }
 
         #endregion

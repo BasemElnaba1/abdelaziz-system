@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Web;
 
@@ -6,7 +7,7 @@ namespace HossamFullAuth.Services.Core
 {
     public static class AttachmentService
     {
-        public static bool CheckFileAbleToSave(HttpPostedFileBase img)
+        public static bool CheckFileAbleToSave([NotNullWhen(true)] HttpPostedFileBase? img)
         {
             //Checking file is available to save.  
             string extension = Path.GetExtension(img?.FileName);

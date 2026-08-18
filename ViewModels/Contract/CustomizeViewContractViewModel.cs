@@ -39,6 +39,8 @@ namespace HossamFullAuth.ViewModels.Contract
         [DataType(DataType.Date)]
         public DateTime EndDate { get; set; }
         public string EndDateString => EndDate.ToString("yyyy-MM-dd");
+        public int RemainingDays { get; set; }
+        public bool IsExpiringSoon { get; set; }
 
         //
         [Display(Name = "Unit")]

@@ -1,0 +1,43 @@
+@model HossamFullAuth.ViewModels.UI.ButtonModel
+@{
+    var iconSize = Model.Size switch
+    {
+        "sm" => "h-4 w-4",
+        "lg" => "h-5 w-5",
+        _ => "h-[18px] w-[18px]",
+    };
+    var buttonClass = $"btn btn-{Model.Variant}{(Model.Size != "md" ? $" btn-{Model.Size}" : string.Empty)} {Model.Class}".Trim();
+    var iconMarkup = string.IsNullOrWhiteSpace(Model.Icon)
+        ? string.Empty
+        : $"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.7\" stroke=\"currentColor\" class=\"{iconSize} shrink-0\" aria-hidden=\"true\">{Model.Icon}</svg>";
+}
+@if (!string.IsNullOrEmpty(Model.Controller))
+{
+    <a asp-controller="@Model.Controller"
+       asp-action="@Model.Action"
+       class="@buttonClass no-underline"
+       aria-disabled="@(Model.Disabled ? "true" : null)"
+       tabindex="@(Model.Disabled ? "-1" : null)">
+        @Html.Raw(iconMarkup)
+        @Model.Text
+    </a>
+}
+else if (!string.IsNullOrEmpty(Model.Href))
+{
+    <a href="@Model.Href"
+       class="@buttonClass no-underline"
+       aria-disabled="@(Model.Disabled ? "true" : null)"
+       tabindex="@(Model.Disabled ? "-1" : null)">
+        @Html.Raw(iconMarkup)
+        @Model.Text
+    </a>
+}
+else
+{
+    <button type="@Model.Type"
+            class="@buttonClass"
+            @(Model.Disabled ? "disabled" : null)>
+        @Html.Raw(iconMarkup)
+        @Model.Text
+    </button>
+}

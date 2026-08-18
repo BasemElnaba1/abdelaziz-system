@@ -1,0 +1,14 @@
+{
+  "name": "hossamfullauth",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tailwind UI foundation for the ASP.NET Core MVC app",
+  "scripts": {
+    "tailwind:build": "tailwindcss -i ./src/styles/app.css -o ./wwwroot/css/app.css --minify",
+    "tailwind:watch": "tailwindcss -i ./src/styles/app.css -o ./wwwroot/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "tailwindcss": "^4.1.0"
+  }
+}

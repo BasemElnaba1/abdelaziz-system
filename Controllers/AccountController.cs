@@ -1,7 +1,13 @@
 ﻿using HossamFullAuth.Models;
+using HossamFullAuth.Services.Accounts;
+using HossamFullAuth.Security;
 using HossamFullAuth.ViewModels;
+using HossamFullAuth.ViewModels.Owner;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using System.Text;
 
 namespace HossamFullAuth.Controllers
 {
@@ -10,12 +16,18 @@ namespace HossamFullAuth.Controllers
         private readonly SignInManager<Users> signInManager;
         private readonly UserManager<Users> userManager;
         private readonly RoleManager<IdentityRole> roleManager;
+        private readonly IOwnerAccountActivationService ownerAccountActivationService;
 
-        public AccountController(SignInManager<Users> signInManager, UserManager<Users> userManager, RoleManager<IdentityRole> roleManager)
+        public AccountController(
+            SignInManager<Users> signInManager,
+            UserManager<Users> userManager,
+            RoleManager<IdentityRole> roleManager,
+            IOwnerAccountActivationService ownerAccountActivationService)
         {
             this.signInManager = signInManager;
             this.userManager = userManager;
             this.roleManager = roleManager;
+            this.ownerAccountActivationService = ownerAccountActivationService;
         }
 
         [HttpGet]
@@ -42,6 +54,21 @@ namespace HossamFullAuth.Controllers
                 if (result.Succeeded)
                 {
                     await signInManager.SignInAsync(user, model.RememberMe);
+
+                    var isAdmin = await userManager.IsInRoleAsync(user, ApplicationRoles.Admin);
+                    var isEmployee = await userManager.IsInRoleAsync(user, ApplicationRoles.Employee);
+                    var isOwner = await userManager.IsInRoleAsync(user, ApplicationRoles.Owner);
+
+                    if (isAdmin || isEmployee)
+                    {
+                        return RedirectToAction("Index", "Dashboard");
+                    }
+
+                    if (isOwner)
+                    {
+                        return RedirectToAction("Index", "OwnerDashboard");
+                    }
+
                     return RedirectToAction("Index", "Home");
                 }
             }
@@ -108,38 +135,41 @@ namespace HossamFullAuth.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> VerifyEmail(VerifyEmailViewModel model)
+        public IActionResult VerifyEmail(VerifyEmailViewModel model)
         {
             if (!ModelState.IsValid)
             {
                 return View(model);
             }
 
-            var user = await userManager.FindByNameAsync(model.Email);
-
-            if (user == null)
-            {
-                ModelState.AddModelError("", "User not found!");
-                return View(model);
-            }
-            else
-            {
-                return RedirectToAction("ChangePassword", "Account", new { username = user.UserName });
-            }
+            // There is currently no configured Identity email sender. Never reveal
+            // whether an account exists and never issue a reset based on email alone.
+            ModelState.AddModelError(string.Empty,
+                "Secure password-reset email delivery is not configured. Contact an administrator for a new activation link.");
+            return View(model);
         }
 
         [HttpGet]
-        public IActionResult ChangePassword(string username)
+        [Authorize]
+        public async Task<IActionResult> ChangePassword()
         {
-            if (string.IsNullOrEmpty(username))
+            var user = await userManager.GetUserAsync(User);
+            if (user == null)
             {
-                return RedirectToAction("VerifyEmail", "Account");
+                return Challenge();
             }
 
-            return View(new ChangePasswordViewModel { Email = username });
+            if (await userManager.IsInRoleAsync(user, ApplicationRoles.Owner)
+                && !await ownerAccountActivationService.IsUsableOwnerPortalUser(user.Id))
+            {
+                return Forbid();
+            }
+
+            return View(new ChangePasswordViewModel { Email = user.Email ?? string.Empty });
         }
 
         [HttpPost]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
         {
@@ -149,29 +179,41 @@ namespace HossamFullAuth.Controllers
                 return View(model);
             }
 
-            var user = await userManager.FindByNameAsync(model.Email);
+            var user = await userManager.GetUserAsync(User);
 
             if (user == null)
             {
-                ModelState.AddModelError("", "User not found!");
-                return View(model);
+                return Challenge();
             }
 
-            var result = await userManager.RemovePasswordAsync(user);
+            if (await userManager.IsInRoleAsync(user, ApplicationRoles.Owner)
+                && !await ownerAccountActivationService.IsUsableOwnerPortalUser(user.Id))
+            {
+                return Forbid();
+            }
+
+            model.Email = user.Email ?? string.Empty;
+            var result = await userManager.ChangePasswordAsync(
+                user,
+                model.CurrentPassword,
+                model.NewPassword);
             if (result.Succeeded)
             {
-                result = await userManager.AddPasswordAsync(user, model.NewPassword);
-                return RedirectToAction("Login", "Account");
-            }
-            else
-            {
-                foreach (var error in result.Errors)
+                await signInManager.RefreshSignInAsync(user);
+                if (await userManager.IsInRoleAsync(user, ApplicationRoles.Owner))
                 {
-                    ModelState.AddModelError("", error.Description);
+                    return RedirectToAction("Index", "OwnerDashboard");
                 }
 
-                return View(model);
+                return RedirectToAction("Index", "Home");
             }
+
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return View(model);
         }
 
         [HttpPost]
@@ -181,5 +223,96 @@ namespace HossamFullAuth.Controllers
             await signInManager.SignOutAsync();
             return RedirectToAction("Login", "Account");
         }
+
+        [HttpGet]
+        public async Task<IActionResult> ActivateOwnerAccount(string? userId, string? code)
+        {
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(code))
+            {
+                return InvalidOwnerActivation(userId, code);
+            }
+
+            if (!TryDecodeActivationCode(code, out var token))
+            {
+                return InvalidOwnerActivation(userId, code);
+            }
+
+            if (!await ownerAccountActivationService.CanActivate(userId, token))
+            {
+                return InvalidOwnerActivation(userId, code);
+            }
+
+            return View(new ActivateOwnerAccountViewModel { UserId = userId, Code = code });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ActivateOwnerAccount(ActivateOwnerAccountViewModel model)
+        {
+            if (string.IsNullOrWhiteSpace(model.UserId) || string.IsNullOrWhiteSpace(model.Code))
+            {
+                return InvalidOwnerActivation(model.UserId, model.Code);
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            if (!TryDecodeActivationCode(model.Code, out var token))
+            {
+                return InvalidOwnerActivation(model.UserId, model.Code);
+            }
+
+            var result = await ownerAccountActivationService.Activate(model.UserId, token, model.NewPassword);
+            if (!result.Succeeded)
+            {
+                if (result.Invalid)
+                {
+                    return InvalidOwnerActivation(model.UserId, model.Code);
+                }
+
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error);
+                }
+                return View(model);
+            }
+            return RedirectToAction(nameof(Login));
+        }
+
+        [HttpGet]
+        public IActionResult AccessDenied()
+        {
+            return View();
+        }
+
+        private ViewResult InvalidOwnerActivation(string? userId, string? code) =>
+            View(nameof(ActivateOwnerAccount), new ActivateOwnerAccountViewModel
+            {
+                IsInvalid = true,
+                UserId = userId ?? string.Empty,
+                Code = code ?? string.Empty
+            });
+
+        private static bool TryDecodeActivationCode(string code, out string token)
+        {
+            try
+            {
+                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
+                return !string.IsNullOrWhiteSpace(token);
+            }
+            catch (FormatException)
+            {
+                token = string.Empty;
+                return false;
+            }
+            catch (ArgumentException)
+            {
+                token = string.Empty;
+                return false;
+            }
+        }
+
     }
 }

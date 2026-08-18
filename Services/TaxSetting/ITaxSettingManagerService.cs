@@ -7,8 +7,8 @@ namespace HossamFullAuth.Services.TaxSetting
     {
         bool CreateNew(CreateTaxSettingViewModel newDairy);
         List<ViewTaxSettingViewModel> GetAllTaxSettings(int id);
-        ViewTaxSettingViewModel Get(int id);
-        void Edit(EditTaxSettingViewModel taxSettings);
+        ViewTaxSettingViewModel? Get(int id);
+        bool Edit(EditTaxSettingViewModel taxSettings);
         bool Delete(int id);
     }
 }

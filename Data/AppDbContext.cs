@@ -41,6 +41,7 @@ namespace HossamFullAuth.Data
         public DbSet<Owner> Owners { get; set; }
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Project> Projects { get; set; }
+        public DbSet<ProjectOwner> ProjectOwners { get; set; }
         public DbSet<Refunds> Refunds { get; set; }
         public DbSet<Request> Requests { get; set; }
         public DbSet<Salaries> Salaries { get; set; }
@@ -60,6 +61,40 @@ namespace HossamFullAuth.Data
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            builder.Entity<Owner>()
+                .HasOne(owner => owner.ApplicationUser)
+                .WithOne()
+                .HasForeignKey<Owner>(owner => owner.ApplicationUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<Owner>()
+                .HasIndex(owner => owner.ApplicationUserId)
+                .IsUnique();
+
+            builder.Entity<ProjectOwner>()
+                .HasKey(ownership => new { ownership.ProjectId, ownership.OwnerId });
+
+            builder.Entity<ProjectOwner>()
+                .Property(ownership => ownership.OwnershipPercentage)
+                .HasPrecision(18, 2);
+
+            builder.Entity<ProjectOwner>()
+                .ToTable(table => table.HasCheckConstraint(
+                    "CK_ProjectOwner_OwnershipPercentage",
+                    "OwnershipPercentage > 0 AND OwnershipPercentage <= 100"));
+
+            builder.Entity<ProjectOwner>()
+                .HasOne(ownership => ownership.Project)
+                .WithMany(project => project.ProjectOwners)
+                .HasForeignKey(ownership => ownership.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<ProjectOwner>()
+                .HasOne(ownership => ownership.Owner)
+                .WithMany(owner => owner.ProjectOwners)
+                .HasForeignKey(ownership => ownership.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             foreach (var entityType in builder.Model.GetEntityTypes())
             {

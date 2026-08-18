@@ -18,10 +18,12 @@ namespace HossamFullAuth .Controllers.Taxes
         private readonly ITaxSettingManagerService _taxSettingManagerService;
         private readonly ITaxPaymentManagerService _taxPaymentManagerService;
 
-        public TaxesController()
+        public TaxesController(
+            ITaxSettingManagerService taxSettingManagerService,
+            ITaxPaymentManagerService taxPaymentManagerService)
         {
-            _taxSettingManagerService = new TaxSettingsManagerService();
-            _taxPaymentManagerService = new TaxPaymentManagerService();
+            _taxSettingManagerService = taxSettingManagerService;
+            _taxPaymentManagerService = taxPaymentManagerService;
         }
 
         #region Actions
@@ -30,7 +32,7 @@ namespace HossamFullAuth .Controllers.Taxes
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index(int id)
         {
-            var list = _taxSettingManagerService.GetAllTaxSettings(id).OrderBy(l => l.From);
+            var list = _taxSettingManagerService.GetAllTaxSettings(id);
             ViewBag.OwnerId = id;
             return View(list);
         }
@@ -49,11 +51,13 @@ namespace HossamFullAuth .Controllers.Taxes
 
         public ActionResult Create(CreateTaxSettingViewModel viewModel)
         {
-            if (ModelState.IsValid && viewModel.From < viewModel.To)
+            if (ModelState.IsValid && _taxSettingManagerService.CreateNew(viewModel))
             {
-                _taxSettingManagerService.CreateNew(viewModel);
                 return RedirectToAction("Index", new {id = viewModel.OwnerId});
             }
+
+            if (ModelState.IsValid)
+                ModelState.AddModelError(string.Empty, "The tax period is invalid or overlaps an existing period.");
 
             return View(viewModel);
         }
@@ -63,7 +67,8 @@ namespace HossamFullAuth .Controllers.Taxes
 
         public ActionResult Edit(int id)
         {
-            return View(_taxSettingManagerService.Get(id));
+            var tax = _taxSettingManagerService.Get(id);
+            return tax == null ? NotFound() : View(tax);
         }
 
         [HttpPost]
@@ -72,11 +77,13 @@ namespace HossamFullAuth .Controllers.Taxes
 
         public ActionResult Edit(EditTaxSettingViewModel viewModel)
         {
-            if (ModelState.IsValid && viewModel.From < viewModel.To)
+            if (ModelState.IsValid && _taxSettingManagerService.Edit(viewModel))
             {
-                _taxSettingManagerService.Edit(viewModel);
                 return RedirectToAction("Index", new {id = viewModel.OwnerId});
             }
+
+            if (ModelState.IsValid)
+                ModelState.AddModelError(string.Empty, "The tax period is invalid.");
 
             return View(viewModel);
         }
@@ -99,14 +106,8 @@ namespace HossamFullAuth .Controllers.Taxes
         [Authorize(Roles = RoleName.All)]
         public ActionResult Pay(int id)
         {
-            var tax = _taxPaymentManagerService.Get(id);
-            if (tax != null && tax.IsPay == false)
-            {
-                return View(tax);
-            }
-            //_taxPaymentManagerService.PayTax(id);
-
-            return RedirectToAction("Index", "Home");
+            var tax = _taxPaymentManagerService.GetPayable(id);
+            return tax == null ? RedirectToAction("Index", "Home") : View(tax);
         }
 
         [HttpPost]
@@ -115,8 +116,9 @@ namespace HossamFullAuth .Controllers.Taxes
         {
             if (ModelState.IsValid)
             {
-                _taxPaymentManagerService.Pay(model, Server.MapPath("~/Attachments/Taxes"));
-                return RedirectToAction("Index", controllerName: "Home");
+                if (_taxPaymentManagerService.Pay(model, Server.MapPath("~/Attachments/Taxes")))
+                    return RedirectToAction("Index", controllerName: "Home");
+                return NotFound();
             }
 
             return View(model);
@@ -134,13 +136,15 @@ namespace HossamFullAuth .Controllers.Taxes
         [Authorize(Roles = RoleName.All)]
         public ActionResult Get(int id)
         {
-            return View(_taxPaymentManagerService.Get(id));
+            var tax = _taxPaymentManagerService.Get(id);
+            return tax == null ? NotFound() : View(tax);
         }
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult AddAttachment(int id)
         {
-            return View(_taxPaymentManagerService.Get(id));
+            var tax = _taxPaymentManagerService.Get(id);
+            return tax == null ? NotFound() : View(tax);
         }
 
         [HttpPost]
@@ -149,8 +153,9 @@ namespace HossamFullAuth .Controllers.Taxes
         {
             if (ModelState.IsValid)
             {
-                _taxPaymentManagerService.AddAttachment(model, Server.MapPath("~/Attachments/Taxes"));
-                return RedirectToAction("GetAllTaxByOwner", new {id = model.OwnerId});
+                if (_taxPaymentManagerService.AddAttachment(model, Server.MapPath("~/Attachments/Taxes")))
+                    return RedirectToAction("GetAllTaxByOwner", new {id = model.OwnerId});
+                return NotFound();
             }
 
             return View(model);
@@ -159,7 +164,8 @@ namespace HossamFullAuth .Controllers.Taxes
         [Authorize(Roles = RoleName.All)]
         public ActionResult EditDate(int id)
         {
-            return View(_taxPaymentManagerService.Get(id));
+            var tax = _taxPaymentManagerService.Get(id);
+            return tax == null ? NotFound() : View(tax);
         }
         [HttpPost]
         [Authorize(Roles = RoleName.All)]
@@ -168,8 +174,9 @@ namespace HossamFullAuth .Controllers.Taxes
         {
             if (ModelState.IsValid)
             {
-                _taxPaymentManagerService.EditDate(model);
-                return RedirectToAction("GetAllTaxByOwner", new { id = model.OwnerId });
+                if (_taxPaymentManagerService.EditDate(model))
+                    return RedirectToAction("GetAllTaxByOwner", new { id = model.OwnerId });
+                return NotFound();
             }
 
             return View(model);

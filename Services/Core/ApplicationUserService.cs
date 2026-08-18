@@ -37,5 +37,14 @@ namespace HossamFullAuth.Services.Core
                 return userManager.FindByIdAsync(id).GetAwaiter().GetResult();
             }
         }
+
+        public static void LogException(Exception exception)
+        {
+            if (_services == null) return;
+            using var scope = _services.CreateScope();
+            scope.ServiceProvider
+                .GetRequiredService<ApplicationLog.IApplicationLogManagerService>()
+                .Insert(exception);
+        }
     }
 }

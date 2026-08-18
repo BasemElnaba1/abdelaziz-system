@@ -14,16 +14,16 @@ namespace HossamFullAuth.ViewModels.Deposit
 
         //******************
         public int? CashId { get; set; }
-        public ViewCashViewModel Cash { get; set; }
+        public ViewCashViewModel? Cash { get; set; }
 
 
         //******************
         public int? ChequeWithOutDateId { get; set; }
-        public ViewChequeWithOutDateViewModel ChequeWithOutDate { get; set; }
+        public ViewChequeWithOutDateViewModel? ChequeWithOutDate { get; set; }
 
         //******************
         public int? ChequeId { get; set; }
-        public ViewChequeViewModel Cheque { get; set; }
+        public ViewChequeViewModel? Cheque { get; set; }
 
         [Display(Name = "Is Reforms Take Inside Account")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global

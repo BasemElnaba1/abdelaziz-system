@@ -5,10 +5,14 @@ namespace HossamFullAuth.Services.Owner
 {
     public interface IOwnerManagerService
     {
-        bool CreateNew(CreateOwnerViewModel newDairy);
+        Task<OwnerOperationResult> CreateNew(CreateOwnerViewModel newOwner);
         List<ViewOwnerViewModel> GetAllOwners();
-        ViewOwnerViewModel Get(int id);
-        void Edit(EditOwnerViewModel owner);
-        bool Delete(int id);
+        OwnerIndexViewModel BuildIndexViewModel();
+        ViewOwnerViewModel? Get(int id);
+        Task<OwnerOperationResult> Edit(EditOwnerViewModel owner);
+        Task<bool> Delete(int id);
+        IReadOnlyList<ProjectOwnershipOptionViewModel> GetProjectOwnershipOptions(int? ownerId = null);
+        Task<OwnerDashboardViewModel?> GetPortalDashboard(string applicationUserId);
+        Task<OwnerDashboardProjectViewModel?> GetPortalProject(string applicationUserId, int projectId);
     }
 }

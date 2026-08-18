@@ -1,0 +1,26 @@
+@using HossamFullAuth.ViewModels.Account
+@model ViewAccountViewModel
+@{
+    var ownerName = Model.OwnerName;
+    ViewData["Title"] = Model.AccountName;
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("Components/_BankAccountPageHeader")
+
+<main class="min-h-full bg-[#F7F9FC]">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-controller="Owner" asp-action="Index" class="hover:text-[#0B2545]">Owners</a><span>/</span><a asp-controller="Owner" asp-action="Get" asp-route-id="@Model.OwnerId" class="max-w-52 truncate hover:text-[#0B2545]">@ownerName</a><span>/</span><a asp-action="GetAll" asp-route-id="@Model.OwnerId" class="hover:text-[#0B2545]">Bank Accounts</a><span>/</span><span class="max-w-52 truncate font-medium text-slate-700">@Model.AccountName</span></nav>
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">@Model.AccountName</h1><p class="mt-2 text-sm text-slate-500">Bank account information.</p></div><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Edit</a></div>
+
+        <section class="mt-6 rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-7" aria-labelledby="account-details-title">
+            <h2 id="account-details-title" class="text-lg font-bold text-[#0B2545]">Account Details</h2>
+            <p class="mt-1 text-sm text-slate-500">Account information associated with @ownerName.</p>
+            <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Account Name</dt><dd class="mt-1.5 text-sm font-semibold text-slate-800">@Model.AccountName</dd></div>
+                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Account Value</dt><dd class="mt-1.5 text-xl font-bold text-[#0B2545]">@Model.AccountValue.ToString("N2")</dd></div>
+                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Owner</dt><dd class="mt-1.5"><a asp-controller="Owner" asp-action="Get" asp-route-id="@Model.OwnerId" class="text-sm font-semibold text-slate-800 no-underline hover:text-[#0B2545]">@ownerName</a></dd></div>
+                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Account Reference</dt><dd class="mt-1.5 text-sm font-semibold text-slate-800">Account #@Model.Id.ToString("D5")</dd></div>
+            </dl>
+        </section>
+    </div>
+</main>

@@ -24,7 +24,7 @@ namespace HossamFullAuth.ViewModels.Payment
         public DateTime? DateOfCollect { get; set; }
         //
         [Display(Name = "Date Of Collect")]
-        public string DateOfCollectStr => DateOfCollect?.ToString("yyyy-MM-dd");
+        public string? DateOfCollectStr => DateOfCollect?.ToString("yyyy-MM-dd");
         [Display(Name = "Payment Date")]
         public string PaymentDate => Date.ToString("yyyy-MM-dd");
 
@@ -36,6 +36,8 @@ namespace HossamFullAuth.ViewModels.Payment
         //
         [Display(Name = "State")]
         public State State { get; set; }
+        public PaymentStatusBadgeModel StatusBadge { get; set; } =
+            new("Pending", "bg-amber-100 text-amber-700");
         //
         [Display(Name = "State")]
         public string StateStr => State.ToString();

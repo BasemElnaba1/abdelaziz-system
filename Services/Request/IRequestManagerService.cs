@@ -12,15 +12,17 @@ namespace HossamFullAuth.Services.Request
     {
         List<ViewRequestViewModel> GetAllRequestForSupplier(int id);
         Models.Entities.Request CreateRequestForSupplier(CreateRequestViewModel request);
-        ViewRequestViewModel Get(int id);
-        void EditRequest(ViewRequestViewModel request);
+        ViewRequestViewModel? Get(int id);
+        RequestLookupOptions GetLookupOptions();
+        bool EditRequest(ViewRequestViewModel request);
         void EditNoOfPayment(int? id, int noOfPayment);
-        void RemoveRequest(int id);
-        ViewRequestViewModel Details(int? id);
+        bool RemoveRequest(int id);
+        ViewRequestViewModel? Details(int? id);
         List<ViewUnitViewModel> UnitsByProjectId(int id);
         List<ViewRequestViewModel> GetAllRequests();
         List<ViewRequestViewModel> GetAllByUniqueId(string id);
         List<ViewModels.Request.ViewRequestReportViewModel> RequestReport(ViewModels.Request.CreateRequestReportViewModel model);
+        RequestReportResult BuildRequestReport(CreateRequestReportViewModel model);
 
         void CheckState(int id);
         

@@ -13,9 +13,9 @@ namespace HossamFullAuth .Controllers.SalaryBounce
     {
         private readonly IBounceManagerService _BounceService;
 
-        public BounceController()
+        public BounceController(IBounceManagerService bounceService)
         {
-            _BounceService = new BounceManagerService();
+            _BounceService = bounceService;
         }
 
         [HttpGet]

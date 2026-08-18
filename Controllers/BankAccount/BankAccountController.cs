@@ -3,7 +3,6 @@ using System.Linq;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
 using HossamFullAuth .ViewModels.Account;
-using HossamFullAuth .Services.Project;
 
 namespace HossamFullAuth .Controllers.BankAccount
 {
@@ -11,12 +10,11 @@ namespace HossamFullAuth .Controllers.BankAccount
     public class BankAccountController : Controller
     {
         private readonly IBankAccountServiceManager _bankAccountManagerService;
-        private readonly IProjectManagerService _projectServiceManager;
 
-        public BankAccountController()
+        public BankAccountController(
+            IBankAccountServiceManager bankAccountManagerService)
         {
-            _projectServiceManager = new ProjectManagerService();
-            _bankAccountManagerService = new BankAccountServiceManager();
+            _bankAccountManagerService = bankAccountManagerService;
         }
 
 
@@ -26,16 +24,16 @@ namespace HossamFullAuth .Controllers.BankAccount
         [Authorize(Roles = RoleName.All)]
         public ActionResult GetAll(int id)
         {
-            var accounts = _bankAccountManagerService.GetAllAccountsByOwnerId(id);
-            ViewBag.OwnerId = id;
-            return View(accounts);
+            var model = _bankAccountManagerService.GetAccountsPage(id);
+            return model == null ? NotFound() : View(model);
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult Create(int id)
         {
-            return View(new CreateBankAccountViewModel() {Id = 0, OwnerId = id, AccountValue = 0});
+            var model = _bankAccountManagerService.BuildCreateViewModel(id);
+            return model == null ? NotFound() : View(model);
         }
 
         [HttpPost]
@@ -46,10 +44,15 @@ namespace HossamFullAuth .Controllers.BankAccount
             if (ModelState.IsValid)
             {
 
-                _bankAccountManagerService.Create(viewModel);
-                return RedirectToAction("GetAll", new {id = viewModel.OwnerId});
+                if (_bankAccountManagerService.Create(viewModel))
+                {
+                    return RedirectToAction("GetAll", new {id = viewModel.OwnerId});
+                }
+
+                ModelState.AddModelError(nameof(viewModel.AccountName), "The bank account could not be created. Check that the owner exists and the account name is unique.");
             }
 
+            viewModel.OwnerName = _bankAccountManagerService.BuildCreateViewModel(viewModel.OwnerId)?.OwnerName ?? string.Empty;
             return View(viewModel);
         }
 
@@ -75,10 +78,15 @@ namespace HossamFullAuth .Controllers.BankAccount
             if (ModelState.IsValid)
             {
 
-                _bankAccountManagerService.Edit(viewModel);
-                return RedirectToAction("GetAll", new { id = viewModel.OwnerId });
+                if (_bankAccountManagerService.Edit(viewModel))
+                {
+                    return RedirectToAction("GetAll", new { id = viewModel.OwnerId });
+                }
+
+                return NotFound();
             }
 
+            viewModel.OwnerName = _bankAccountManagerService.Get(viewModel.Id)?.OwnerName ?? string.Empty;
             return View(viewModel);
         }
 
@@ -89,7 +97,6 @@ namespace HossamFullAuth .Controllers.BankAccount
             var bankAccount = _bankAccountManagerService.Get(id);
             if (bankAccount != null)
             {
-                ViewBag.viewAccounts = _bankAccountManagerService.GetHistoryFor(id).OrderByDescending(l=>l.Date);
                 return View(bankAccount);
             }
 
@@ -113,10 +120,7 @@ namespace HossamFullAuth .Controllers.BankAccount
 
         public JsonResult GetAllAccountsWithSelectedProject(int id)
         {
-            var data = _bankAccountManagerService.GetAllAccounts();
-            var selectedProjectAcc = _projectServiceManager.Get(id).BankAccountId;
-            data.FirstOrDefault(n => n.Id == selectedProjectAcc).Selected = true;
-            return Json(data);
+            return Json(_bankAccountManagerService.GetAllAccountsWithSelectedProject(id));
         }
         #endregion
 

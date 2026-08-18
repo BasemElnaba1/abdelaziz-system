@@ -10,9 +10,9 @@ namespace HossamFullAuth.Services.UnitHistory
     public class UnitHistoryManagerService : IUnitHistoryManagerService
     {
         private  readonly IUnitOfWork _unitOfWork;
-        public UnitHistoryManagerService()
+        public UnitHistoryManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
         
         public bool CreateNew(CreateUnitHistoryViewModel newUnitHistory)

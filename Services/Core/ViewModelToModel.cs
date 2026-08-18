@@ -262,6 +262,10 @@ namespace HossamFullAuth.Services.Core
 
         public static Models.Entities.Project ProjectViewModelToModel(this ViewProjectViewModel project)
         {
+            global::HossamFullAuth.Services.Project.ProjectUtilityAccountCodec.TrySerialize(
+                project.ElectricityAndWaterAccounts,
+                out var utilityAccounts);
+
             return new Models.Entities.Project
             {
                 Name = project.Name,
@@ -271,7 +275,7 @@ namespace HossamFullAuth.Services.Core
                 Id = project.Id,
                 LandNo = project.LandNo,
                 Emirates = project.Emirates,
-                ElectricityAndWaterAcoount = project.ElectricityAndWaterAcoount,
+                ElectricityAndWaterAcoount = utilityAccounts,
                 NoofUnits = project.NoofUnits,
                 OwnerId = project.OwnerId,
                 PlotNo = project.PlotNo,

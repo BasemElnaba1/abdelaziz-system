@@ -1,0 +1,27 @@
+@model HossamFullAuth.ViewModels.UI.ToastModel
+@{
+    var toneClass = Model.Variant switch
+    {
+        "success" => "border-emerald-200 text-emerald-700",
+        "danger" => "border-red-200 text-red-700",
+        "warning" => "border-amber-200 text-amber-700",
+        _ => "border-navy-200 text-navy-700",
+    };
+}
+<div class="toast @toneClass" data-app-toast @(Model.AutoDismiss ? "data-app-toast-auto" : null) role="status" aria-live="polite">
+    <div class="flex-1">
+        <p class="text-sm font-semibold text-slate-900">@Model.Title</p>
+        @if (!string.IsNullOrWhiteSpace(Model.Message))
+        {
+            <p class="mt-0.5 text-sm text-slate-500">@Model.Message</p>
+        }
+    </div>
+    <button type="button"
+            class="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:text-slate-600"
+            data-app-dismiss="toast"
+            aria-label="Dismiss">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+        </svg>
+    </button>
+</div>

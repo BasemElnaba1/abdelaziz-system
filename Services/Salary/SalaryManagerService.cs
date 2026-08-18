@@ -16,9 +16,9 @@ namespace HossamFullAuth.Services.Salary
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public SalaryManagerService()
+        public SalaryManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
         }
 
         public List<Models.Entities.Salaries> ClearSalary(int EmpId , DateTime date)
@@ -29,7 +29,18 @@ namespace HossamFullAuth.Services.Salary
             {
                 _unitOfWork.BankAccountRepository.SubtractFromAccount(item.BankAccountsId, item.Ammount);
             }
+            _unitOfWork.CommitChanges();
             return list;
+        }
+
+        public bool ClearAndScheduleNextSalary(int employeeId, DateTime date)
+        {
+            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var salaries = ClearSalary(employeeId, date);
+            if (salaries.Count == 0) return false;
+            CreateSalaryExpensesAfterPay(salaries);
+            transaction.Commit();
+            return true;
         }
 
         public void CreateSalaryExpenses(ViewEmployeeViewModel model , List<CreateSalariesViewModel> accounts)
@@ -57,6 +68,8 @@ namespace HossamFullAuth.Services.Salary
 
         public void CreateSalaryExpensesAfterPay(List<Salaries> model)
         {
+
+            if (model.Count == 0) return;
 
             var olddate = model[0].Date.AddMonths(1);
             DateTime newDate = new DateTime(olddate.Year, olddate.Month, 25,
@@ -87,11 +100,13 @@ namespace HossamFullAuth.Services.Salary
         public void DeleteSalaryExpenses(int empId)
         {
             _unitOfWork.SalaryRepository.DeleteSalaryExpenses(empId);
+            _unitOfWork.CommitChanges();
         }
 
         public void EditSalaryExpenses(int empId, decimal ammount)
         {
             _unitOfWork.SalaryRepository.EditSalaryExpenses(empId,ammount);
+            _unitOfWork.CommitChanges();
         }
 
         public List<ViewSalariesViewModel> GetAllForEmployee(int EmpId)

@@ -3,14 +3,12 @@ using Microsoft.AspNetCore.Mvc;
 using HossamFullAuth .Models;
 using HossamFullAuth .Services.Contract;
 using HossamFullAuth .Services.Core;
-using HossamFullAuth .Services.EmailHistory;
 using HossamFullAuth .Services.Expenses;
 using HossamFullAuth .Services.Payment;
 using HossamFullAuth .Services.Salary;
 using HossamFullAuth .Services.SupplierContract;
 using HossamFullAuth .ViewModels.Expenses;
 using HossamFullAuth .Services.TaxPayment;
-using HossamFullAuth .Services.Request;
 
 namespace HossamFullAuth .Controllers.Home
 {
@@ -23,20 +21,20 @@ namespace HossamFullAuth .Controllers.Home
         private readonly IExpensesManagerServices _expensesManagerService;
         private readonly ISalaryManagerService _salaryManagerService;
         private readonly ITaxPaymentManagerService _taxPaymentManagerService;
-        private readonly IRequestManagerService _requestServices;
-        private readonly IEmailHistoryManagerService _emailHistoryManagerService;
-
-
-        public HomeController()
+        public HomeController(
+            IContractManagerService contractManagerService,
+            IPaymentManagerService paymentManagerService,
+            ISupplierContractManagerService supplierManagerService,
+            IExpensesManagerServices expensesManagerService,
+            ISalaryManagerService salaryManagerService,
+            ITaxPaymentManagerService taxPaymentManagerService)
         {
-            _contractManagerService = new ContractManagerService();
-            _paymentManagerService = new PaymentManagerService();
-            _supplierManagerService = new SupplierContractManagerService();
-            _expensesManagerService = new ExpensesManagerServices();
-            _salaryManagerService = new SalaryManagerService();
-            _taxPaymentManagerService = new TaxPaymentManagerService();
-            _requestServices = new RequestManagerService();
-            _emailHistoryManagerService = new EmailHistoryManagerService();
+            _contractManagerService = contractManagerService;
+            _paymentManagerService = paymentManagerService;
+            _supplierManagerService = supplierManagerService;
+            _expensesManagerService = expensesManagerService;
+            _salaryManagerService = salaryManagerService;
+            _taxPaymentManagerService = taxPaymentManagerService;
         }
 
         [HttpGet]
@@ -54,44 +52,20 @@ namespace HossamFullAuth .Controllers.Home
         [HttpGet]
         public ActionResult SendNumberOne(int id, decimal amount)
         {
-            var contract = _contractManagerService.Get(id);
-            if (contract != null)
-            {
-                var body =
-                    $"{MailService.HandleOne(FileService.ReadFile(Server.MapPath("~/Files/Emails/1.txt")), contract)}";
-                var title = $"Renewal Flat Unit {contract.Unit.Name} {contract.Unit.Project.Name}";
-                contract.ContractAmount = amount;
-                var result = MailService.SendMail(contract.Tenant.Email, title, body);
-                if (result)
-                {
-                    _contractManagerService.SendMail(id);
-                    _emailHistoryManagerService.Add(contract.Id, title, body, contract.TenantId);
-                }
-
-                return Json(result);
-            }
-
-            return Json(false);
+            return Json(_contractManagerService.SendRenewalNotice(
+                id,
+                amount,
+                Server.MapPath("~/Files/Emails/1.txt")));
         }
 
         [HttpGet]
         public ActionResult SendNumberTwo(int id, string evacuation, DateTime date)
         {
-            var contract = _contractManagerService.Get(id);
-            if (contract != null)
-            {
-                var body =
-                    $"{MailService.HandleTwo(FileService.ReadFile(Server.MapPath("~/Files/Emails/2.txt")), contract, evacuation, date)}";
-                var result = MailService.SendMail(contract.Tenant.Email, "Evacuation Notes", body);
-                if (result)
-                {
-                    _emailHistoryManagerService.Add(contract.Id, "Evacuation Notes", body, contract.TenantId);
-                }
-
-                return Json(result);
-            }
-
-            return Json(false);
+            return Json(_contractManagerService.SendEvacuationNotice(
+                id,
+                evacuation,
+                date,
+                Server.MapPath("~/Files/Emails/2.txt")));
         }
 
         [HttpGet]
@@ -105,22 +79,10 @@ namespace HossamFullAuth .Controllers.Home
         [HttpGet]
         public ActionResult SendNumberThree(int id, string announcing)
         {
-            var contract = _contractManagerService.Get(id);
-
-            if (contract != null)
-            {
-                var body =
-                    $"{MailService.HandleThree(FileService.ReadFile(Server.MapPath("~/Files/Emails/3.txt")), contract, announcing)}";
-                var result = MailService.SendMail(contract.Tenant.Email, "Announcement", body);
-                if (result)
-                {
-                    _emailHistoryManagerService.Add(contract.Id, "Announcement", body, contract.TenantId);
-                }
-
-                return Json(result);
-            }
-
-            return Json(false);
+            return Json(_contractManagerService.SendAnnouncementNotice(
+                id,
+                announcing,
+                Server.MapPath("~/Files/Emails/3.txt")));
         }
 
         //[HttpGet]
@@ -173,30 +135,19 @@ namespace HossamFullAuth .Controllers.Home
         public ActionResult ClearExpenses(ClearExpensesViewModel model)
         {
 
-            var expenses = _expensesManagerService.ClearExpenses(model, Server.MapPath("~/Attachments/Expenses"));
+            var result = _expensesManagerService.ClearExpensesAndResolveDestination(
+                model,
+                Server.MapPath("~/Attachments/Expenses"));
 
-            if (model.Path == "home")
+            if (result.ReturnToHome)
             {
                 return RedirectToAction(actionName: "ExpensesToPay");
             }
-            else
-            {
-                int? id;
-                if (expenses.SupplierContract != null)
-                {
-                    id = expenses.SupplierContract.SupplierContractId;
-                    return RedirectToAction(actionName: "GetExpensesForContractOrRequest", controllerName: "Expenses",
-                        routeValues: new {id = id, type = "contract"});
-                }
-                else
-                {
-                    id = expenses.Request.Id;
-                    _requestServices.CheckState((int) id);
-                    return RedirectToAction(actionName: "GetExpensesForContractOrRequest", controllerName: "Expenses",
-                        routeValues: new {id = id, type = "request"});
 
-                }
-            }
+            return RedirectToAction(
+                actionName: "GetExpensesForContractOrRequest",
+                controllerName: "Expenses",
+                routeValues: new {id = result.RelatedId, type = result.RelatedType});
         }
 
         public ActionResult TaxesMustPay()

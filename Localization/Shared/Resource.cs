@@ -4,12 +4,12 @@ namespace Localization.Shared
     // view models. TODO: Replace with a real .resx resource provider.
     public static class Resource
     {
-        public const string RequiredFieldValidation = "RequiredFieldValidation";
-        public const string RangeValidation = "RangeValidation";
-        public const string DateValidation = "DateValidation";
-        public const string FloorValidation = "FloorValidation";
+        public static string RequiredFieldValidation => "{0} is required.";
+        public static string RangeValidation => "{0} must be between {1} and {2}.";
+        public static string DateValidation => "{0} must be a valid date.";
+        public static string FloorValidation => "{0} must be a floor number, G, or M.";
         public const string NotInPastValidation = "NotInPastValidation";
-        public const string EmailAddressValidation = "EmailAddressValidation";
+        public static string EmailAddressValidation => "{0} must be a valid email address.";
         public const string PhoneValidation = "PhoneValidation";
     }
 }

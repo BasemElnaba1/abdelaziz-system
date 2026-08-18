@@ -18,6 +18,7 @@ namespace HossamFullAuth.Services.Salary
 
         List<ViewSalariesViewModel> GetAllForEmployee(int EmpId);
         List<Models.Entities.Salaries> ClearSalary(int EmpId , DateTime date);
+        bool ClearAndScheduleNextSalary(int employeeId, DateTime date);
 
         List<ViewSalariesToPayViewModel> GetSalariesToPay(DateTime Now, DateTime AddWeak);
 

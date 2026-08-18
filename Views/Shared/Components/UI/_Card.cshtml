@@ -1,0 +1,31 @@
+@model HossamFullAuth.ViewModels.UI.CardModel
+<div class="card @Model.Class">
+    @if (!string.IsNullOrWhiteSpace(Model.Title) || !string.IsNullOrWhiteSpace(Model.HeaderActions))
+    {
+        <div class="card-header">
+            <div>
+                @if (!string.IsNullOrWhiteSpace(Model.Title))
+                {
+                    <h3 class="card-title">@Model.Title</h3>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Subtitle))
+                {
+                    <p class="card-subtitle">@Model.Subtitle</p>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.HeaderActions))
+            {
+                @Html.Raw(Model.HeaderActions)
+            }
+        </div>
+    }
+    <div class="card-body">
+        @Html.Raw(Model.Content)
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.Footer))
+    {
+        <div class="card-footer">
+            @Html.Raw(Model.Footer)
+        </div>
+    }
+</div>

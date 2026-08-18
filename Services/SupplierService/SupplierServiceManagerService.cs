@@ -13,9 +13,9 @@ namespace HossamFullAuth.Services.SupplierService
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public SupplierServiceManagerService()
+        public SupplierServiceManagerService(IUnitOfWork unitOfWork)
         {
-            _unitOfWork = new UnitOfWork(new AppDbContext(AppDbContext.Options));
+            _unitOfWork = unitOfWork;
 
         }
         public void CreateList(List<ViewSupplierServiceViewModel> list)

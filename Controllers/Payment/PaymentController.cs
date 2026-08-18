@@ -10,23 +10,17 @@ using Microsoft.AspNetCore.Mvc;
 using HossamFullAuth .Models;
 using HossamFullAuth .Models.Enums;
 using HossamFullAuth .Services.Core;
-using HossamFullAuth .Services.EmailHistory;
-using HossamFullAuth .Services.MultiUnit;
 
 namespace HossamFullAuth .Controllers.Payment
 {
-    [Authorize]
+    [Authorize(Roles = RoleName.All)]
     public class PaymentController : Controller
     {
-        private readonly IMultiUnitManagerService _unitManagerService;
         private readonly IPaymentManagerService _paymentManagerService;
-        private readonly IEmailHistoryManagerService _emailHistoryManagerService;
 
-        public PaymentController()
+        public PaymentController(IPaymentManagerService paymentManagerService)
         {
-            _unitManagerService= new MultiUnitManagerService();
-            _paymentManagerService = new PaymentManagerService();
-            _emailHistoryManagerService=new EmailHistoryManagerService();
+            _paymentManagerService = paymentManagerService;
         }
 
         #region Actions
@@ -35,7 +29,15 @@ namespace HossamFullAuth .Controllers.Payment
         [Authorize(Roles = RoleName.All)]
         public ActionResult Index()
         {
-            return View();
+            return View(_paymentManagerService.GetPaymentIndexPage(DateTime.Today));
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RoleName.All)]
+        public ActionResult Create(int? contractId)
+        {
+            ViewBag.ContractId = contractId;
+            return View(_paymentManagerService.GetOutstandingPayments(contractId));
         }
         [HttpPost]
         [Authorize(Roles = RoleName.All)]
@@ -60,7 +62,7 @@ namespace HossamFullAuth .Controllers.Payment
         [ValidateAntiForgeryToken]
         public ActionResult EditPaymentNotes(EditPaymentNotesViewModel model)
         {
-            if (model.Id != 0|| model.Id != 0)
+            if (model.Id != 0)
             {
                 _paymentManagerService.EditPaymentNotes(model);
                 return RedirectToAction("GetContract",
@@ -81,7 +83,6 @@ namespace HossamFullAuth .Controllers.Payment
             var contract = _paymentManagerService.GetContract(id);
             if (contract != null)
             {
-                ViewBag.mutliunits = _unitManagerService.GetAllUnitsByContractId(id).Select(l => l.Unit).ToList();
                 return View(contract);
             }
 
@@ -111,27 +112,18 @@ namespace HossamFullAuth .Controllers.Payment
         public ActionResult EditPayments(EditContractViewModel contract)
         {
 
-            var tempId = Request.Form["item.Id"].ToString().Split(',');
-            var tempDate = Request.Form["item.Date"].ToString().Split(',');
-            var tempAmount = Request.Form["item.Amount"].ToString().Split(',');
-            var tempState = Request.Form["item.State"].ToString().Split(',');
-            for (int i = 0; i < contract.NoOfPayments; i++)
-            {
-                Enum.TryParse(tempState[i], out Models.Enums.State result);
-                contract.Payments.Add(new ViewPaymentViewModel
-                {
-                    Id = int.Parse(tempId[i]),
-                    Amount = decimal.Parse(tempAmount[i]),
-                    ContractId = contract.Id,
-                    Date = DateTime.Parse(tempDate[i]),
-                    State = result
-                });
-            }
-
             if (ModelState.IsValid)
             {
-                _paymentManagerService.EditPayments(contract, Server.MapPath("~/Attachments/Contract"));
-                return RedirectToAction("GetContract", new {id = contract.Id});
+                var result = _paymentManagerService.UpdatePaymentSchedule(
+                    contract,
+                    ReadPaymentSchedule(),
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
+                {
+                    return RedirectToAction("GetContract", new {id = contract.Id});
+                }
+
+                AddOperationErrors(result);
             }
 
             return View(contract);
@@ -143,8 +135,8 @@ namespace HossamFullAuth .Controllers.Payment
         public ActionResult ChangeDate(int id)
         {
 
-            var payment = _paymentManagerService.Get(id);
-            if (payment != null && payment.Contract.ContractState == Models.Enums.ContractState.New)
+            var payment = _paymentManagerService.GetActiveContractPayment(id);
+            if (payment != null)
             {
                 return View(payment);
             }
@@ -177,25 +169,16 @@ namespace HossamFullAuth .Controllers.Payment
         {
             if (id != 0)
             {
-                var payment = _paymentManagerService.GetPaymnetIncludeAll(id);
-                if (payment != null)
+                var result = _paymentManagerService.BouncePayment(
+                    id,
+                    res,
+                    b,
+                    Server.MapPath("~/Files/Emails/4.txt"),
+                    Server.MapPath("~/example-images"));
+                if (result.Succeeded)
                 {
-                    var result = _paymentManagerService.ChangeToBouncePayment(id);
-                    if (b)
-                    {
-                        var body =
-                            $"{MailService.HandleFour(FileService.ReadFile(Server.MapPath("~/Files/Emails/4.txt")), payment, res)}";
-                        var mailResult = MailService.SendMailWithAttachments(payment.Contract.Tenant.Email,
-                            "Return Cheque", Server.MapPath("~/example-images"), body);
-                        if (mailResult)
-                        {
-                            _emailHistoryManagerService.Add(payment.ContractId, "Return Cheque", body,
-                                payment.Contract.TenantId);
-                        }
-                    }
-
                     return RedirectToAction("GetContract",
-                        routeValues: new {id = result});
+                        routeValues: new {id = result.ContractId});
                 }
             }
 
@@ -206,8 +189,8 @@ namespace HossamFullAuth .Controllers.Payment
         [Authorize(Roles = RoleName.All)]
         public ActionResult Pay(int id)
         {
-            var payment = _paymentManagerService.GetPaymnetIncludeAll(id);
-            if (payment != null && payment.State != State.ClearPayment)
+            var payment = _paymentManagerService.GetPayablePayment(id);
+            if (payment != null)
             {
                 return View(payment);
 
@@ -222,32 +205,25 @@ namespace HossamFullAuth .Controllers.Payment
         [ValidateAntiForgeryToken]
         public ActionResult Pay(ViewPaymentViewModel payment)
         {
-
             if (ModelState.IsValid)
             {
-                var resultPayment = _paymentManagerService.GetPaymnetIncludeAll(payment.Id);
-                bool flage = false;
-                switch (payment.TypeOfPayment)
+                var result = _paymentManagerService.RecordPayment(
+                    payment,
+                    Server.MapPath("~/Attachments/Contract"));
+                if (result.Succeeded)
                 {
-                    case TypeOfPayment.Cheque:
-                        flage = resultPayment.Amount <= payment.Chqeue.Amount;
-                        break;
-                    case TypeOfPayment.BankTransfer:
-                        flage = resultPayment.Amount <= payment.Transfer.Amount;
-                        break;
-                    case TypeOfPayment.Cash:
-                        flage = resultPayment.Amount <= payment.Cash.Amount;
-                        break;
+                    return RedirectToAction("GetContract", routeValues: new {id = result.ContractId});
                 }
 
-                if (flage)
-                {
-                    _paymentManagerService.Pay(payment, Server.MapPath("~/Attachments/Contract"));
-                    return RedirectToAction("GetContract", routeValues: new {id = payment.ContractId});
-                }
+                AddOperationErrors(result);
             }
 
-            return RedirectToAction("Pay", new {id = payment.Id});
+            if (!_paymentManagerService.PreparePaymentForRetry(payment))
+            {
+                return RedirectToAction("Index");
+            }
+
+            return View(payment);
 
         }
 
@@ -442,6 +418,22 @@ namespace HossamFullAuth .Controllers.Payment
 
         #endregion
 
-       
+        private ContractPaymentScheduleSubmission ReadPaymentSchedule() => new(
+            Request.Form["item.Id"].ToString().Split(','),
+            Request.Form["item.Date"].ToString().Split(','),
+            Request.Form["item.Amount"].ToString().Split(','),
+            [],
+            Request.Form["item.State"].ToString().Split(','),
+            [],
+            []);
+
+        private void AddOperationErrors(PaymentOperationResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+        }
+
     }
 }

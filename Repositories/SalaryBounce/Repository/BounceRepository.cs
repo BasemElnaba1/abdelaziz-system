@@ -22,7 +22,6 @@ using Bounce = HossamFullAuth.Models.Entities.Bounce;
             foreach (var item in bounces)
             {
                 item.State = "Clear";
-                _context.SaveChanges();
             }
         }
 

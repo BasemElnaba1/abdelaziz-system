@@ -9,10 +9,13 @@ using System.Web;
 
 namespace HossamFullAuth.Services.Expenses
 {
-    interface IExpensesManagerServices
+    public interface IExpensesManagerServices
     {
         List<ViewExpensesViewModel> GetExpensesForContract(int? id);
         List<ViewExpensesViewModel> GetExpensesForRequest(int? id);
+        ExpenseLinesViewModel GetExpenseLines(int? id, string type);
+        ExpenseLookupOptions GetReportLookupOptions();
+        bool ChangePaymentCount(int? id, string type, int numberOfPayments);
         List<ViewExpensesToCloseViewModel> GetExpensesToPay(DateTime Now, DateTime AddMonths);
         EditExpensesViewModel GetEditViewModel(int? id, string type);
         bool CreateExpensesForContract(int? supplierContractId);
@@ -31,6 +34,9 @@ namespace HossamFullAuth.Services.Expenses
         //-----------------Clear Expenses----------
         ClearExpensesViewModel GetExpensesToClear(int id);
         ClearExpensesViewModel ClearExpenses(ClearExpensesViewModel model , string path);
+        ClearExpensesWorkflowResult ClearExpensesAndResolveDestination(
+            ClearExpensesViewModel model,
+            string path);
         ViewExpensesViewModel UnClearExpenses(int id);
         bool UploadAttachment(ClearExpensesViewModel model, string serverPath);
         #endregion
@@ -44,6 +50,7 @@ namespace HossamFullAuth.Services.Expenses
         ViewExpensesViewModel get(int id);
         List<ExpensesExelViewModel> ChangeToExpensesExelViewMOdel(List<ViewExpensesReportViewModel> ExpesnsesReportVM);
         List<ViewExpensesReportViewModel> RBySupplier(ViewModels.Expenses.CreateExpensesReportViewModel model);
+        ExpensesReportResult BuildExpensesReport(CreateExpensesReportViewModel model);
 
         decimal UnitShareFromProjectExp(CreateExpensesReportViewModel model);
 
@@ -52,5 +59,6 @@ namespace HossamFullAuth.Services.Expenses
         List<ViewSupplierExpensesReportViewModel> SupplierExpensesReport(CreateSupplierExpensesReportViewModel model);
 
         List<ViewDebtsReportViewModel> DebitsReport(CreateDebitsReportViewModel model);
+        DebitsReportResult BuildDebitsReport(CreateDebitsReportViewModel model);
     }
 }

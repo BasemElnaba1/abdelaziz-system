@@ -1,0 +1,19 @@
+@using HossamFullAuth.ViewModels.Unit
+@model CreateUnitViewModel
+@{
+    ViewData["Title"] = "Add Unit";
+    ViewData["HideTopNavbar"] = true;
+    var property = Model.Project;
+}
+@await Html.PartialAsync("Components/_UnitPageHeader")
+<main class="min-h-full bg-[#F7F9FC]">
+    <div class="app-container-narrow py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-controller="Project" asp-action="Index" class="hover:text-[#0B2545]">Properties</a>@if (property != null) { <span>/</span><a asp-controller="Project" asp-action="Get" asp-route-id="@property.Id" class="max-w-40 truncate hover:text-[#0B2545]">@property.Name</a><span>/</span><a asp-action="Index" asp-route-propertyId="@property.Id" class="hover:text-[#0B2545]">Units</a>}<span>/</span><span class="font-medium text-slate-700">Add Unit</span></nav>
+        <div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">Add Unit</h1><p class="mt-2 text-sm text-slate-500">@(property == null ? "Add a new unit to the property portfolio." : $"Add a new unit to {property.Name}.")</p></div>
+        <form asp-action="Create" method="post" class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+            @Html.AntiForgeryToken()<input asp-for="IndividualUnit" type="hidden" value="false" />
+            <div class="p-5 sm:p-7">@await Html.PartialAsync("Components/_UnitForm", Model)</div>
+            <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7"><a asp-action="Index" asp-route-propertyId="@(property?.Id ?? Model.ProjectId)" class="btn btn-outline no-underline">Cancel</a><button type="submit" class="btn btn-primary">Create Unit</button></div>
+        </form>
+    </div>
+</main>

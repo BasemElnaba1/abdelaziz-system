@@ -1,0 +1,15 @@
+@using HossamFullAuth.ViewModels.Cheque
+@model ViewChequeViewModel
+@{
+    ViewData["Title"] = $"Cheque {Model.ChequeNo}";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("Components/_ChequePageHeader")
+<main class="min-h-full bg-[#F7F9FC]"><div class="app-container py-7 sm:py-9 lg:py-10">
+    <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-[#0B2545]">Cheques</a><span>/</span><span class="truncate font-medium text-slate-700">Cheque #@Model.ChequeNo</span></nav>
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><div class="flex flex-wrap items-center gap-3"><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">Cheque #@Model.ChequeNo</h1>@await Html.PartialAsync("Components/_ChequeValidityBadge", Model.ChequeStateValid)</div><p class="mt-2 text-sm text-slate-500">Received cheque information and collection dates.</p></div><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Edit</a></div>
+    <div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-7"><h2 class="text-lg font-bold text-[#0B2545]">Cheque Information</h2><dl class="mt-6 space-y-5"><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Bank Name</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.BankName</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Cheque Number</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.ChequeNo</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Amount</dt><dd class="text-right text-xl font-bold text-[#0B2545]">@Model.Amount.ToString("N2")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Validity</dt><dd>@await Html.PartialAsync("Components/_ChequeValidityBadge", Model.ChequeStateValid)</dd></div></dl></section>
+        <section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-7"><h2 class="text-lg font-bold text-[#0B2545]">Dates</h2><dl class="mt-6 space-y-5"><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Received Date</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.ReceivedDate.ToString("dd MMM yyyy")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Date Inside Account</dt><dd class="text-right text-sm font-semibold text-slate-800">@(Model.DateInsideAccount?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Date of Collect</dt><dd class="text-right text-sm font-semibold text-slate-800">@(Model.DateOfCollect?.ToString("dd MMM yyyy") ?? "—")</dd></div></dl></section>
+    </div>
+</div></main>

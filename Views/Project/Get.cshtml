@@ -1,0 +1,40 @@
+@using HossamFullAuth.ViewModels.Project
+@model ViewProjectViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["HideTopNavbar"] = true;
+    var remainingUnits = Model.RemainingUnits;
+    var assignedOwnership = Model.AssignedOwnershipPercentage;
+    var remainingOwnership = Model.RemainingOwnershipPercentage;
+}
+@await Html.PartialAsync("Components/_PropertyPageHeader")
+<main class="min-h-full bg-[#F7F9FC]">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-action="Index" class="transition-colors hover:text-[#0B2545]">Properties</a><span>/</span><span class="truncate font-medium text-slate-700">@Model.Name</span></nav>
+
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <div class="flex flex-wrap items-center gap-3"><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">@Model.Name</h1>@await Html.PartialAsync("Components/_PropertyStatusBadge", remainingUnits)</div>
+                <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500"><span>@(string.IsNullOrWhiteSpace(Model.PRPNo) ? "No property reference" : Model.PRPNo)</span><span class="text-slate-300">•</span><span>@Model.Address, @Model.Emirates</span></p>
+            </div>
+            <div class="flex flex-wrap gap-2"><a asp-controller="Unit" asp-action="Index" asp-route-propertyId="@Model.Id" class="btn btn-outline no-underline">Manage Units</a><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Edit Property</a><a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline text-red-600 no-underline hover:border-red-200 hover:bg-red-50">Delete</a></div>
+        </div>
+
+        <div class="mt-7">@await Html.PartialAsync("Components/_PropertySummaryCard", Model)</div>
+
+        <section class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Property metrics">
+            <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Unit Capacity</span><p class="mt-3 text-2xl font-bold text-[#0B2545]">@Model.NoofUnits</p></article>
+            <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Configured Units</span><p class="mt-3 text-2xl font-bold text-[#0B2545]">@Model.UnitsCount</p></article>
+            <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Remaining Setup</span><p class="mt-3 text-2xl font-bold text-[#0B2545]">@remainingUnits</p></article>
+            <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Property Type</span><p class="mt-3 truncate text-xl font-bold text-[#0B2545]">@Model.TypeOfProject</p></article>
+        </section>
+
+        <section class="mt-6 overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-labelledby="overview-title">
+            <div class="border-b border-slate-100 px-5 sm:px-6"><div class="inline-flex h-14 items-center border-b-2 border-[#0B2545] text-sm font-semibold text-[#0B2545]">Overview</div></div>
+            <div class="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-2">
+                <article class="rounded-2xl border border-slate-100 p-5"><h2 id="overview-title" class="font-bold text-[#0B2545]">Property Information</h2><dl class="mt-5 space-y-4 text-sm"><div class="flex justify-between gap-4"><dt class="text-slate-500">Name</dt><dd class="text-right font-semibold text-slate-800">@Model.Name</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Reference</dt><dd class="text-right font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(Model.PRPNo) ? "—" : Model.PRPNo)</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Type</dt><dd class="text-right font-semibold text-slate-800">@Model.TypeOfProject</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Plot Number</dt><dd class="text-right font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(Model.PlotNo) ? "—" : Model.PlotNo)</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Land Number</dt><dd class="text-right font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(Model.LandNo) ? "—" : Model.LandNo)</dd></div><div class="flex items-start justify-between gap-4"><dt class="text-slate-500">Utility Accounts</dt><dd class="space-y-1 text-right font-semibold text-slate-800">@foreach (var account in Model.ElectricityAndWaterAccounts) { <span class="block">@account</span> }</dd></div></dl></article>
+                <article class="rounded-2xl border border-slate-100 p-5"><h2 class="font-bold text-[#0B2545]">Ownership</h2>@if (Model.ProjectOwners.Count > 0) { <div class="mt-5 space-y-3">@foreach (var ownership in Model.ProjectOwners) { <div class="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-3 py-2.5"><a asp-controller="Owner" asp-action="Get" asp-route-id="@ownership.OwnerId" class="text-sm font-semibold text-slate-800 no-underline hover:text-[#0B2545]">@ownership.OwnerName</a><span class="badge badge-blue">@ownership.OwnershipPercentage.ToString("0.##")%</span></div> }</div> } else { <p class="mt-5 text-sm text-slate-500">No ownership percentages assigned.</p> }<dl class="mt-5 space-y-4 border-t border-slate-100 pt-4 text-sm"><div class="flex justify-between gap-4"><dt class="text-slate-500">Assigned Ownership</dt><dd class="text-right font-semibold text-[#0B2545]">@assignedOwnership.ToString("0.##")%</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Remaining Ownership</dt><dd class="text-right font-semibold text-[#0B2545]">@remainingOwnership.ToString("0.##")%</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Legacy Primary Owner</dt><dd class="text-right font-semibold text-slate-800">@(Model.Owner?.Name ?? "Not assigned")</dd></div><div class="flex justify-between gap-4"><dt class="text-slate-500">Bank Account</dt><dd class="text-right font-semibold text-slate-800">@(Model.BankAccount?.AccountName ?? "—")</dd></div></dl></article>
+            </div>
+        </section>
+    </div>
+</main>

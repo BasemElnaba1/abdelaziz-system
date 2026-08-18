@@ -1,0 +1,105 @@
+<script>
+(function () {
+    var container = document.querySelector('[data-project-owner-rows]');
+    var template = document.querySelector('[data-project-owner-template]');
+    var addButton = document.querySelector('[data-add-project-owner]');
+    var empty = document.querySelector('[data-project-owner-empty]');
+    var assignedOutput = document.querySelector('[data-assigned-ownership]');
+    var remainingOutput = document.querySelector('[data-remaining-ownership]');
+    if (!container || !template || !addButton) return;
+
+    function formatPercentage(value) {
+        return value.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') + '%';
+    }
+
+    function ownerControl(row) {
+        return row.querySelector('[data-owner-select], [data-owner-id]');
+    }
+
+    function reindex() {
+        var rows = Array.from(container.querySelectorAll('[data-project-owner-row]'));
+        rows.forEach(function (row, index) {
+            var owner = ownerControl(row);
+            var percentage = row.querySelector('[data-owner-percentage]');
+            var ownerName = 'ProjectOwnerships[' + index + '].OwnerId';
+            var percentageName = 'ProjectOwnerships[' + index + '].OwnershipPercentage';
+            var ownerId = 'ProjectOwnerships_' + index + '__OwnerId';
+            var percentageId = 'ProjectOwnerships_' + index + '__OwnershipPercentage';
+            owner.name = ownerName;
+            owner.id = ownerId;
+            percentage.name = percentageName;
+            percentage.id = percentageId;
+
+            var ownerLabel = row.querySelector('[data-owner-label], label[for*="OwnerId"]');
+            var percentageLabel = row.querySelector('[data-percentage-label], label[for*="OwnershipPercentage"]');
+            if (ownerLabel) ownerLabel.htmlFor = ownerId;
+            if (percentageLabel) percentageLabel.htmlFor = percentageId;
+
+            var ownerValidation = row.querySelector('[data-owner-validation], [data-valmsg-for*="OwnerId"]');
+            var percentageValidation = row.querySelector('[data-percentage-validation], [data-valmsg-for*="OwnershipPercentage"]');
+            if (ownerValidation) ownerValidation.setAttribute('data-valmsg-for', ownerName);
+            if (percentageValidation) percentageValidation.setAttribute('data-valmsg-for', percentageName);
+        });
+
+        empty?.classList.toggle('hidden', rows.length !== 0);
+        updateDuplicateOptions();
+        updateSummary();
+    }
+
+    function updateDuplicateOptions() {
+        var rows = Array.from(container.querySelectorAll('[data-project-owner-row]'));
+        var selectedIds = rows.map(function (row) { return ownerControl(row).value; }).filter(Boolean);
+        rows.forEach(function (row) {
+            var select = row.querySelector('[data-owner-select]');
+            if (!select) return;
+            Array.from(select.options).forEach(function (option) {
+                option.disabled = Boolean(option.value && option.value !== select.value && selectedIds.includes(option.value));
+            });
+        });
+    }
+
+    function updateSummary() {
+        var rows = Array.from(container.querySelectorAll('[data-project-owner-row]'));
+        var total = rows.reduce(function (sum, row) {
+            var value = Number(row.querySelector('[data-owner-percentage]').value || 0);
+            return sum + (Number.isFinite(value) ? value : 0);
+        }, 0);
+        var remaining = Math.max(0, 100 - total);
+        assignedOutput.textContent = formatPercentage(total);
+        remainingOutput.textContent = formatPercentage(remaining);
+        assignedOutput.classList.toggle('text-red-600', total > 100);
+        remainingOutput.classList.toggle('text-red-600', total > 100);
+
+        rows.forEach(function (row) {
+            var percentage = row.querySelector('[data-owner-percentage]');
+            var value = Number(percentage.value || 0);
+            var available = Math.max(0.01, 100 - (total - value));
+            percentage.max = available.toFixed(2);
+            var output = row.querySelector('[data-owner-available]');
+            output.textContent = 'Available for this owner: ' + formatPercentage(available);
+            output.classList.toggle('text-red-600', value > available);
+        });
+    }
+
+    container.addEventListener('change', function (event) {
+        if (event.target.matches('[data-owner-select]')) {
+            updateDuplicateOptions();
+        }
+    });
+    container.addEventListener('input', function (event) {
+        if (event.target.matches('[data-owner-percentage]')) updateSummary();
+    });
+    container.addEventListener('click', function (event) {
+        var remove = event.target.closest('[data-remove-project-owner]');
+        if (!remove) return;
+        remove.closest('[data-project-owner-row]').remove();
+        reindex();
+    });
+    addButton.addEventListener('click', function () {
+        container.appendChild(template.content.cloneNode(true));
+        reindex();
+    });
+
+    reindex();
+}());
+</script>
