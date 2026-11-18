@@ -9,6 +9,7 @@ using HossamFullAuth.Models.Enums;
 using HossamFullAuth.Services.Core;
 using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Contract.Interfaces;
+using System.Threading.Tasks;
 
 // ReSharper disable once CheckNamespace
 namespace HossamFullAuth.Repositories.Contract.Repository
@@ -30,13 +31,80 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
         {
         }
 
+        public async Task<IReadOnlyList<Contract>> GetForMainReportAsync(
+            int projectId,
+            DateTime fromDate,
+            DateTime toDate,
+            CancellationToken cancellationToken = default, IReadOnlyCollection<int>? unitIds = null)
+        {
+            return await entities.AsNoTracking()
+                .Include(contract => contract.Unit)
+                .Where(contract => unitIds == null || unitIds.Contains(contract.UnitId))
+                .Where(contract => !contract.IsDeleted
+                                   && !contract.Unit.IsDeleted
+                                   && contract.Unit.ProjectId == projectId
+                                   && contract.StartDate <= toDate
+                                   && contract.EndDate >= fromDate)
+                .OrderBy(contract => contract.UnitId)
+                .ThenBy(contract => contract.StartDate)
+                .ThenBy(contract => contract.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<ViewModels.Report.UnitFinancialContractQueryRow>>
+            GetForUnitFinancialHistoryAsync(
+                int unitId,
+                CancellationToken cancellationToken = default) => await entities.AsNoTracking()
+            .Where(contract => !contract.IsDeleted
+                               && contract.UnitId == unitId
+                               && !contract.Tenant.IsDeleted)
+            .OrderBy(contract => contract.StartDate)
+            .ThenBy(contract => contract.Id)
+            .Select(contract => new ViewModels.Report.UnitFinancialContractQueryRow(
+                contract.Id,
+                contract.Tenant.FirstName + " " + contract.Tenant.LastName,
+                contract.StartDate,
+                contract.EndDate,
+                contract.ContractAmount,
+                contract.ContractState,
+                true))
+            .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<ViewModels.Dashboard.DashboardContractExpiryRow>> GetDashboardExpiryAsync(
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default)
+        {
+            var exclusiveEnd = asOfDate.Date.AddDays(31);
+            return await entities.AsNoTracking()
+                .Where(contract => !contract.IsDeleted
+                                   && contract.ContractState == ContractState.New
+                                   && contract.EndDate < exclusiveEnd)
+                .OrderBy(contract => contract.EndDate)
+                .ThenBy(contract => contract.Id)
+                .Select(contract => new ViewModels.Dashboard.DashboardContractExpiryRow(
+                    contract.Id,
+                    contract.Unit.Project.Name,
+                    contract.Unit.Name,
+                    contract.Tenant.FirstName + " " + contract.Tenant.LastName,
+                    contract.EndDate))
+                .ToListAsync(cancellationToken);
+        }
+
+        public Task<int> CountActiveAsync(
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default) => entities.AsNoTracking()
+            .CountAsync(contract => !contract.IsDeleted
+                                    && contract.ContractState == ContractState.New
+                                    && contract.EndDate >= asOfDate,
+                cancellationToken);
+
         public IEnumerable<Contract> GetAllRenewedContract(DateTime date, int projectId)
         {
-            return entities.Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
+            return entities.AsNoTracking().Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
                 .Include(c => c.Deposit.ChequeWithOutDate).Include(c => c.Tenant)
                 .Include(c => c.Tenant.TenantIdentifications)
                 .Include(c => c.Unit).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
-                .AsEnumerable().Where(w =>
+                .Where(w =>
                     !w.IsDeleted && w.ContractState == ContractState.New && w.Unit.ProjectId == projectId &&
                     w.StartDate.Month == date.Month &&
                     w.StartDate.Year == date.Year);
@@ -44,20 +112,22 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Contract> GetAllContractsWillCloseByProjectId(DateTime now, DateTime dateTime, int projectId)
         {
-            return entities.Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
+            var from = now.Date;
+            var to = dateTime.Date;
+            var today = DateTime.Today;
+            return entities.AsNoTracking().Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
                 .Include(c => c.Deposit.ChequeWithOutDate).Include(c => c.Tenant)
                 .Include(c => c.Tenant.TenantIdentifications)
                 .Include(c => c.Unit).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
-                .AsEnumerable().Where(w =>
+                .Where(w =>
                     !w.IsDeleted && w.ContractState == ContractState.New && w.Unit.ProjectId == projectId &&
-                    w.EndDate >= DateTime.Parse(now.ToShortDateString()) &&
-                    w.EndDate <= DateTime.Parse(dateTime.ToShortDateString()) ||
-                    !w.IsDeleted && DateTime.Parse(DateTime.Now.ToShortDateString()) > w.EndDate && w.Unit.ProjectId == projectId);
+                    w.EndDate >= from && w.EndDate <= to ||
+                    !w.IsDeleted && today > w.EndDate && w.Unit.ProjectId == projectId);
         }
 
         public IEnumerable<Contract> GetLastTwoContract(int itemUnitId)
         {
-            return entities.Where(l => l.UnitId == itemUnitId && l.IsDeleted == false).OrderByDescending(l => l.EndDate)
+            return entities.AsNoTracking().Where(l => l.UnitId == itemUnitId && !l.IsDeleted).OrderByDescending(l => l.EndDate)
                 .Take(2);
         }
 
@@ -66,7 +136,7 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
 
 
-            return entities.Include(c => c.Tenant).Include(c => c.Unit).Include(u => u.Unit.Project)
+            return entities.AsNoTracking().Include(c => c.Tenant).Include(c => c.Unit).Include(u => u.Unit.Project)
                 .Include(c => c.Unit.Project.Owner).Include(c => c.Deposit).Where(w => !w.IsDeleted)
                 .OrderBy(c => c.ContractState)
                 .ToList();
@@ -161,15 +231,17 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Contract> GetAllContractsWillClose(DateTime now, DateTime addMonths, int ProjectId)
         {
-            return entities.Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
+            var from = now.Date;
+            var to = addMonths.Date;
+            var today = DateTime.Today;
+            return entities.AsNoTracking().Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
                 .Include(c => c.Deposit.ChequeWithOutDate).Include(c => c.Tenant)
                 .Include(c => c.Tenant.TenantIdentifications)
                 .Include(c => c.Unit).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
-                .AsEnumerable().Where(w =>
+                .Where(w =>
                     !w.IsDeleted && w.ContractState == ContractState.New && w.Unit.ProjectId == ProjectId &&
-                    w.EndDate >= DateTime.Parse(now.ToShortDateString()) &&
-                    w.EndDate <= DateTime.Parse(addMonths.ToShortDateString()) ||
-                    !w.IsDeleted && DateTime.Parse(DateTime.Now.ToShortDateString()) > w.EndDate);
+                    w.EndDate >= from && w.EndDate <= to ||
+                    !w.IsDeleted && today > w.EndDate);
         }
 
         public Contract GetLast()
@@ -179,23 +251,24 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Contract> GetAllExpContract()
         {
-            return entities.Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
+            var today = DateTime.Today;
+            return entities.AsNoTracking().Include(c => c.Deposit).Include(c => c.Deposit.Cash).Include(c => c.Deposit.Cheque)
                 .Include(c => c.Deposit.ChequeWithOutDate).Include(c => c.Tenant)
                 .Include(c => c.Tenant.TenantIdentifications)
                 .Include(c => c.Unit).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
-                .AsEnumerable().Where(w =>
+                .Where(w =>
                     !w.IsDeleted && w.ContractState == ContractState.New &&
-                    w.EndDate < DateTime.Parse(DateTime.Now.ToShortDateString()));
+                    w.EndDate < today);
         }
 
         public IEnumerable<Contract> GetRecentContract()
         {
-            return entities.Include(d => d.Payments).Where(w => !w.IsDeleted).OrderBy(o => o.CreateDate).ToList();
+            return entities.AsNoTracking().Include(d => d.Payments).Where(w => !w.IsDeleted).OrderBy(o => o.CreateDate).ToList();
         }
 
         public IEnumerable<CustomizeViewContractViewModel> SearchByTawtheeqNo(string tawtheeqNo, string status)
         {
-            return entities.Where(w =>
+            return entities.AsNoTracking().Where(w =>
                     !w.IsDeleted && w.TawtheeqNo == tawtheeqNo &&
                     w.ContractState != Models.Enums.ContractState.Terminate &&
                     w.ContractState != Models.Enums.ContractState.ReNew)
@@ -208,7 +281,7 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<CustomizeViewContractViewModel> SearchByTenant(int tenant, string status)
         {
-            return entities
+            return entities.AsNoTracking()
                 .Include(c => c.Tenant).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
                 .Include(c => c.Unit)
                 .Include(c => c.Deposit).Where(w =>
@@ -220,7 +293,7 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<CustomizeViewContractViewModel> SearchByTenantAndUnit(int tenant, int unit, string status)
         {
-            return entities
+            return entities.AsNoTracking()
                 .Include(c => c.Tenant).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
                 .Include(c => c.Unit)
                 .Include(c => c.Deposit).Where(w =>
@@ -233,7 +306,7 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
         public IEnumerable<CustomizeViewContractViewModel> SearchByUnit(int unit, string status)
         {
 
-            return entities
+            return entities.AsNoTracking()
                 .Include(c => c.Tenant).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
                 .Include(c => c.Unit)
                 .Include(c => c.Deposit).Where(w =>

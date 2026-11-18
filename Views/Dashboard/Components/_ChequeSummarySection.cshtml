@@ -1,0 +1,17 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@using HossamFullAuth.ViewModels.UI
+@model IReadOnlyList<DashboardChequeSummary>
+<section aria-labelledby="dashboard-cheques-title">
+    <div class="mb-4"><h2 id="dashboard-cheques-title" class="text-lg font-bold text-navy-900">Cheques</h2><p class="mt-1 text-sm text-slate-500">Current status across all cheques. Ready to submit includes cheques due within 30 days and overdue cheques.</p></div>
+    <div class="grid grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-3">
+        @foreach (var summary in Model)
+        {
+            <a asp-controller="Cheque" asp-action="Index" asp-route-status="@summary.Filter" class="dashboard-summary block card p-5 no-underline shadow-sm hover:border-blue-300">
+                <h3 class="text-sm font-semibold text-slate-600">@summary.Label</h3>
+                <p class="mt-3 text-3xl font-bold @(summary.Filter == "Returned" ? "text-red-600" : summary.Filter == "Withdrawn" ? "text-emerald-700" : "text-blue-700")">@summary.Count.ToString("N0")</p>
+                <p class="mt-2 text-sm text-slate-500">@FinancialUiPresentation.Aed(summary.Amount)</p>
+                <span class="mt-4 block text-sm font-semibold text-blue-700">View cheques →</span>
+            </a>
+        }
+    </div>
+</section>

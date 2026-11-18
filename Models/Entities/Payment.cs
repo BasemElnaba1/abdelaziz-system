@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -6,8 +6,17 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace HossamFullAuth.Models.Entities
 {
     [Table("Payment")]
-    public class Payment : BaseModel
+    public class Payment : BaseModel, IConcurrencyTracked
     {
+        public string ScheduledChequeBankName { get; set; } = string.Empty;
+        public string ScheduledChequeNumber { get; set; } = string.Empty;
+        public Guid Version { get; set; } = Guid.NewGuid();
+        public PaymentWorkflowGeneration? WorkflowGeneration { get; set; }
+        // Immutable economic/due period. Payment.Date remains the operational
+        // schedule/collection date used by legacy workflows and must not be used
+        // to infer these values for previously settled records.
+        public DateTime? ObligationPeriodStart { get; set; }
+        public DateTime? ObligationPeriodEnd { get; set; }
         public string Notes { get; set; }
         [DataType(DataType.Date)]
         public DateTime Date { get; set; }

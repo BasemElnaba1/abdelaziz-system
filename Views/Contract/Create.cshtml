@@ -1,4 +1,5 @@
 @using HossamFullAuth.ViewModels.Contract
+@using HossamFullAuth.ViewModels.Tenant
 @model CreateContractViewModel
 @{
     ViewData["Title"] = "Create Contract";
@@ -6,5 +7,199 @@
     ViewData["ContractFormMode"] = "create";
 }
 @await Html.PartialAsync("Components/_ContractPageHeader")
-<main class="min-h-full bg-[#F7F9FC]"><div class="app-container-narrow py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-[#0B2545]">Contracts</a><span>/</span><span class="font-medium text-slate-700">Create Contract</span></nav><div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">Create Contract</h1><p class="mt-2 text-sm text-slate-500">Create a new lease agreement between a tenant and a unit.</p></div><form asp-action="Create" method="post" enctype="multipart/form-data" class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">@Html.AntiForgeryToken()<div class="p-5 sm:p-7">@await Html.PartialAsync("Components/_ContractForm",Model,ViewData)</div><div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7"><a asp-action="Index" class="btn btn-outline no-underline">Cancel</a><button type="submit" class="btn btn-primary">Create Contract</button></div></form></div></main>
+<main class="min-h-full bg-slate-50"><div class="app-container max-w-7xl py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-navy-900">Contracts</a><span>/</span><span class="font-medium text-slate-700">Create Contract</span></nav><div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-navy-900">Create Contract</h1><p class="mt-2 text-sm text-slate-500">Create a new lease agreement between a tenant and a unit.</p></div><form asp-action="Create" method="post" enctype="multipart/form-data" class="overflow-hidden card">@Html.AntiForgeryToken()<div class="p-5 sm:p-7">@await Html.PartialAsync("Components/_ContractForm",Model,ViewData)</div><div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7"><a asp-action="Index" class="btn btn-outline no-underline">Cancel</a><button type="submit" class="btn btn-primary">Create Contract</button></div></form></div></main>
+<div id="tenantCreateModal"
+     class="modal-overlay hidden flex"
+     data-app-modal
+     data-tenants-url="@Url.Action("GetAll", "Tenant")"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="tenantCreateModalTitle">
+    <div class="modal-panel max-w-3xl overflow-hidden">
+        <div class="modal-header">
+            <div>
+                <h2 id="tenantCreateModalTitle" class="modal-title text-navy-900">Create New Tenant</h2>
+                <p class="mt-1 text-sm text-slate-500">Add a tenant without leaving this contract.</p>
+            </div>
+            <button type="button" class="modal-close" data-app-modal-close aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+        <div class="overflow-y-auto" style="max-height: calc(100vh - 8rem);" data-tenant-create-content>
+            @await Html.PartialAsync("~/Views/Tenant/Components/_TenantCreateModalForm.cshtml", new CreateTenantViewModel())
+        </div>
+    </div>
+</div>
 @await Html.PartialAsync("Components/_ContractFormScripts")
+@await Html.PartialAsync("~/Views/Tenant/Components/_TenantFormScripts.cshtml")
+<partial name="_ValidationScriptsPartial" />
+<script>
+(function () {
+    var modal = document.getElementById('tenantCreateModal');
+    var content = modal && modal.querySelector('[data-tenant-create-content]');
+    var tenantSelect = document.querySelector('[data-contract-tenant-select]');
+    var openButton = document.querySelector('[data-tenant-modal-open]');
+    var tenantsUrl = modal && modal.getAttribute('data-tenants-url');
+    if (!modal || !content || !tenantSelect) return;
+
+    function openModal() {
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        window.requestAnimationFrame(function () {
+            var focusTarget = content.querySelector('[autofocus], input, select, textarea, button');
+            if (focusTarget) focusTarget.focus();
+        });
+    }
+
+    function closeModal() {
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        if (openButton) openButton.focus();
+    }
+
+    if (openButton) {
+        openButton.addEventListener('click', function (event) {
+            event.preventDefault();
+            openModal();
+        });
+    }
+
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal || event.target.closest('[data-app-modal-close]')) {
+            event.preventDefault();
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+    });
+
+    function updateTenantFields() {
+        var type = content.querySelector('#tenantType');
+        if (!type) return;
+        var person = type.value === '1';
+        content.querySelectorAll('[data-person-fields]').forEach(function (el) { el.classList.toggle('hidden', !person); });
+        content.querySelectorAll('[data-company-fields]').forEach(function (el) { el.classList.toggle('hidden', person); });
+    }
+
+    function prepareForm() {
+        updateTenantFields();
+        if (window.jQuery
+            && window.jQuery.validator
+            && window.jQuery.validator.unobtrusive) {
+            window.jQuery.validator.unobtrusive.parse(content);
+        }
+    }
+
+    function selectTenant(tenantId, tenantName) {
+        var value = String(tenantId);
+        var selectedOption = null;
+        Array.from(tenantSelect.options).forEach(function (option) {
+            var isSelected = option.value === value;
+            option.selected = isSelected;
+            if (isSelected) option.setAttribute('selected', 'selected');
+            else option.removeAttribute('selected');
+            if (isSelected) selectedOption = option;
+        });
+
+        if (!selectedOption) {
+            selectedOption = new Option(tenantName, value, true, true);
+            tenantSelect.add(selectedOption);
+        }
+
+        tenantSelect.value = value;
+        selectedOption.selected = true;
+    }
+
+    function rememberTenant(tenantId, tenantName) {
+        if (!window.history || !window.history.replaceState) return;
+        var state = window.history.state || {};
+        state.contractCreatedTenant = {
+            id: String(tenantId),
+            name: tenantName
+        };
+        window.history.replaceState(state, document.title, window.location.href);
+    }
+
+    function restoreRememberedTenant() {
+        var remembered = window.history
+            && window.history.state
+            && window.history.state.contractCreatedTenant;
+        if (!remembered || !remembered.id || !document.body.contains(tenantSelect)) return;
+        selectTenant(remembered.id, remembered.name);
+    }
+
+    restoreRememberedTenant();
+
+    content.addEventListener('change', function (event) {
+        if (event.target.id === 'tenantType') updateTenantFields();
+    });
+
+    content.addEventListener('submit', async function (event) {
+        var form = event.target.closest('[data-tenant-create-form]');
+        if (!form) return;
+        event.preventDefault();
+
+        if (window.jQuery && typeof window.jQuery.fn.valid === 'function' && !window.jQuery(form).valid()) return;
+        var submit = form.querySelector('[data-tenant-create-submit]');
+        if (!submit) return;
+        submit.disabled = true;
+        submit.textContent = 'Creating...';
+
+        try {
+            var response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var contentType = response.headers.get('content-type') || '';
+            if (response.ok && contentType.includes('application/json')) {
+                var result = await response.json();
+                var newTenantId = result.tenantId || result.TenantId;
+                var newTenantName = result.tenantName || result.TenantName;
+                if (!newTenantId) throw new Error('The created tenant ID was not returned.');
+
+                // Select immediately so the Contract form owns the new TenantId.
+                rememberTenant(newTenantId, newTenantName);
+                selectTenant(newTenantId, newTenantName);
+
+                var tenantsResponse = await fetch(tenantsUrl, { credentials: 'same-origin' });
+                if (!tenantsResponse.ok) throw new Error('Unable to refresh tenants.');
+                var tenants = await tenantsResponse.json();
+                tenantSelect.innerHTML = '<option value="">Select a tenant</option>';
+                tenants.forEach(function (tenant) {
+                    var tenantId = tenant.id || tenant.Id;
+                    var option = document.createElement('option');
+                    option.value = tenantId;
+                    option.textContent = tenant.name || tenant.Name;
+                    tenantSelect.appendChild(option);
+                });
+                selectTenant(newTenantId, newTenantName);
+                tenantSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                if (window.jQuery && typeof window.jQuery.fn.valid === 'function') {
+                    window.jQuery(tenantSelect).valid();
+                }
+                closeModal();
+                return;
+            }
+
+            content.innerHTML = await response.text();
+            prepareForm();
+            var focusTarget = content.querySelector('[autofocus], input, select, textarea');
+            if (focusTarget) focusTarget.focus();
+        } catch (error) {
+            var submitButton = content.querySelector('[data-tenant-create-submit]');
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Create Tenant';
+            }
+            var summary = content.querySelector('[data-valmsg-summary="true"]');
+            if (summary) summary.textContent = 'Tenant creation could not be completed. Please try again.';
+        }
+    });
+
+    prepareForm();
+}());
+</script>

@@ -1,9 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace HossamFullAuth.ViewModels
 {
     public class RegisterViewModel
     {
+        public bool IsSupplierAccount { get; set; }
         [Required(ErrorMessage = "Full Name is required")]
         [Display(Name = "Full Name")]
         public string FullName { get; set; }

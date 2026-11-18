@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using HossamFullAuth.Models.Enums;
 using HossamFullAuth.ViewModels.Account;
@@ -85,7 +85,7 @@ namespace HossamFullAuth.Services.Core
             return new ViewAccountViewModel()
             {
                 Id = model.Id,
-                OwnerId = model.OwnerId,
+                Version = model.Version,
                 AccountName = model.AccountName,
                 AccountValue = model.AccountValue
             };
@@ -114,6 +114,7 @@ namespace HossamFullAuth.Services.Core
 
             return new ViewProjectViewModel
             {
+                ImagePath = project.ImagePath,
                 Name = project.Name,
                 Address = project.Address,                
                 TypeOfProject = project.TypeOfProject,
@@ -282,6 +283,7 @@ namespace HossamFullAuth.Services.Core
             return new ViewChequeViewModel
             {
                 Id = cheque.Id,
+                Version = cheque.Version,
                 Amount = cheque.Amount,
                 BankName = cheque.BankName,
                 BankStateAtt = cheque.BankStateAtt,
@@ -290,7 +292,15 @@ namespace HossamFullAuth.Services.Core
                 ChequeNo = cheque.ChequeNo,
                 CopyAtt = cheque.CopyAtt,
                 DateOfCollect = cheque.DateOfCollect,
-                DateOfCollectAtt = cheque.DateOfCollectAtt
+                DateOfCollectAtt = cheque.DateOfCollectAtt,
+                ReturnProofAtt = cheque.ReturnProofAtt,
+                Status = cheque.Status,
+                ReturnedDate = cheque.ReturnedDate,
+                ReturnReason = cheque.ReturnReason,
+                BankAccountsId = cheque.BankAccountsId,
+                BankAccountName = cheque.BankAccounts?.AccountName ?? string.Empty,
+                ChequeBankBatchId = cheque.ChequeBankBatchId,
+                BatchNumber = cheque.BankBatch?.BatchNumber ?? string.Empty
             };
         }
 
@@ -342,9 +352,9 @@ namespace HossamFullAuth.Services.Core
             {
                 Date = model.Date,
                 State = model.State,
-                OwnerId = model.BankAccounts.OwnerId,
+                OwnerId = model.Investment.OwnerId,
                 InvestmentId = model.InvestmentId,
-                OwnerName = model.BankAccounts.Owner.Name,
+                OwnerName = model.Investment.Owner.Name,
                 InstallmentAccountName = model.BankAccounts.AccountName,
                 InstallmentAmount = model.Amount,
                 InstallmentId = model.Id,
@@ -365,6 +375,7 @@ namespace HossamFullAuth.Services.Core
                 Date = payment.Date,
                 ContractId = payment.ContractId,
                 PaymnetId = payment.Id,
+                Version = payment.Version,
                 ContractState = payment.Contract.ContractState,
                 NoOfPayments = payment.Contract.NoOfPayments,
                 TypeOfPayment = payment.TypeOfPayment,
@@ -376,6 +387,8 @@ namespace HossamFullAuth.Services.Core
                 DepositType = payment.Contract.Deposit.DepositType,
                 OwnerName = payment.Contract.Unit.Project.Owner?.Name ?? "Unassigned",
                 ProjectName = payment.Contract.Unit.Project.Name,
+                ProjectBankAccountName = payment.Contract.Unit.Project.BankAccounts?.AccountName
+                                         ?? string.Empty,
                 TenantId = payment.Contract.TenantId,
                 UnitId = payment.Contract.UnitId,
                 ContractAmount = payment.Contract.ContractAmount,
@@ -386,6 +399,9 @@ namespace HossamFullAuth.Services.Core
                 Cheque = payment.TypeOfPayment == TypeOfPayment.Cheque
                     ? payment.Chqeue?.ChequeModelToViewModel()
                     : null,
+                HasReliableChequeWorkflow = payment.TypeOfPayment == TypeOfPayment.Cheque
+                    && payment.Chqeue != null
+                    && payment.WorkflowGeneration == PaymentWorkflowGeneration.V2,
                 Transfer = payment.TypeOfPayment == TypeOfPayment.BankTransfer
                     ? payment.Transfer?.TransferModelToViewModel()
                     : null,
@@ -407,6 +423,11 @@ namespace HossamFullAuth.Services.Core
                 Amount = payment.Amount,
                 ContractId = payment.ContractId,
                 Date = payment.Date,
+                Version = payment.Version,
+                ScheduledChequeBankName = payment.ScheduledChequeBankName,
+                ScheduledChequeNumber = payment.ScheduledChequeNumber,
+                ObligationPeriodStart = payment.ObligationPeriodStart,
+                ObligationPeriodEnd = payment.ObligationPeriodEnd,
                 Id = payment.Id,
                 State = payment.State,
                 Type = payment.Type,
@@ -424,6 +445,7 @@ namespace HossamFullAuth.Services.Core
             return new ViewContractViewModel
             {
                 ContractAmount = contract.ContractAmount,
+                Version = contract.Version,
                 ContractState = contract.ContractState,
                 EndDate = contract.EndDate,
                 Id = contract.Id,
@@ -493,12 +515,12 @@ namespace HossamFullAuth.Services.Core
                         Type = tenant.Type,
                         // ReSharper disable once PossibleNullReferenceException
                         LicinseNo = tenant.TenantIdentifications.FirstOrDefault(c =>
-                            c.Identification == Identification.LicinseNo && c.Tenant.Id == tenant.Id &&
-                            c.Type == tenant.Type).Number,
+                            c.Identification == Identification.LicinseNo && c.TenantId == tenant.Id &&
+                            c.Type == tenant.Type)?.Number ?? string.Empty,
                         // ReSharper disable once PossibleNullReferenceException
                         TrnNo = tenant.TenantIdentifications.FirstOrDefault(c =>
-                            c.Identification == Identification.TrnNo && c.Tenant.Id == tenant.Id &&
-                            c.Type == tenant.Type).Number,
+                            c.Identification == Identification.TrnNo && c.TenantId == tenant.Id &&
+                            c.Type == tenant.Type)?.Number ?? string.Empty,
                         TenantIdentifications = tenant.TenantIdentifications
                             .Select(t => t.TenantIdentificationModelToViewModel()).ToList(),
                         ContractCount = tenant.Contracts.Count(c =>
@@ -515,12 +537,12 @@ namespace HossamFullAuth.Services.Core
                         Id = tenant.Id,
                         // ReSharper disable once PossibleNullReferenceException
                         IdNo = tenant.TenantIdentifications.FirstOrDefault(c =>
-                            c.Identification == Identification.IdNo && c.Tenant.Id == tenant.Id &&
-                            c.Type == tenant.Type).Number,
+                            c.Identification == Identification.IdNo && c.TenantId == tenant.Id &&
+                            c.Type == tenant.Type)?.Number ?? string.Empty,
                         // ReSharper disable once PossibleNullReferenceException
                         PassportNo = tenant.TenantIdentifications.FirstOrDefault(c =>
-                            c.Identification == Identification.PassportNo && c.Tenant.Id == tenant.Id &&
-                            c.Type == tenant.Type).Number,
+                            c.Identification == Identification.PassportNo && c.TenantId == tenant.Id &&
+                            c.Type == tenant.Type)?.Number ?? string.Empty,
                         LastName = tenant.LastName,
                         PhoneNo = tenant.PhoneNo,
                         OfficeNumber = tenant.OfficeNumber,

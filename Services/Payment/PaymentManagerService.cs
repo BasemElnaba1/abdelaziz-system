@@ -12,19 +12,44 @@ using HossamFullAuth.Models.Enums;
 using HossamFullAuth.ViewModels.Project;
 using HossamFullAuth.ViewModels.Unit;
 using HossamFullAuth.Services.Core;
+using HossamFullAuth.Services.FileStorage;
+using HossamFullAuth.Services.Email;
 using HossamFullAuth.ViewModels.Contract;
 using HossamFullAuth.ViewModels.Deposit;
 using HossamFullAuth.ViewModels.Expenses;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using System.Data;
 
 namespace HossamFullAuth.Services.Payment
 {
     public class PaymentManagerService : IPaymentManagerService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IFileStorageService _fileStorageService;
+        private readonly ILogger<PaymentManagerService> _logger;
+        private readonly ICurrentUser _currentUser;
+        private readonly IEmailService _emailService;
+        private readonly IPaymentRecordingService _paymentRecordingService;
+        private readonly IPaymentFinancialCollectionEvaluator? _financialCollectionEvaluator;
+        private string CurrentUserId => _currentUser.UserId ?? string.Empty;
 
-        public PaymentManagerService(IUnitOfWork unitOfWork)
+        public PaymentManagerService(
+            IUnitOfWork unitOfWork,
+            IFileStorageService fileStorageService,
+            ILogger<PaymentManagerService> logger,
+            ICurrentUser currentUser,
+            IEmailService emailService,
+            IPaymentRecordingService paymentRecordingService,
+            IPaymentFinancialCollectionEvaluator? financialCollectionEvaluator = null)
         {
             _unitOfWork = unitOfWork;
+            _fileStorageService = fileStorageService;
+            _logger = logger;
+            _currentUser = currentUser;
+            _emailService = emailService;
+            _paymentRecordingService = paymentRecordingService;
+            _financialCollectionEvaluator = financialCollectionEvaluator;
         }
 
         public IReadOnlyList<CustomizeViewPaymentViewModel> GetPaymentIndex() =>
@@ -33,12 +58,17 @@ namespace HossamFullAuth.Services.Payment
                 .OrderByDescending(payment => payment.Date)
                 .ToList();
 
-        public PaymentIndexViewModel GetPaymentIndexPage(DateTime asOfDate)
+        public async Task<PaymentIndexViewModel> GetPaymentIndexPageAsync(
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default)
         {
             var today = asOfDate.Date;
             var payments = GetPaymentIndex();
+            var evaluations = await FinancialEvaluator.EvaluateManyAsync(
+                payments.Select(payment => payment.PaymnetId).ToArray(),
+                cancellationToken);
             foreach (var payment in payments)
-                payment.StatusBadge = PaymentStatusBadgeModel.Create(payment.State, payment.Date, today);
+                ApplyPresentation(payment, evaluations[payment.PaymnetId], today);
             var properties = payments
                 .GroupBy(payment => new { payment.ProjectId, payment.ProjectName })
                 .Select(group => new PaymentPropertyFilterViewModel(
@@ -47,31 +77,60 @@ namespace HossamFullAuth.Services.Payment
                 .OrderBy(project => project.ProjectName)
                 .ToList();
             var summary = new PaymentSummaryViewModel(
-                payments.Where(payment => payment.State == State.ClearPayment
-                                          && payment.Date.Year == today.Year
-                                          && payment.Date.Month == today.Month)
+                payments.Where(payment =>
+                        evaluations[payment.PaymnetId].Status == FinancialCollectionStatus.Collected
+                        && evaluations[payment.PaymnetId].CollectionDate is { } collectionDate
+                        && collectionDate.Year == today.Year
+                        && collectionDate.Month == today.Month)
                     .Sum(payment => payment.Amount),
-                payments.Where(payment => payment.State != State.ClearPayment)
+                payments.Where(payment => evaluations[payment.PaymnetId].Status is
+                        FinancialCollectionStatus.Outstanding
+                        or FinancialCollectionStatus.AwaitingChequeClearance
+                        or FinancialCollectionStatus.Returned)
                     .Sum(payment => payment.Amount),
-                payments.Count(payment => payment.State == State.ClearPayment),
-                payments.Count(payment => payment.State == State.PendingPayment
+                payments.Count(payment => evaluations[payment.PaymnetId].Status ==
+                                          FinancialCollectionStatus.AwaitingChequeClearance),
+                payments.Count(payment => evaluations[payment.PaymnetId].Status ==
+                                              FinancialCollectionStatus.Outstanding
                                           && payment.Date.Date < today),
-                payments.Count(payment => payment.State == State.BouncePayment));
+                payments.Count(payment => evaluations[payment.PaymnetId].Status ==
+                                          FinancialCollectionStatus.Returned),
+                payments.Count(payment => evaluations[payment.PaymnetId].Status ==
+                                          FinancialCollectionStatus.ReviewRequired));
             return new PaymentIndexViewModel(payments, properties, summary);
         }
 
-        public IReadOnlyList<CustomizeViewPaymentViewModel> GetOutstandingPayments(int? contractId) =>
-            GetAllPaymentsIncludeAllDetails()
+        public async Task<IReadOnlyList<CustomizeViewPaymentViewModel>> GetOutstandingPaymentsAsync(
+            int? contractId,
+            CancellationToken cancellationToken = default)
+        {
+            var payments = GetAllPaymentsIncludeAllDetails()
                 .OfType<CustomizeViewPaymentViewModel>()
-                .Where(payment => payment.State != State.ClearPayment
+                .ToList();
+            var evaluations = await FinancialEvaluator.EvaluateManyAsync(
+                payments.Select(payment => payment.PaymnetId).ToArray(),
+                cancellationToken);
+            foreach (var payment in payments)
+                ApplyPresentation(payment, evaluations[payment.PaymnetId], DateTime.Today);
+            return payments
+                .Where(payment => payment.Presentation.CanRecordPayment
                                   && (!contractId.HasValue || payment.ContractId == contractId.Value))
                 .OrderBy(payment => payment.Date)
                 .ToList();
+        }
 
-        public ViewPaymentViewModel? GetPayablePayment(int id)
+        public async Task<ViewPaymentViewModel?> GetPayablePaymentAsync(
+            int id,
+            CancellationToken cancellationToken = default)
         {
             var payment = GetPaymnetIncludeAll(id);
-            return payment?.State != State.ClearPayment ? payment : null;
+            if (!IsUnrecordedPending(payment)) return null;
+            var evaluations = await FinancialEvaluator.EvaluateManyAsync([id], cancellationToken);
+            if (!evaluations.TryGetValue(id, out var evaluation)
+                || evaluation.Status != FinancialCollectionStatus.Outstanding)
+                return null;
+            ApplyPresentation(payment, evaluation, DateTime.Today);
+            return payment;
         }
 
         public ViewPaymentViewModel? GetActiveContractPayment(int id)
@@ -122,47 +181,40 @@ namespace HossamFullAuth.Services.Payment
                 });
             }
 
-            EditPayments(contract, serverPath);
-            return PaymentOperationResult.Success(contract.Id);
+            var savedFiles = new List<string>();
+            using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                EditCore(contract, true, savedFiles);
+                transaction.Commit();
+                return PaymentOperationResult.Success(contract.Id);
+            }
+            catch (FileValidationException exception)
+            {
+                transaction.Rollback();
+                Cleanup(savedFiles);
+                return PaymentOperationResult.Failure(string.Empty, exception.Message);
+            }
+            catch (Exception exception)
+            {
+                transaction.Rollback();
+                Cleanup(savedFiles);
+                _logger.LogError(exception,
+                    "Payment schedule update rolled back for contract {ContractId}", contract.Id);
+                throw;
+            }
         }
 
-        public PaymentOperationResult RecordPayment(ViewPaymentViewModel payment, string serverPath)
-        {
-            var scheduled = GetPayablePayment(payment.Id);
-            if (scheduled == null)
-            {
-                return PaymentOperationResult.Failure(string.Empty,
-                    "This scheduled payment no longer exists or has already been cleared.");
-            }
+        public PaymentOperationResult RecordPayment(ViewPaymentViewModel payment)
+            => _paymentRecordingService.Record(payment);
 
-            var receivedAmount = payment.TypeOfPayment switch
-            {
-                TypeOfPayment.Cheque => payment.Chqeue?.Amount,
-                TypeOfPayment.BankTransfer => payment.Transfer?.Amount,
-                TypeOfPayment.Cash => payment.Cash?.Amount,
-                _ => null
-            };
-            if (!receivedAmount.HasValue)
-            {
-                return PaymentOperationResult.Failure(nameof(payment.TypeOfPayment),
-                    "Enter the details for the selected payment method.");
-            }
-
-            if (receivedAmount.Value < scheduled.Amount)
-            {
-                return PaymentOperationResult.Failure(nameof(payment.Amount),
-                    "The received amount cannot be less than the scheduled payment amount.");
-            }
-
-            payment.Notes ??= string.Empty;
-            Pay(payment, serverPath);
-            return PaymentOperationResult.Success(scheduled.ContractId);
-        }
+        public PaymentOperationResult RecordSelectedCheques(BulkChequeReceiptViewModel receipt)
+            => _paymentRecordingService.RecordSelectedCheques(receipt);
 
         public bool PreparePaymentForRetry(ViewPaymentViewModel payment)
         {
             var scheduled = GetPaymnetIncludeAll(payment.Id);
-            if (scheduled == null)
+            if (!IsUnrecordedPending(scheduled))
             {
                 return false;
             }
@@ -176,6 +228,12 @@ namespace HossamFullAuth.Services.Payment
             return true;
         }
 
+        private static bool IsUnrecordedPending(ViewPaymentViewModel? payment) =>
+            payment?.State == State.PendingPayment
+            && payment.CashId == null
+            && payment.TransferId == null
+            && payment.ChqeueId == null;
+
         public PaymentOperationResult BouncePayment(
             int paymentId,
             string reason,
@@ -188,13 +246,18 @@ namespace HossamFullAuth.Services.Payment
             {
                 return PaymentOperationResult.Failure(string.Empty, "This payment no longer exists.");
             }
+            if (payment.TypeOfPayment == TypeOfPayment.Cheque)
+            {
+                return PaymentOperationResult.Failure(string.Empty,
+                    "Cheque payments can only become bounced when the bank returns the linked cheque.");
+            }
 
             var contractId = ChangeToBouncePayment(paymentId);
             if (sendEmail && !string.IsNullOrWhiteSpace(payment.Contract.Tenant.Email))
             {
                 const string title = "Return Cheque";
-                var body = MailService.HandleFour(FileService.ReadFile(templatePath), payment, reason);
-                if (MailService.SendMailWithAttachments(
+                var body = MailService.HandleFour(_emailService.ReadTemplate(templatePath), payment, reason);
+                if (_emailService.SendWithAttachments(
                         payment.Contract.Tenant.Email,
                         title,
                         attachmentsPath,
@@ -243,8 +306,7 @@ namespace HossamFullAuth.Services.Payment
 
                 if (falg)
                 {
-                    _unitOfWork.PaymentRepository.Remove(payments[i].Id);
-                    _unitOfWork.CommitChanges();
+                    _unitOfWork.PaymentRepository.SoftDelete(payments[i].Id);
                 }
 
             }
@@ -253,8 +315,9 @@ namespace HossamFullAuth.Services.Payment
             {
                 if (viewPayments[i].Id == 0)
                 {
-                    _unitOfWork.PaymentRepository.Add(viewPayments[i].PaymentViewModelToModel());
-                    _unitOfWork.CommitChanges();
+                    var payment = viewPayments[i].PaymentViewModelToModel();
+                    payment.WorkflowGeneration = PaymentWorkflowGeneration.V2;
+                    _unitOfWork.PaymentRepository.Add(payment);
                 }
             }
 
@@ -270,23 +333,23 @@ namespace HossamFullAuth.Services.Payment
                         payments[j].Date = viewPayments[i].Date;
                         payments[j].UpdatedDate = DateTime.Now;
                         _unitOfWork.PaymentRepository.Edit(payments[j]);
-                        _unitOfWork.CommitChanges();
                     }
                 }
             }
-
         }
 
         public bool CreateNew(CreatePaymentViewModel newPayment)
         {
-            _unitOfWork.PaymentRepository.Add(newPayment.PaymentViewModelToModel());
+            var payment = newPayment.PaymentViewModelToModel();
+            payment.WorkflowGeneration = PaymentWorkflowGeneration.V2;
+            _unitOfWork.PaymentRepository.Add(payment);
             _unitOfWork.CommitChanges();
             return true;
         }
 
         public bool Delete(int id)
         {
-            _unitOfWork.PaymentRepository.Remove(id);
+            _unitOfWork.PaymentRepository.SoftDelete(id);
             return _unitOfWork.CommitChanges() > 0;
         }
 
@@ -300,182 +363,6 @@ namespace HossamFullAuth.Services.Payment
             currentPayment.Type = currentPayment.Type;
             _unitOfWork.PaymentRepository.Edit(currentPayment);
             _unitOfWork.CommitChanges();
-        }
-
-        public void Pay(ViewPaymentViewModel bill, string serverPath)
-        {
-            var currentBill = _unitOfWork.PaymentRepository.GetPaymnetIncludeAll(bill.Id);
-            var currentUserId = ApplicationUserService.GetUser()?.Id;
-            if (currentBill != null)
-            {
-                if (bill.TypeOfPayment != currentBill.TypeOfPayment)
-                {
-                    currentBill.TypeOfPayment = bill.TypeOfPayment;
-                    currentBill.Notes = bill.Notes;
-                    switch (bill.TypeOfPayment)
-                    {
-                        case TypeOfPayment.Cheque:
-                            var cheque = new Cheque()
-                            {
-                                DateOfCollect = bill.Chqeue.DateOfCollect,
-                                DateInsideAccount = bill.Chqeue.DateInsideAccount,
-                                ChequeNo = bill.Chqeue.ChequeNo,
-                                BankName = bill.Chqeue.BankName,
-                                CopyAtt =
-                                    AttachmentService.CheckFileAbleToSave(bill.Chqeue.CopyAttachment)
-                                        ? AttachmentService.SaveImg(bill.Chqeue.CopyAttachment, serverPath, "Contract")
-                                        : string.Empty,
-                                BankStateAtt =
-                                    AttachmentService.CheckFileAbleToSave(bill.Chqeue.BankStateAttachment)
-                                        ? AttachmentService.SaveImg(bill.Chqeue.BankStateAttachment, serverPath,
-                                            "Contract")
-                                        : string.Empty,
-                                DateOfCollectAtt =
-                                    AttachmentService.CheckFileAbleToSave(bill.Chqeue.DateOfCollectAttachment)
-                                        ? AttachmentService.SaveImg(bill.Chqeue.DateOfCollectAttachment, serverPath,
-                                            "Contract")
-                                        : string.Empty,
-                                Id = 0,
-                                ReceivedDate = bill.Chqeue.ReceivedDate,
-                                Amount = bill.Chqeue.Amount,
-                                CreatedByUser = currentUserId,
-                                UpdatedByUser = currentUserId
-                            };
-                            _unitOfWork.ChequeRepository.Add(cheque);
-                            _unitOfWork.CommitChanges();
-                            currentBill.Chqeue = cheque;
-
-                            currentBill.ChqeueId = cheque.Id;
-                            break;
-                        case TypeOfPayment.BankTransfer:
-                            var transfer =
-                                new Transfer()
-                                {
-                                    Id = 0,
-                                    TransferApprovalAtt =
-                                        AttachmentService.CheckFileAbleToSave(bill.Transfer.TransferApprovalAttachment)
-                                            ? AttachmentService.SaveImg(bill.Transfer.TransferApprovalAttachment,
-                                                serverPath,
-                                                "Contract")
-                                            : string.Empty,
-                                    BankStateAtt =
-                                        AttachmentService.CheckFileAbleToSave(bill.Transfer.BankStateAttachment)
-                                            ? AttachmentService.SaveImg(bill.Transfer.BankStateAttachment, serverPath,
-                                                "Contract")
-                                            : string.Empty,
-                                    DateOfCollect = bill.Transfer.DateOfCollect,
-                                    Amount = bill.Transfer.Amount,
-                                    CreatedByUser = currentUserId,
-                                    UpdatedByUser = currentUserId
-                                };
-                            _unitOfWork.BankTransferRepository.Add(transfer);
-                            _unitOfWork.CommitChanges();
-                            currentBill.Transfer = transfer;
-                            currentBill.TransferId = transfer.Id;
-                            break;
-                        case TypeOfPayment.Cash:
-                            var cash = bill.Cash.CashViewModelToModel();
-
-                            cash.Id = 0;
-                            cash.BankStateAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Cash.BankStateAtt)
-                                    ? AttachmentService.SaveImg(bill.Cash.BankStateAtt, serverPath, "Contract")
-                                    : string.Empty;
-                            cash.DepositRecAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Cash.DepositRecAtt)
-                                    ? AttachmentService.SaveImg(bill.Cash.DepositRecAtt, serverPath, "Contract")
-                                    : string.Empty;
-                            cash.CreatedByUser = currentUserId;
-                            cash.UpdatedByUser = currentUserId;
-
-                            _unitOfWork.CashRepository.Add(cash);
-                            _unitOfWork.CommitChanges();
-
-
-                            currentBill.CashId = cash.Id;
-                            currentBill.Cash = cash;
-                            break;
-                    }
-                }
-                else
-                {
-                    currentBill.Notes = bill.Notes;
-                    switch (bill.TypeOfPayment)
-                    {
-                        case TypeOfPayment.Cheque:
-                            currentBill.Date = bill.Chqeue.ReceivedDate;
-                            currentBill.Chqeue.UpdatedDate = DateTime.Now;
-                            currentBill.Chqeue.UpdatedByUser = ApplicationUserService.GetUser().Id;
-                            currentBill.Chqeue.DateOfCollect = bill.Chqeue.DateOfCollect;
-                            currentBill.Chqeue.DateInsideAccount = bill.Chqeue.DateInsideAccount;
-                            currentBill.Chqeue.ChequeNo = bill.Chqeue.ChequeNo;
-                            currentBill.Chqeue.BankName = bill.Chqeue.BankName;
-                            currentBill.Chqeue.CopyAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Chqeue.CopyAttachment)
-                                    ? AttachmentService.SaveImg(bill.Chqeue.CopyAttachment, serverPath, "Contract")
-                                    : currentBill.Chqeue.CopyAtt;
-                            currentBill.Chqeue.BankStateAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Chqeue.BankStateAttachment)
-                                    ? AttachmentService.SaveImg(bill.Chqeue.BankStateAttachment, serverPath, "Contract")
-                                    : currentBill.Chqeue.BankStateAtt;
-                            currentBill.Chqeue.DateOfCollectAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Chqeue.DateOfCollectAttachment)
-                                    ? AttachmentService.SaveImg(bill.Chqeue.DateOfCollectAttachment, serverPath,
-                                        "Contract")
-                                    : currentBill.Chqeue.DateOfCollectAtt;
-                            break;
-                        case TypeOfPayment.BankTransfer:
-
-                            currentBill.Transfer.UpdatedDate = DateTime.Now;
-                            currentBill.Transfer.UpdatedByUser = ApplicationUserService.GetUser().Id;
-                            currentBill.Transfer.TransferApprovalAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Transfer.TransferApprovalAttachment)
-                                    ? AttachmentService.SaveImg(bill.Transfer.TransferApprovalAttachment, serverPath,
-                                        "Contract")
-                                    : currentBill.Transfer.TransferApprovalAtt;
-                            currentBill.Transfer.BankStateAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Transfer.BankStateAttachment)
-                                    ? AttachmentService.SaveImg(bill.Transfer.BankStateAttachment, serverPath,
-                                        "Contract")
-                                    : currentBill.Transfer.BankStateAtt;
-                            currentBill.Transfer.DateOfCollect = bill.Transfer.DateOfCollect;
-                            break;
-                        case TypeOfPayment.Cash:
-                            currentBill.Date = bill.Cash.ReceivedDate;
-                            currentBill.Cash.UpdatedDate = DateTime.Now;
-                            currentBill.Cash.UpdatedByUser = ApplicationUserService.GetUser().Id;
-                            currentBill.Cash.DateInsideAccount = bill.Cash.DateInsideAccount;
-                            currentBill.Cash.BankStateAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Cash.BankStateAtt)
-                                    ? AttachmentService.SaveImg(bill.Cash.BankStateAtt, serverPath, "Contract")
-                                    : currentBill.Cash.BankStateAtt;
-                            currentBill.Cash.DepositRecAtt =
-                                AttachmentService.CheckFileAbleToSave(bill.Cash.DepositRecAtt)
-                                    ? AttachmentService.SaveImg(bill.Cash.DepositRecAtt, serverPath, "Contract")
-                                    : currentBill.Cash.DepositRecAtt;
-                            break;
-                    }
-
-                }
-
-                currentBill.State = State.ClearPayment;
-                currentBill.UpdatedByUser = ApplicationUserService.GetUser().Id;
-                currentBill.UpdatedDate = DateTime.Now;
-                _unitOfWork.PaymentRepository.Edit(currentBill);
-                _unitOfWork.CommitChanges();
-                if (currentBill.Type == PaymentType.RentPayment)
-                {
-                    var bankAccountId = currentBill.Contract.Unit.Project.BankAccountsId;
-                    if (bankAccountId.HasValue)
-                    {
-                        var bankAccount = _unitOfWork.BankAccountRepository.Get(bankAccountId.Value);
-                        bankAccount.AccountValue = bankAccount.AccountValue + currentBill.Amount;
-                        _unitOfWork.BankAccountRepository.Edit(bankAccount);
-                        _unitOfWork.CommitChanges();
-                    }
-                }
-
-            }
         }
 
         public ViewPaymentViewModel Get(int id)
@@ -582,7 +469,7 @@ namespace HossamFullAuth.Services.Payment
             {
                 if (payment.Date > DateTime.Now)
                 {
-                    _unitOfWork.PaymentRepository.Remove(payment.Id);
+                    _unitOfWork.PaymentRepository.SoftDelete(payment.Id);
                 }
             }
 
@@ -593,6 +480,24 @@ namespace HossamFullAuth.Services.Payment
         {
 
             return GetContractDetails(id);
+        }
+
+        public async Task<ViewContractViewModel?> GetContractPageAsync(
+            int id,
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default)
+        {
+            var contract = GetContractDetails(id);
+            if (contract == null) return null;
+            var evaluations = await FinancialEvaluator.EvaluateManyAsync(
+                contract.Payments.Select(payment => payment.Id).ToArray(),
+                cancellationToken);
+            foreach (var payment in contract.Payments)
+            {
+                if (evaluations.TryGetValue(payment.Id, out var evaluation))
+                    ApplyPresentation(payment, evaluation, asOfDate);
+            }
+            return contract;
         }
 
         private ViewContractViewModel GetContractDetails(int id)
@@ -625,27 +530,22 @@ namespace HossamFullAuth.Services.Payment
                 foreach (var item in result.Payments)
                 {
                    var tempPaymnet= item.PaymentModelToViewModel();
-                    tempPaymnet.StatusBadge = PaymentStatusBadgeModel.Create(
-                        tempPaymnet.State,
-                        tempPaymnet.Date,
-                        DateTime.Today);
                     switch (item.TypeOfPayment)
                     {
                         case TypeOfPayment.BankTransfer:
-                            tempPaymnet.Transfer = item.Transfer.TransferModelToViewModel();
-                            temp.Payments.Add(tempPaymnet);
+                            tempPaymnet.Transfer = item.Transfer?.TransferModelToViewModel();
                             break;
 
                         case TypeOfPayment.Cash:
-                            tempPaymnet.Cash = item.Cash.CashModelToViewModel();
-                            temp.Payments.Add(tempPaymnet);
+                            tempPaymnet.Cash = item.Cash?.CashModelToViewModel();
                             break;
 
                         case TypeOfPayment.Cheque:
-                            tempPaymnet.Chqeue = item.Chqeue.ChequeModelToViewModel();
-                            temp.Payments.Add(tempPaymnet);
+                            tempPaymnet.Chqeue = item.Chqeue?.ChequeModelToViewModel();
                             break;
                     }
+                    ApplyPresentation(tempPaymnet, item, DateTime.Today);
+                    temp.Payments.Add(tempPaymnet);
                 }
                 return temp;
             }
@@ -660,6 +560,25 @@ namespace HossamFullAuth.Services.Payment
 
         //Edit
         public void Edit(EditContractViewModel contract, bool flage, string serverPath)
+        {
+            var savedFiles = new List<string>();
+            try
+            {
+                EditCore(contract, flage, savedFiles);
+            }
+            catch (Exception exception)
+            {
+                Cleanup(savedFiles);
+                _logger.LogError(exception,
+                    "Payment schedule edit failed for contract {ContractId}", contract.Id);
+                throw;
+            }
+        }
+
+        private void EditCore(
+            EditContractViewModel contract,
+            bool flage,
+            ICollection<string> savedFiles)
         {
             var currentContract =
                 _unitOfWork.ContractRepository
@@ -684,12 +603,8 @@ namespace HossamFullAuth.Services.Payment
                 currentContract.TypeOfPayment = currentContract.TypeOfPayment;
             }
 
-            currentContract.SignAtt = AttachmentService.CheckFileAbleToSave(contract.SignAttachment)
-                ? AttachmentService.SaveImg(contract.SignAttachment, serverPath, "Contract")
-                : contract.SignAtt;
-            currentContract.TawtheeqAtt = AttachmentService.CheckFileAbleToSave(contract.TawtheeqAttachment)
-                ? AttachmentService.SaveImg(contract.TawtheeqAttachment, serverPath, "Contract")
-                : contract.TawtheeqAtt;
+            currentContract.SignAtt = SaveOptional(contract.SignAttachment, contract.SignAtt, savedFiles);
+            currentContract.TawtheeqAtt = SaveOptional(contract.TawtheeqAttachment, contract.TawtheeqAtt, savedFiles);
             currentContract.Deposit.DepositType = contract.Deposit.DepositType;
             switch (contract.Deposit.DepositType)
             {
@@ -699,10 +614,10 @@ namespace HossamFullAuth.Services.Payment
                     currentContract.Deposit.Cash.UpdatedDate = DateTime.Now;
                     currentContract.Deposit.Cash.ReceivedDate = contract.Deposit.Cash.ReceivedDate;
                     currentContract.Deposit.Cash.DateInsideAccount = contract.Deposit.Cash.DateInsideAccount;
-                    currentContract.Deposit.Cash.BankStateAtt =
-                        AttachmentService.CheckFileAbleToSave(contract.Deposit.Cash.BankStateAtt)
-                            ? AttachmentService.SaveImg(contract.Deposit.Cash.BankStateAtt, serverPath, "Contract")
-                            : contract.Deposit.Cash.BankState;
+                    currentContract.Deposit.Cash.BankStateAtt = SaveOptional(
+                        contract.Deposit.Cash.BankStateAtt,
+                        contract.Deposit.Cash.BankState,
+                        savedFiles);
                     break;
                 case DepositType.Cheque:
                     currentContract.Deposit.UpdatedDate = DateTime.Now;
@@ -711,22 +626,18 @@ namespace HossamFullAuth.Services.Payment
                     currentContract.Deposit.Cheque.BankName = contract.Deposit.Cheque.BankName;
                     currentContract.Deposit.Cheque.ChequeNo = contract.Deposit.Cheque.ChequeNo;
                     currentContract.Deposit.Cheque.ReceivedDate = contract.Deposit.Cheque.ReceivedDate;
-                    currentContract.Deposit.Cheque.DateInsideAccount = contract.Deposit.Cheque.DateInsideAccount;
-                    currentContract.Deposit.Cheque.DateOfCollect = contract.Deposit.Cheque.DateOfCollect;
-                    currentContract.Deposit.Cheque.CopyAtt =
-                        AttachmentService.CheckFileAbleToSave(contract.Deposit.Cheque.CopyAttachment)
-                            ? AttachmentService.SaveImg(contract.Deposit.Cheque.CopyAttachment, serverPath, "Contract")
-                            : contract.Deposit.Cheque.CopyAtt;
-                    currentContract.Deposit.Cheque.DateOfCollectAtt =
-                        AttachmentService.CheckFileAbleToSave(contract.Deposit.Cheque.DateOfCollectAttachment)
-                            ? AttachmentService.SaveImg(contract.Deposit.Cheque.DateOfCollectAttachment, serverPath,
-                                "Contract")
-                            : contract.Deposit.Cheque.DateOfCollectAtt;
-                    currentContract.Deposit.Cheque.BankStateAtt =
-                        AttachmentService.CheckFileAbleToSave(contract.Deposit.Cheque.BankStateAttachment)
-                            ? AttachmentService.SaveImg(contract.Deposit.Cheque.BankStateAttachment, serverPath,
-                                "Contract")
-                            : contract.Deposit.Cheque.BankStateAtt;
+                    currentContract.Deposit.Cheque.CopyAtt = SaveOptional(
+                        contract.Deposit.Cheque.CopyAttachment,
+                        contract.Deposit.Cheque.CopyAtt,
+                        savedFiles);
+                    currentContract.Deposit.Cheque.DateOfCollectAtt = SaveOptional(
+                        contract.Deposit.Cheque.DateOfCollectAttachment,
+                        contract.Deposit.Cheque.DateOfCollectAtt,
+                        savedFiles);
+                    currentContract.Deposit.Cheque.BankStateAtt = SaveOptional(
+                        contract.Deposit.Cheque.BankStateAttachment,
+                        contract.Deposit.Cheque.BankStateAtt,
+                        savedFiles);
                     break;
                 case DepositType.ChequeWithOutDate:
                     currentContract.Deposit.UpdatedDate = DateTime.Now;
@@ -745,6 +656,11 @@ namespace HossamFullAuth.Services.Payment
         public int ChangeToBouncePayment(int paymnetId)
         {
             var payment = _unitOfWork.PaymentRepository.Get(paymnetId);
+            if (payment.TypeOfPayment == TypeOfPayment.Cheque)
+            {
+                throw new InvalidOperationException(
+                    "Cheque payments can only become bounced through the cheque return workflow.");
+            }
             payment.State = State.BouncePayment;
             payment.UpdatedDate = DateTime.Now;
             payment.ContractId = payment.ContractId;
@@ -778,7 +694,53 @@ namespace HossamFullAuth.Services.Payment
             //    return viewbill;
         }
 
-        public void EditPayment(EditPaymentViewModel bill, string serverPath)
+        public PaymentOperationResult EditPayment(EditPaymentViewModel bill)
+        {
+            var existing = GetPaymnetIncludeAll(bill.Id);
+            if (existing == null)
+            {
+                return PaymentOperationResult.Failure(string.Empty, "This payment no longer exists.");
+            }
+            if (existing.TypeOfPayment == TypeOfPayment.Cheque)
+            {
+                return PaymentOperationResult.Failure(
+                    string.Empty,
+                    "Cheque details must be managed from the Cheques module.");
+            }
+            if (existing.State == State.ClearPayment
+                && existing.TypeOfPayment is TypeOfPayment.Cash or TypeOfPayment.BankTransfer)
+            {
+                return PaymentOperationResult.Failure(
+                    string.Empty,
+                    "Collected payments cannot be financially edited. " +
+                    "A dedicated adjustment or reversal workflow is required.");
+            }
+
+            var savedFiles = new List<string>();
+            using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                EditPaymentCore(bill, savedFiles);
+                transaction.Commit();
+                return PaymentOperationResult.Success(existing.ContractId);
+            }
+            catch (FileValidationException exception)
+            {
+                transaction.Rollback();
+                Cleanup(savedFiles);
+                return PaymentOperationResult.Failure(string.Empty, exception.Message);
+            }
+            catch (Exception exception)
+            {
+                transaction.Rollback();
+                Cleanup(savedFiles);
+                _logger.LogError(exception,
+                    "Payment edit rolled back for payment {PaymentId}", bill.Id);
+                throw;
+            }
+        }
+
+        private void EditPaymentCore(EditPaymentViewModel bill, ICollection<string> savedFiles)
         {
             var currentBill = _unitOfWork.PaymentRepository.GetPaymnetIncludeAll(bill.Id);
             if (currentBill != null)
@@ -788,38 +750,36 @@ namespace HossamFullAuth.Services.Payment
                     case TypeOfPayment.Cheque:
                         currentBill.Date = bill.Chqeue.ReceivedDate;
                         currentBill.Chqeue.UpdatedDate = DateTime.Now;
-                        currentBill.Chqeue.DateOfCollect = bill.Chqeue.DateOfCollect;
-                        currentBill.Chqeue.DateInsideAccount = bill.Chqeue.DateInsideAccount;
                         currentBill.Chqeue.ChequeNo = bill.Chqeue.ChequeNo;
                         currentBill.Chqeue.BankName = bill.Chqeue.BankName;
                         currentBill.Chqeue.Amount = bill.Chqeue.Amount;
                         currentBill.Amount = bill.Chqeue.Amount;
-                        currentBill.Chqeue.CopyAtt = AttachmentService.CheckFileAbleToSave(bill.Chqeue.CopyAttachment)
-                            ? AttachmentService.SaveImg(bill.Chqeue.CopyAttachment, serverPath, "Contract")
-                            : currentBill.Chqeue.CopyAtt;
-                        currentBill.Chqeue.BankStateAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Chqeue.BankStateAttachment)
-                                ? AttachmentService.SaveImg(bill.Chqeue.BankStateAttachment, serverPath, "Contract")
-                                : currentBill.Chqeue.BankStateAtt;
-                        currentBill.Chqeue.DateOfCollectAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Chqeue.DateOfCollectAttachment)
-                                ? AttachmentService.SaveImg(bill.Chqeue.DateOfCollectAttachment, serverPath, "Contract")
-                                : currentBill.Chqeue.DateOfCollectAtt;
+                        currentBill.Chqeue.CopyAtt = SaveOptional(
+                            bill.Chqeue.CopyAttachment,
+                            currentBill.Chqeue.CopyAtt,
+                            savedFiles);
+                        currentBill.Chqeue.BankStateAtt = SaveOptional(
+                            bill.Chqeue.BankStateAttachment,
+                            currentBill.Chqeue.BankStateAtt,
+                            savedFiles);
+                        currentBill.Chqeue.DateOfCollectAtt = SaveOptional(
+                            bill.Chqeue.DateOfCollectAttachment,
+                            currentBill.Chqeue.DateOfCollectAtt,
+                            savedFiles);
                         currentBill.Chqeue.ReceivedDate = bill.Chqeue.ReceivedDate;
                         break;
                     case TypeOfPayment.BankTransfer:
                         currentBill.Transfer.Amount = bill.Transfer.Amount;
                         currentBill.Amount = bill.Transfer.Amount;
                         currentBill.Transfer.UpdatedDate = DateTime.Now;
-                        currentBill.Transfer.TransferApprovalAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Transfer.TransferApprovalAttachment)
-                                ? AttachmentService.SaveImg(bill.Transfer.TransferApprovalAttachment, serverPath,
-                                    "Contract")
-                                : currentBill.Transfer.TransferApprovalAtt;
-                        currentBill.Transfer.BankStateAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Transfer.BankStateAttachment)
-                                ? AttachmentService.SaveImg(bill.Transfer.BankStateAttachment, serverPath, "Contract")
-                                : currentBill.Transfer.BankStateAtt;
+                        currentBill.Transfer.TransferApprovalAtt = SaveOptional(
+                            bill.Transfer.TransferApprovalAttachment,
+                            currentBill.Transfer.TransferApprovalAtt,
+                            savedFiles);
+                        currentBill.Transfer.BankStateAtt = SaveOptional(
+                            bill.Transfer.BankStateAttachment,
+                            currentBill.Transfer.BankStateAtt,
+                            savedFiles);
                         currentBill.Transfer.DateOfCollect = bill.Transfer.DateOfCollect;
                         break;
                     case TypeOfPayment.Cash:
@@ -829,18 +789,20 @@ namespace HossamFullAuth.Services.Payment
                         currentBill.Cash.UpdatedDate = DateTime.Now;
                         currentBill.Cash.DateInsideAccount = bill.Cash.DateInsideAccount;
                         currentBill.Cash.ReceivedDate = bill.Cash.ReceivedDate;
-                        currentBill.Cash.BankStateAtt = AttachmentService.CheckFileAbleToSave(bill.Cash.BankStateAtt)
-                            ? AttachmentService.SaveImg(bill.Cash.BankStateAtt, serverPath, "Contract")
-                            : currentBill.Cash.BankStateAtt;
-                        currentBill.Cash.DepositRecAtt = AttachmentService.CheckFileAbleToSave(bill.Cash.DepositRecAtt)
-                            ? AttachmentService.SaveImg(bill.Cash.DepositRecAtt, serverPath, "Contract")
-                            : currentBill.Cash.DepositRecAtt;
+                        currentBill.Cash.BankStateAtt = SaveOptional(
+                            bill.Cash.BankStateAtt,
+                            currentBill.Cash.BankStateAtt,
+                            savedFiles);
+                        currentBill.Cash.DepositRecAtt = SaveOptional(
+                            bill.Cash.DepositRecAtt,
+                            currentBill.Cash.DepositRecAtt,
+                            savedFiles);
 
                         break;
                 }
 
                 currentBill.UpdatedDate = DateTime.Now;
-                currentBill.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                currentBill.UpdatedByUser = CurrentUserId;
                 _unitOfWork.PaymentRepository.Edit(currentBill);
                 _unitOfWork.CommitChanges();
             }
@@ -879,7 +841,7 @@ namespace HossamFullAuth.Services.Payment
             {
                 currentDepsoit.Reforms = deposit.Reforms;
                 currentDepsoit.UpdatedDate = DateTime.Now;
-                currentDepsoit.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                currentDepsoit.UpdatedByUser = CurrentUserId;
                 currentDepsoit.InsideAccount = true;
                 _unitOfWork.CommitChanges();
                 return _unitOfWork.ContractRepository.GetByDeposit(deposit.Id);
@@ -903,7 +865,6 @@ namespace HossamFullAuth.Services.Payment
             }
 
             var payment = result.PaymentModelToViewModel();
-            payment.StatusBadge = PaymentStatusBadgeModel.Create(payment.State, payment.Date, DateTime.Today);
             payment.Contract = result.Contract.ContractModelToViewModel();
             payment.Contract.Unit = result.Contract.Unit.UnitModelToViewModel();
             payment.Contract.Unit.Project = result.Contract.Unit.Project.ProjectModelToViewModel();
@@ -911,20 +872,138 @@ namespace HossamFullAuth.Services.Payment
             switch (payment.TypeOfPayment)
             {
                 case TypeOfPayment.BankTransfer:
-                    payment.Transfer = result.Transfer.TransferModelToViewModel();
-                    payment.TransferId = payment.Transfer.Id;
+                    if (result.Transfer != null)
+                    {
+                        payment.Transfer = result.Transfer.TransferModelToViewModel();
+                        payment.TransferId = payment.Transfer.Id;
+                    }
                     break;
                 case TypeOfPayment.Cash:
-                    payment.Cash = result.Cash.CashModelToViewModel();
-                    payment.CashId = payment.Cash.Id;
+                    if (result.Cash != null)
+                    {
+                        payment.Cash = result.Cash.CashModelToViewModel();
+                        payment.CashId = payment.Cash.Id;
+                    }
                     break;
                 case TypeOfPayment.Cheque:
-                    payment.Chqeue = result.Chqeue.ChequeModelToViewModel();
-                    payment.ChqeueId = payment.Chqeue.Id;
+                    if (result.Chqeue != null)
+                    {
+                        payment.Chqeue = result.Chqeue.ChequeModelToViewModel();
+                        payment.ChqeueId = payment.Chqeue.Id;
+                    }
                     break;
             }
 
+            ApplyPresentation(payment, result, DateTime.Today);
+
             return payment;
+        }
+
+        public async Task<ViewPaymentViewModel?> GetPaymentDetailsAsync(
+            int id,
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default)
+        {
+            var payment = GetPaymnetIncludeAll(id);
+            if (payment == null) return null;
+            var evaluations = await FinancialEvaluator.EvaluateManyAsync([id], cancellationToken);
+            if (evaluations.TryGetValue(id, out var evaluation))
+                ApplyPresentation(payment, evaluation, asOfDate);
+            return payment;
+        }
+
+        private static void ApplyPresentation(
+            CustomizeViewPaymentViewModel payment,
+            DateTime asOfDate)
+        {
+            var hasMethodRecord = payment.Cash != null
+                                  || payment.Transfer != null
+                                  || payment.Cheque != null;
+            payment.Presentation = PaymentPresentationModel.Create(
+                payment.State,
+                payment.TypeOfPayment,
+                payment.Date,
+                asOfDate,
+                hasMethodRecord,
+                payment.Cheque?.Status,
+                payment.HasReliableChequeWorkflow,
+                payment.Cheque != null);
+            payment.StatusBadge = payment.Presentation.StatusBadge;
+        }
+
+        private static void ApplyPresentation(
+            CustomizeViewPaymentViewModel payment,
+            FinancialCollectionEvaluation evaluation,
+            DateTime asOfDate)
+        {
+            var hasMethodRecord = payment.Cash != null
+                                  || payment.Transfer != null
+                                  || payment.Cheque != null;
+            payment.FinancialCollectionStatus = evaluation.Status;
+            payment.FinancialCollectionDate = evaluation.CollectionDate;
+            payment.Presentation = PaymentPresentationModel.Create(
+                payment.State,
+                payment.TypeOfPayment,
+                payment.Date,
+                asOfDate,
+                hasMethodRecord,
+                payment.Cheque?.Status,
+                payment.HasReliableChequeWorkflow,
+                payment.Cheque != null,
+                evaluation.Status);
+            payment.StatusBadge = payment.Presentation.StatusBadge;
+        }
+
+        private static void ApplyPresentation(
+            ViewPaymentViewModel payment,
+            FinancialCollectionEvaluation evaluation,
+            DateTime asOfDate)
+        {
+            var hasMethodRecord = payment.CashId.HasValue
+                                  || payment.TransferId.HasValue
+                                  || payment.ChqeueId.HasValue;
+            payment.FinancialCollectionStatus = evaluation.Status;
+            payment.FinancialCollectionDate = evaluation.CollectionDate;
+            payment.Presentation = PaymentPresentationModel.Create(
+                payment.State,
+                payment.TypeOfPayment,
+                payment.Date,
+                asOfDate,
+                hasMethodRecord,
+                payment.Chqeue?.Status,
+                payment.TypeOfPayment == TypeOfPayment.Cheque
+                && payment.Chqeue != null,
+                payment.ChqeueId.HasValue,
+                evaluation.Status);
+            payment.StatusBadge = payment.Presentation.StatusBadge;
+        }
+
+        private IPaymentFinancialCollectionEvaluator FinancialEvaluator =>
+            _financialCollectionEvaluator
+            ?? throw new InvalidOperationException(
+                "Financial collection evaluation is required for operational Payment decisions.");
+
+        private static void ApplyPresentation(
+            ViewPaymentViewModel payment,
+            Models.Entities.Payment entity,
+            DateTime asOfDate)
+        {
+            var hasMethodRecord = entity.CashId.HasValue
+                                  || entity.TransferId.HasValue
+                                  || entity.ChqeueId.HasValue;
+            var hasReliableChequeWorkflow = entity.TypeOfPayment == TypeOfPayment.Cheque
+                                            && entity.Chqeue != null
+                                            && entity.WorkflowGeneration == PaymentWorkflowGeneration.V2;
+            payment.Presentation = PaymentPresentationModel.Create(
+                entity.State,
+                entity.TypeOfPayment,
+                entity.Date,
+                asOfDate,
+                hasMethodRecord,
+                entity.Chqeue?.Status,
+                hasReliableChequeWorkflow,
+                entity.ChqeueId.HasValue);
+            payment.StatusBadge = payment.Presentation.StatusBadge;
         }
 
         public IEnumerable<CustomizeViewContractViewModel> GetAllPaymentsIncludeAllDetails()
@@ -942,11 +1021,11 @@ namespace HossamFullAuth.Services.Payment
         {
             var payment = _unitOfWork.PaymentRepository.GetPaymnetIncludeAll(id);
             payment.UpdatedDate = DateTime.Now;
-            payment.UpdatedByUser = ApplicationUserService.GetUser().Id;
+            payment.UpdatedByUser = CurrentUserId;
             switch (payment.Contract.TypeOfPayment)
             {
                 case TypeOfPayment.BankTransfer:
-                    payment.Transfer.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                    payment.Transfer.UpdatedByUser = CurrentUserId;
                     payment.Transfer.UpdatedDate = DateTime.Now;
                     payment.Transfer.TransferApprovalAtt =
                         AttachmentService.CheckFileAbleToSave(attachment)
@@ -955,7 +1034,7 @@ namespace HossamFullAuth.Services.Payment
                             : payment.Transfer.TransferApprovalAtt;
                     break;
                 case TypeOfPayment.Cash:
-                    payment.Cash.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                    payment.Cash.UpdatedByUser = CurrentUserId;
                     payment.Cash.UpdatedDate = DateTime.Now;
                     payment.Cash.BankStateAtt =
                         AttachmentService.CheckFileAbleToSave(attachment)
@@ -964,7 +1043,7 @@ namespace HossamFullAuth.Services.Payment
                             : payment.Cash.BankStateAtt;
                     break;
                 case TypeOfPayment.Cheque:
-                    payment.Chqeue.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                    payment.Chqeue.UpdatedByUser = CurrentUserId;
                     payment.Chqeue.UpdatedDate = DateTime.Now;
                     payment.Chqeue.CopyAtt =
                         AttachmentService.CheckFileAbleToSave(attachment)
@@ -1016,6 +1095,24 @@ namespace HossamFullAuth.Services.Payment
 
         public void AddAttac(ViewPaymentViewModel bill, string serverPath)
         {
+            var savedFiles = new List<string>();
+            try
+            {
+                AddAttachmentsCore(bill, savedFiles);
+            }
+            catch (Exception exception)
+            {
+                Cleanup(savedFiles);
+                _logger.LogError(exception,
+                    "Payment attachment update failed for payment {PaymentId}", bill.Id);
+                throw;
+            }
+        }
+
+        private void AddAttachmentsCore(
+            ViewPaymentViewModel bill,
+            ICollection<string> savedFiles)
+        {
             var currentBill = _unitOfWork.PaymentRepository.GetPaymnetIncludeAll(bill.Id);
             if (currentBill != null)
             {
@@ -1024,44 +1121,25 @@ namespace HossamFullAuth.Services.Payment
                 {
                     case TypeOfPayment.Cheque:
                         currentBill.Chqeue.UpdatedDate = DateTime.Now;
-                        currentBill.Chqeue.CopyAtt = AttachmentService.CheckFileAbleToSave(bill.Chqeue.CopyAttachment)
-                            ? AttachmentService.SaveImg(bill.Chqeue.CopyAttachment, serverPath, "Contract")
-                            : currentBill.Chqeue.CopyAtt;
-                        currentBill.Chqeue.BankStateAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Chqeue.BankStateAttachment)
-                                ? AttachmentService.SaveImg(bill.Chqeue.BankStateAttachment, serverPath, "Contract")
-                                : currentBill.Chqeue.BankStateAtt;
-                        currentBill.Chqeue.DateOfCollectAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Chqeue.DateOfCollectAttachment)
-                                ? AttachmentService.SaveImg(bill.Chqeue.DateOfCollectAttachment, serverPath, "Contract")
-                                : currentBill.Chqeue.DateOfCollectAtt;
+                        currentBill.Chqeue.CopyAtt = SaveOptional(bill.Chqeue.CopyAttachment, currentBill.Chqeue.CopyAtt, savedFiles);
+                        currentBill.Chqeue.BankStateAtt = SaveOptional(bill.Chqeue.BankStateAttachment, currentBill.Chqeue.BankStateAtt, savedFiles);
+                        currentBill.Chqeue.DateOfCollectAtt = SaveOptional(bill.Chqeue.DateOfCollectAttachment, currentBill.Chqeue.DateOfCollectAtt, savedFiles);
                         break;
                     case TypeOfPayment.BankTransfer:
                         currentBill.Transfer.UpdatedDate = DateTime.Now;
-                        currentBill.Transfer.TransferApprovalAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Transfer.TransferApprovalAttachment)
-                                ? AttachmentService.SaveImg(bill.Transfer.TransferApprovalAttachment, serverPath,
-                                    "Contract")
-                                : currentBill.Transfer.TransferApprovalAtt;
-                        currentBill.Transfer.BankStateAtt =
-                            AttachmentService.CheckFileAbleToSave(bill.Transfer.BankStateAttachment)
-                                ? AttachmentService.SaveImg(bill.Transfer.BankStateAttachment, serverPath, "Contract")
-                                : currentBill.Transfer.BankStateAtt;
+                        currentBill.Transfer.TransferApprovalAtt = SaveOptional(bill.Transfer.TransferApprovalAttachment, currentBill.Transfer.TransferApprovalAtt, savedFiles);
+                        currentBill.Transfer.BankStateAtt = SaveOptional(bill.Transfer.BankStateAttachment, currentBill.Transfer.BankStateAtt, savedFiles);
                         break;
                     case TypeOfPayment.Cash:
                         currentBill.Cash.UpdatedDate = DateTime.Now;
-                        currentBill.Cash.BankStateAtt = AttachmentService.CheckFileAbleToSave(bill.Cash.BankStateAtt)
-                            ? AttachmentService.SaveImg(bill.Cash.BankStateAtt, serverPath, "Contract")
-                            : currentBill.Cash.BankStateAtt;
-                        currentBill.Cash.DepositRecAtt = AttachmentService.CheckFileAbleToSave(bill.Cash.DepositRecAtt)
-                            ? AttachmentService.SaveImg(bill.Cash.DepositRecAtt, serverPath, "Contract")
-                            : currentBill.Cash.DepositRecAtt;
+                        currentBill.Cash.BankStateAtt = SaveOptional(bill.Cash.BankStateAtt, currentBill.Cash.BankStateAtt, savedFiles);
+                        currentBill.Cash.DepositRecAtt = SaveOptional(bill.Cash.DepositRecAtt, currentBill.Cash.DepositRecAtt, savedFiles);
 
                         break;
                 }
 
                 currentBill.UpdatedDate = DateTime.Now;
-                currentBill.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                currentBill.UpdatedByUser = CurrentUserId;
                 _unitOfWork.PaymentRepository.Edit(currentBill);
                 _unitOfWork.CommitChanges();
             }
@@ -1088,6 +1166,29 @@ namespace HossamFullAuth.Services.Payment
                 currentPayment.Notes = model.Notes;
                 _unitOfWork.PaymentRepository.Edit(currentPayment);
                 _unitOfWork.CommitChanges();
+            }
+        }
+
+        private string SaveOptional(
+            IFormFile? file,
+            string? existingStorageKey,
+            ICollection<string> savedFiles)
+        {
+            if (file == null)
+            {
+                return existingStorageKey ?? string.Empty;
+            }
+
+            var storageKey = _fileStorageService.Save(file, "payments");
+            savedFiles.Add(storageKey);
+            return storageKey;
+        }
+
+        private void Cleanup(IEnumerable<string> storageKeys)
+        {
+            foreach (var storageKey in storageKeys)
+            {
+                _fileStorageService.Delete(storageKey);
             }
         }
 

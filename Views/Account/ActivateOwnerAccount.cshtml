@@ -9,8 +9,8 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Securely activate your EstatePro owner account." />
-    <title>Activate Owner Account · EstatePro</title>
+    <meta name="description" content="Securely activate your RealState owner account." />
+    <title>Activate Owner Account · RealState</title>
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <style>
         @@keyframes activation-card-enter {
@@ -46,13 +46,8 @@
 
         <section class="activation-card relative w-full max-w-lg overflow-hidden rounded-[24px] border border-[#E2E8F0] bg-white shadow-[0_24px_60px_-24px_rgba(6,26,51,0.22)]" aria-labelledby="activation-title">
             <div class="border-b border-slate-100 px-6 py-5 sm:px-9">
-                <a asp-controller="Account" asp-action="Login" class="inline-flex items-center gap-3 no-underline" aria-label="EstatePro login">
-                    <img src="~/images/brand-logo.svg" alt="" class="activation-mark h-11 w-12 object-contain" />
-                    <span>
-                        <span class="block text-lg font-bold tracking-tight text-[#0B2545]">EstatePro</span>
-                        <span class="block text-[11px] font-semibold tracking-[0.16em] text-slate-400 uppercase">Real Estate ERP</span>
-                    </span>
-                </a>
+                @await Html.PartialAsync("~/Views/Shared/Components/Navigation/_NavbarBrand.cshtml",
+                    new HossamFullAuth.ViewModels.UI.TopNavbarModel { BrandController = "Account", BrandAction = "Login" })
             </div>
 
             <div class="px-6 py-8 sm:px-9 sm:py-9">
@@ -64,26 +59,26 @@
                         </svg>
                     </div>
 
-                    <h1 id="activation-title" class="mt-5 text-2xl font-bold tracking-tight text-[#0B2545] sm:text-3xl">Activation Link Unavailable</h1>
+                    <h1 id="activation-title" class="mt-5 text-2xl font-bold tracking-tight text-navy-900 sm:text-3xl">Activation Link Unavailable</h1>
                     <p class="mt-3 text-sm leading-6 text-slate-600">This activation link is invalid or has expired. Ask an administrator to generate a new owner activation link.</p>
 
                     <div class="mt-6 rounded-xl border border-red-100 bg-red-50/70 px-4 py-3 text-sm leading-6 text-red-700" role="alert">
                         For your security, expired or previously used links cannot be reused.
                     </div>
 
-                    <a asp-controller="Account" asp-action="Login" class="mt-7 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#0B2545] px-5 text-sm font-semibold text-white no-underline shadow-sm shadow-[#061A33]/10 transition duration-200 hover:-translate-y-0.5 hover:bg-[#061A33] hover:shadow-[0_12px_24px_-10px_rgba(6,26,51,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2545] focus-visible:ring-offset-2">
+                    <a asp-controller="Account" asp-action="Login" class="mt-7 inline-flex h-12 w-full items-center justify-center rounded-xl bg-navy-900 px-5 text-sm font-semibold text-white no-underline shadow-sm shadow-[#061A33]/10 transition duration-200 hover:-translate-y-0.5 hover:bg-[#061A33] hover:shadow-[0_12px_24px_-10px_rgba(6,26,51,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2545] focus-visible:ring-offset-2">
                         Back to Login
                     </a>
                 }
                 else
                 {
-                    <div class="activation-mark flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF4FA] text-[#0B2545] ring-1 ring-inset ring-[#DCE7F2]" aria-hidden="true">
+                    <div class="activation-mark flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF4FA] text-navy-900 ring-1 ring-inset ring-[#DCE7F2]" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-6 w-6">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m5.25-3.474c.54.18.99.587 1.13 1.14a11.06 11.06 0 0 1 .37 2.834c0 5.112-3.46 9.414-8.17 10.702a1.61 1.61 0 0 1-.83 0C8.04 19.664 4.58 15.362 4.58 10.25c0-.977.127-1.925.367-2.828.148-.558.6-.968 1.146-1.147A18.48 18.48 0 0 0 11.4 3.49a1.5 1.5 0 0 1 1.2 0 18.48 18.48 0 0 0 5.306 2.786c.774.252 1.56.252 2.344 0Z" />
                         </svg>
                     </div>
 
-                    <h1 id="activation-title" class="mt-5 text-2xl font-bold tracking-tight text-[#0B2545] sm:text-3xl">Activate Your Owner Account</h1>
+                    <h1 id="activation-title" class="mt-5 text-2xl font-bold tracking-tight text-navy-900 sm:text-3xl">Activate Your Owner Account</h1>
                     <p class="mt-3 text-sm leading-6 text-slate-500">Set up your account to securely access your real estate portfolio.</p>
 
                     <form id="owner-activation-form" asp-action="ActivateOwnerAccount" method="post" class="mt-7 space-y-5">
@@ -94,32 +89,50 @@
                         <div asp-validation-summary="ModelOnly" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700 empty:hidden" role="alert"></div>
 
                         <div class="form-field">
-                            <label asp-for="NewPassword" class="form-label font-semibold"></label>
+                            <label asp-for="NewPassword" class="form-label font-semibold">New Password <span class="form-required">*</span></label>
                             <div class="relative">
                                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-5 w-5">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 0 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                                     </svg>
                                 </span>
-                                <input asp-for="NewPassword" autocomplete="new-password" placeholder="Create a secure password" class="input h-12 bg-slate-50 pl-11 focus:bg-white" />
+                                <input asp-for="NewPassword" type="password" autocomplete="new-password" placeholder="Create a secure password" class="input h-12 bg-slate-50 pl-11 pr-12 focus:bg-white" />
+                                <button type="button" data-password-toggle="NewPassword" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B2545]">
+                                    <svg data-password-visible-icon xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                    </svg>
+                                    <svg data-password-hidden-icon xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="hidden h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                    </svg>
+                                </button>
                             </div>
                             <span asp-validation-for="NewPassword" class="form-error leading-5"></span>
                         </div>
 
                         <div class="form-field">
-                            <label asp-for="ConfirmPassword" class="form-label font-semibold"></label>
+                            <label asp-for="ConfirmPassword" class="form-label font-semibold">Confirm Password <span class="form-required">*</span></label>
                             <div class="relative">
                                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-5 w-5">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 0 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                                     </svg>
                                 </span>
-                                <input asp-for="ConfirmPassword" autocomplete="new-password" placeholder="Re-enter your password" class="input h-12 bg-slate-50 pl-11 focus:bg-white" />
+                                <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter your password" class="input h-12 bg-slate-50 pl-11 pr-12 focus:bg-white" />
+                                <button type="button" data-password-toggle="ConfirmPassword" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B2545]">
+                                    <svg data-password-visible-icon xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                    </svg>
+                                    <svg data-password-hidden-icon xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="hidden h-5 w-5" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                    </svg>
+                                </button>
                             </div>
                             <span asp-validation-for="ConfirmPassword" class="form-error leading-5"></span>
                         </div>
 
-                        <button id="activate-account-button" type="submit" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0B2545] px-5 text-sm font-semibold text-white shadow-sm shadow-[#061A33]/10 transition duration-200 hover:-translate-y-0.5 hover:bg-[#061A33] hover:shadow-[0_12px_24px_-10px_rgba(6,26,51,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2545] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70">
+                        <button id="activate-account-button" type="submit" class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 text-sm font-semibold text-white shadow-sm shadow-[#061A33]/10 transition duration-200 hover:-translate-y-0.5 hover:bg-[#061A33] hover:shadow-[0_12px_24px_-10px_rgba(6,26,51,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2545] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-70">
                             <svg data-activation-spinner class="hidden h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle class="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3"></circle>
                                 <path class="opacity-90" fill="currentColor" d="M21 12a9 9 0 0 0-9-9v3a6 6 0 0 1 6 6h3Z"></path>
@@ -129,7 +142,7 @@
                     </form>
 
                     <div class="mt-6 text-center">
-                        <a asp-controller="Account" asp-action="Login" class="text-sm font-semibold text-[#0B2545] no-underline transition-colors hover:text-[#061A33] hover:underline">Back to Login</a>
+                        <a asp-controller="Account" asp-action="Login" class="text-sm font-semibold text-navy-900 no-underline transition-colors hover:text-[#061A33] hover:underline">Back to Login</a>
                     </div>
 
                     <div class="mt-7 flex items-center justify-center gap-2 border-t border-slate-100 pt-5 text-xs text-slate-400">
@@ -151,6 +164,21 @@
             (() => {
                 const form = document.getElementById('owner-activation-form');
                 const button = document.getElementById('activate-account-button');
+
+                document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
+                    toggle.addEventListener('click', () => {
+                        const input = document.getElementById(toggle.dataset.passwordToggle);
+                        if (!input) return;
+
+                        const show = input.type === 'password';
+                        input.type = show ? 'text' : 'password';
+                        toggle.querySelector('[data-password-visible-icon]')?.classList.toggle('hidden', show);
+                        toggle.querySelector('[data-password-hidden-icon]')?.classList.toggle('hidden', !show);
+                        toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                        toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+                        input.focus({ preventScroll: true });
+                    });
+                });
 
                 form?.addEventListener('submit', (event) => {
                     const clientValidationFailed = window.jQuery

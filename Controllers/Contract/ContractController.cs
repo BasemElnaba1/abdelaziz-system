@@ -44,13 +44,23 @@ namespace HossamFullAuth .Controllers.Contract
             _emailHistoryManagerService = emailHistoryManagerService;
         }
 
+        [HttpGet]
+        [Authorize(Policy = HossamFullAuth.Security.AuthorizationPolicies.AdministratorsAndEmployees)]
+        public async Task<IActionResult> ExportExcel([FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists)
+        {
+            var page = await lists.ContractsAsync(HttpContext.RequestAborted, paginate: false);
+            return File(HossamFullAuth.Services.Export.ListExcelExport.Contracts(page.Contracts),
+                HossamFullAuth.Services.Export.ListExcelExport.ContentType, "Contracts.xlsx");
+        }
+
         #region Actions
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Index()
+        public async Task<ActionResult> Index([FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists)
         {
-            return View(_contractManagerService.BuildIndexViewModel(DateTime.Today));
+            var model = await lists.ContractsAsync(HttpContext.RequestAborted);
+            return model == null ? NotFound() : View(model);
         }
 
         [HttpGet]
@@ -79,8 +89,7 @@ namespace HossamFullAuth .Controllers.Contract
             {
                 var result = _contractManagerService.CreateContract(
                     contract,
-                    ReadPaymentSchedule(),
-                    Server.MapPath("~/Attachments/Contract"));
+                    ReadPaymentSchedule());
                 if (result.Succeeded)
                 {
                     return RedirectToAction("Get", new { id = result.ContractId });
@@ -103,10 +112,7 @@ namespace HossamFullAuth .Controllers.Contract
             {
                 return View(contract);
             }
-            else
-            {
-                return RedirectToAction("Create");
-            }
+            return NotFound();
 
         }
 
@@ -120,24 +126,23 @@ namespace HossamFullAuth .Controllers.Contract
             {
                 return View(temp);
             }
-            else
-            {
-                return RedirectToAction("Create");
-            }
+            return NotFound();
 
         }
 
         [HttpPost]
         [Authorize(Roles = RoleName.All)]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(EditContractViewModel contract)
+        public async Task<ActionResult> Edit(
+            EditContractViewModel contract,
+            CancellationToken cancellationToken)
         {
             if (ModelState.IsValid)
             {
-                var result = _contractManagerService.UpdateContract(
+                var result = await _contractManagerService.UpdateContractAsync(
                     contract,
                     ReadPaymentSchedule(),
-                    Server.MapPath("~/Attachments/Contract"));
+                    cancellationToken);
                 if (result.Succeeded)
                 {
                     return RedirectToAction("Get", new { id = result.ContractId });
@@ -150,6 +155,24 @@ namespace HossamFullAuth .Controllers.Contract
             return View(contract);
         }
 
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult AddNote(int id, string? newNote)
+        {
+            var result = _contractManagerService.AddNote(id, newNote);
+            if (result.Succeeded)
+            {
+                TempData["ContractNoteSuccess"] = "Note added.";
+                return RedirectToAction("Get", new { id });
+            }
+
+            var contract = _contractManagerService.Get(id);
+            if (contract == null) return NotFound();
+            ViewData["NewNote"] = newNote;
+            ViewData["ContractNoteError"] = string.Join(" ", result.Errors.Select(error => error.Message));
+            return View("Get", contract);
+        }
 
         [HttpPost]
         [Authorize(Roles = RoleName.All)]
@@ -170,6 +193,7 @@ namespace HossamFullAuth .Controllers.Contract
             return RedirectToAction("Index");
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult ChangeDeposit(int id)
@@ -187,6 +211,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = RoleName.All)]
@@ -203,6 +228,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult MailHistory(int? id)
@@ -216,6 +242,7 @@ namespace HossamFullAuth .Controllers.Contract
             return RedirectToAction("Index");
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult MailBody(int? id)
@@ -229,6 +256,7 @@ namespace HossamFullAuth .Controllers.Contract
             return RedirectToAction("Index");
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult ContractMultiUnit(int id)
@@ -246,21 +274,20 @@ namespace HossamFullAuth .Controllers.Contract
         {
             var contract = _contractManagerService.BuildRenewalViewModel(id, DateTime.Now);
             return contract == null
-                ? RedirectToAction("RenewContract")
+                ? NotFound()
                 : View(contract);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult NewContract(CreateContractViewModel contract)
+        public async Task<ActionResult> NewContract(CreateContractViewModel contract)
         {
             if (ModelState.IsValid)
             {
-                var result = _contractManagerService.RenewContract(
+                var result = await _contractManagerService.RenewContractAsync(
                     contract,
-                    ReadPaymentSchedule(),
-                    Server.MapPath("~/Attachments/Contract"));
+                    ReadPaymentSchedule());
                 if (result.Succeeded)
                 {
                     return RedirectToAction("Get", new { id = result.ContractId });
@@ -274,6 +301,7 @@ namespace HossamFullAuth .Controllers.Contract
         }
 
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult RenewContract()
@@ -287,6 +315,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         #region Close Contract
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult CloseContract()
@@ -296,27 +325,35 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult CloseContractConfirm(int id)
+        public async Task<ActionResult> CloseContractConfirm(int id, CancellationToken cancellationToken)
         {
 
-            var model = _contractManagerService.BuildCloseContractViewModel(id, DateTime.Now);
+            var model = await _contractManagerService.BuildCloseContractViewModelAsync(
+                id,
+                DateTime.Now,
+                cancellationToken);
             return model == null ? RedirectToAction("CloseContract") : View(model);
 
         }
 
+        [NonAction]
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult CloseContractConfirm(CreateCloseContractViewModel closeContract)
+        public async Task<ActionResult> CloseContractConfirm(
+            CreateCloseContractViewModel closeContract,
+            CancellationToken cancellationToken)
         {
 
             if (ModelState.IsValid)
             {
-                var result = _contractManagerService.CloseContract(
+                var result = await _contractManagerService.CloseContractAsync(
                     closeContract,
-                    Server.MapPath("~/Attachments/Contract"));
+                    Server.MapPath("~/Attachments/Contract"),
+                    cancellationToken);
                 if (result.Succeeded)
                 {
                     return RedirectToAction("Index");
@@ -329,12 +366,13 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Close(int id)
+        public async Task<ActionResult> Close(int id, CancellationToken cancellationToken)
         {
 
-            var temp = _contractManagerService.GetClosableContract(id);
+            var temp = await _contractManagerService.GetClosableContractAsync(id, cancellationToken);
             if (temp != null)
             {
                 return View(temp);
@@ -344,6 +382,7 @@ namespace HossamFullAuth .Controllers.Contract
         }
 
 
+        [NonAction]
         public ActionResult GetClose(int id)
         {
             var close = _contractManagerService.GetClose(id);
@@ -360,6 +399,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         #region Case Contract
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult CaseContract()
@@ -369,6 +409,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult CaseContractConfirm(int id)
@@ -379,6 +420,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = RoleName.All)]
@@ -402,6 +444,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult Case(int id)
@@ -417,6 +460,7 @@ namespace HossamFullAuth .Controllers.Contract
         }
 
 
+        [NonAction]
         public ActionResult GetCase(int id)
         {
             var caseContract = _contractManagerService.GetCase(id);
@@ -432,6 +476,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         #region Terminate Contract
 
+        [NonAction]
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult TerminateContract()
@@ -452,7 +497,7 @@ namespace HossamFullAuth .Controllers.Contract
                 return View(model);
             }
 
-            return RedirectToAction("TerminateContract");
+            return NotFound();
         }
 
         [HttpPost]
@@ -462,9 +507,7 @@ namespace HossamFullAuth .Controllers.Contract
         {
             if (ModelState.IsValid)
             {
-                var result = _contractManagerService.TerminateContract(
-                    terminationViewModel,
-                    Server.MapPath("~/Attachments/Contract"));
+                var result = _contractManagerService.TerminateContract(terminationViewModel);
                 if (result.Succeeded)
                 {
                     return RedirectToAction("Get", new {id = terminationViewModel.ContractId});
@@ -479,6 +522,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         public ActionResult GetTerminate(int id)
         {
             var ter = _contractManagerService.GetTerminate(id);
@@ -546,6 +590,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         #region Return Json
 
+        [HttpGet]
         public ActionResult GetUnit(int? id)
         {
             if (id == null || id == 0)
@@ -557,6 +602,7 @@ namespace HossamFullAuth .Controllers.Contract
             return Json(_contractManagerService.GetUnit((int) id));
         }
 
+        [HttpGet]
         public ActionResult GetTenant(int? id)
         {
             if (id == null || id == 0)
@@ -569,19 +615,19 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [HttpGet]
         [Compress]
-        public ActionResult GetAll()
+        public async Task<JsonResult> GetAll(
+            [FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists,
+            [FromServices] HossamFullAuth.Services.Pagination.ListPagination pagination,
+            CancellationToken cancellationToken)
         {
-            /*
-            if (Cache == null)
-            {
-                Cache = _contractManagerService.GetAllContracts();
-            }
-            */
-
-            return Json(_contractManagerService.GetAllContracts());
+            var result = await lists.ContractsAsync(cancellationToken);
+            return Json(new { Items = result.Contracts, pagination.Model!.CurrentPage,
+                pagination.Model.PageSize, pagination.Model.TotalRecords, pagination.Model.TotalPages });
         }
 
+        [HttpGet]
         public ActionResult GetProject(int? id)
         {
             if (id == null || id == 0)
@@ -598,22 +644,26 @@ namespace HossamFullAuth .Controllers.Contract
 
         #region Return PartialView
 
+        [HttpGet]
         public ActionResult GetAllEmptyUnit(int id)
         {
             return PartialView("_GetAllVacantsUnitPartialView", _contractManagerService.GetAllEmptyUnit(id));
         }
 
+        [HttpGet]
         public ActionResult GetAllOccupiesUnitsByProject(int id)
         {
             return PartialView("_GetAllVacantsUnitPartialView",
                 _contractManagerService.GetAllOccupiesUnitsByProject(id));
         }
 
+        [HttpGet]
         public ActionResult GetAllUnit(int id)
         {
             return PartialView("_GetAllVacantsUnitPartialView", _contractManagerService.GetAllUnitByProjectId(id));
         }
 
+        [NonAction]
         [HttpGet]
         public ActionResult GetContract(int tenant, int unit, string tawtheeqNo, string status)
         {
@@ -627,12 +677,14 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         public ActionResult GetDepositChequeView()
         {
             return PartialView("GetDepositChequeView");
 
         }
 
+        [NonAction]
         public ActionResult GetDepositChequeWithOutDateView()
         {
 
@@ -640,6 +692,7 @@ namespace HossamFullAuth .Controllers.Contract
 
         }
 
+        [NonAction]
         public ActionResult GetDepositCashView()
         {
             return PartialView("GetDepositCashView");
@@ -654,7 +707,9 @@ namespace HossamFullAuth .Controllers.Contract
             Request.Form["item.Type"].ToArray(),
             Request.Form["item.State"].ToArray(),
             Request.Form["item.Chqeue.BankName"].ToArray(),
-            Request.Form["item.Chqeue.ChequeNo"].ToArray());
+            Request.Form["item.Chqeue.ChequeNo"].ToArray(),
+            Request.Form["existingPayment.Id"].ToArray(),
+            Request.Form["existingPayment.Version"].ToArray());
 
         private void AddOperationErrors(ContractOperationResult result)
         {

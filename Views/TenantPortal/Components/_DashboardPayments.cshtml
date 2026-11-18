@@ -1,0 +1,53 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.TenantPortal
+@model IReadOnlyList<TenantPortalPaymentItemViewModel>
+@{
+    var sections = new[]
+    {
+        (Key: "upcoming", Title: "Upcoming payments", Items: Model.Where(payment => payment.CollectionStatus != FinancialCollectionStatus.Collected && payment.CollectionStatus != FinancialCollectionStatus.Returned).ToList(), Empty: "No upcoming payments."),
+        (Key: "history", Title: "Paid payments", Items: Model.Where(payment => payment.CollectionStatus == FinancialCollectionStatus.Collected).ToList(), Empty: "No paid payments yet."),
+        (Key: "history", Title: "Returned payments", Items: Model.Where(payment => payment.CollectionStatus == FinancialCollectionStatus.Returned).ToList(), Empty: "No returned payments.")
+    };
+}
+<div class="mt-5 space-y-5">
+    @foreach (var group in sections.Where(group => ViewData["PaymentSection"] == null || group.Key == (string)ViewData["PaymentSection"]!))
+    {
+        <section aria-label="@group.Title" class="overflow-hidden card">
+            <div class="tenant-section-heading border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
+                <h2 class="text-base font-bold text-navy-900 sm:text-lg" aria-label="@group.Title">@(group.Key == "upcoming" ? "Upcoming" : group.Title) <span class="text-sm font-medium text-slate-500">(@group.Items.Count)</span></h2>
+                @if (group.Key == "upcoming")
+                { <a asp-action="Payments" asp-route-contractId="@ViewData["ContractId"]" class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold text-blue-700" aria-label="View all payments">View all</a> }
+            </div>
+            @if (group.Items.Count == 0)
+            {
+                <p class="px-4 py-4 text-sm text-slate-500 sm:px-6">@group.Empty</p>
+            }
+            else
+            {
+                <ul class="divide-y divide-slate-100">
+                    @foreach (var payment in group.Items)
+                    {
+                        <li class="px-4 py-3 sm:px-6">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <p class="font-bold text-navy-900">AED @payment.Amount.ToString("N2")</p>
+                                <span class="badge  @payment.StatusClasses">@payment.Status</span>
+                            </div>
+                            <dl class="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                                <div><dt class="text-xs text-slate-500">Due date</dt><dd class="mt-1 whitespace-nowrap font-medium text-slate-700">@payment.DueDate.ToString("dd MMM yyyy")</dd></div>
+                                <div><dt class="text-xs text-slate-500">Payment method</dt><dd class="mt-1 font-medium text-slate-700">@payment.PaymentMethod</dd></div>
+                                @if (!string.IsNullOrWhiteSpace(payment.ChequeNumber))
+                                {
+                                    <div class="min-w-0"><dt class="text-xs text-slate-500">Cheque number</dt><dd class="mt-1 break-words font-medium text-slate-700">@payment.ChequeNumber</dd></div>
+                                }
+                            </dl>
+                            @if (payment.CollectionStatus == FinancialCollectionStatus.Returned)
+                            {
+                                <p class="mt-3 break-words rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"><span class="font-semibold">Return reason:</span> @(string.IsNullOrWhiteSpace(payment.ReturnReason) ? "Not recorded" : payment.ReturnReason)</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>

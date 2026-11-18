@@ -1,0 +1,22 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@model DashboardExpenseSummaryModel
+@{
+    var cards = new DashboardStatCardModel[]
+    {
+        new("Total Recorded Expenses", $"AED {Model.TotalExpenses:N2}", "wallet", "bg-rose-100 text-rose-700", Controller: "Expenses", Action: "Index"),
+        new("Recorded Expenses This Month", $"AED {Model.ExpensesThisMonth:N2}", "wallet", "bg-blue-100 text-blue-700", Controller: "Expenses", Action: "Index"),
+        new("Pending / Unpaid", $"AED {Model.PendingExpenses:N2}", "wallet", "bg-amber-100 text-amber-700", Controller: "Expenses", Action: "Index"),
+        new("Expense Records", Model.RecordCount.ToString("N0"), "document", "bg-violet-100 text-violet-700", Controller: "Expenses", Action: "Index")
+    };
+}
+
+<section aria-labelledby="expense-summary-title">
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h2 id="expense-summary-title" class="text-lg font-bold text-navy-900">Expenses</h2>
+            <p class="mt-1 text-sm text-slate-500">Recorded obligations are shown separately from ordinary pending amounts.</p>
+        </div>
+        <a asp-controller="Expenses" asp-action="Index" class="btn btn-outline btn-sm no-underline">View All Expenses</a>
+    </div>
+    @await Html.PartialAsync("~/Views/Dashboard/Components/_StatsGrid.cshtml", cards)
+</section>

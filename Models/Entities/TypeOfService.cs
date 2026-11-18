@@ -8,6 +8,7 @@ namespace HossamFullAuth.Models.Entities
     public class TypeOfService : BaseModel
     {
         public string Name { get; set; }
+        public bool IsUrgent { get; set; }
 
         public ICollection<SupplierServices> SupplierServices { get; set; }
 

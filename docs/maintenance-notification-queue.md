@@ -1,0 +1,15 @@
+# Maintenance submission notifications
+
+Submission validates the tenant request, stores photos, routes the supplier, saves the request and notification jobs, commits, wakes the worker, and returns success. No SMTP call occurs on the HTTP submission path. Supplier routing and urgent/unassigned employee/admin recipient rules remain unchanged.
+
+`MaintenanceNotifications` is a transactional outbox in the existing SQLite database. Staging jobs before commit is intentional: the request and its delivery intent commit together, so a restart between commit and worker notification cannot lose emails. Only committed jobs are visible to the worker. A small semaphore wake-up after commit is an optimization; the worker also polls every five seconds and drains committed jobs after startup.
+
+`MaintenanceNotificationWorker` is a registered `BackgroundService` using a fresh DI scope for each pass. It awaits all work and honors application shutdown. It is disabled in the Testing environment; tests invoke the processor with fake transport explicitly. It uses the existing Email settings and SMTP server; tenant email and contract reminder flows are unchanged.
+
+Each normalized recipient has one unique job per request. Workers atomically claim Pending jobs before any network call. Sent jobs are never selected again. Confirmed SMTP rejections and failures before sending retry after 1, 2, 4, and 8 minutes, with five attempts maximum. Exhausted, definitively failed jobs can be retried through `MaintenanceNotificationQueue.RetryFailedAsync` after the cause is corrected; the method refuses Sent, Sending, or NeedsReview jobs. A stable Message-ID identifies each notification for mail-server investigation.
+
+SMTP cannot guarantee exactly-once delivery after a lost acknowledgement: [RFC 5321, DATA termination](https://datatracker.ietf.org/doc/html/rfc5321#section-4.5.3.2.6). Timeouts, unknown transport errors, and abandoned Sending records are held as NeedsReview, never blindly resent. If a process dies after mail acceptance but before saving Sent, the Sending marker survives and is held for review after five minutes. Check server delivery records using the notification Message-ID before resolving these records. This deliberately favors avoiding duplicates over automatically retrying an uncertain delivery.
+
+The worker applies a 60-second send timeout and a bounded five-second outcome-save timeout. Failures include notification ID, request ID, attempt, state and error in logs. Delivery failure cannot change request data or delete photos. The request submission logs elapsed milliseconds for upload/storage, routing, DB save/commit and queue staging. Upload/storage timing measures server-side file storage after ASP.NET form binding; it does not measure the client's upload connection.
+
+Apply migration `20260915172119_AddMaintenanceNotificationOutbox` with the normal application migration process before using this version. It creates the outbox and indexes without backfilling or emailing historical requests. No live application database is manually migrated by this change.

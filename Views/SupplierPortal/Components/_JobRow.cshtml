@@ -1,0 +1,26 @@
+@model HossamFullAuth.ViewModels.SupplierPortal.SupplierPortalJob
+@using HossamFullAuth.Models.Enums
+<article class="flex flex-col gap-4 py-5 sm:flex-row sm:items-center">
+    @if (Model.HasPhoto || Model.PhotoCount > 0)
+    {
+        <img src="@(Model.HasPhoto ? Url.Action("Attachment", new { id = Model.Id }) : Url.Action("Photo", new { id = Model.Id, index = 0 }))" alt="Complaint photo for job @Model.Id" class="h-20 w-24 shrink-0 rounded-xl object-cover" loading="lazy" />
+    }
+    else
+    {
+        <div class="flex h-20 w-24 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs text-slate-500">No photo</div>
+    }
+    <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-bold text-navy-900">Job #@Model.Id · @Model.Issue</h3>
+            @if (Model.Priority == RequestPriority.Urgent) { <span class="badge badge-red">Urgent</span> }
+            else { <span class="text-xs text-slate-500">Normal priority</span> }
+        </div>
+        <p class="mt-1 text-sm font-medium text-slate-700">@Model.Building · @Model.Unit</p>
+        <p class="mt-1 line-clamp-2 break-words text-sm text-slate-500">@Model.Description</p>
+        <p class="mt-2 text-xs text-slate-500">Submitted @Model.SubmittedAt.ToString("dd MMM yyyy")</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center gap-3 sm:max-w-60 sm:flex-col sm:items-end">
+        @await Html.PartialAsync("Components/_RequestStatusBadge", new HossamFullAuth.Services.Request.RequestStatusView(Model.Lifecycle, Model.DisplayStatus, Model.BadgeClass))
+        <a asp-action="Details" asp-route-id="@Model.Id" asp-fragment="contractor-action" class="btn btn-primary btn-sm no-underline">@Model.ActionLabel</a>
+    </div>
+</article>

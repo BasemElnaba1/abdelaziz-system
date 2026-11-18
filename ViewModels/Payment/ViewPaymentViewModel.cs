@@ -1,16 +1,22 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using HossamFullAuth.ViewModels.Contract;
 using System;
 using System.ComponentModel.DataAnnotations;
 using HossamFullAuth.ViewModels.Cash;
 using HossamFullAuth.ViewModels.Cheque;
 using HossamFullAuth.ViewModels.Transfer;
+using HossamFullAuth.ViewModels.UI;
 
 namespace HossamFullAuth.ViewModels.Payment
 {
     public class ViewPaymentViewModel
     {
         public int Id { get; set; }
+        public string ScheduledChequeBankName { get; set; } = string.Empty;
+        public string ScheduledChequeNumber { get; set; } = string.Empty;
+        public Guid Version { get; set; }
+        public DateTime? ObligationPeriodStart { get; set; }
+        public DateTime? ObligationPeriodEnd { get; set; }
         //
         [Display(Name = "Date")]
         [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}")]
@@ -25,8 +31,18 @@ namespace HossamFullAuth.ViewModels.Payment
         //
         [Display(Name = "State")]
         public State State { get; set; }
-        public PaymentStatusBadgeModel StatusBadge { get; set; } =
-            new("Pending", "bg-amber-100 text-amber-700");
+        public FinancialStatusBadgeModel StatusBadge { get; set; } =
+            new("Pending", FinancialStatusTone.Warning);
+        public PaymentPresentationModel Presentation { get; set; } =
+            PaymentPresentationModel.Create(
+                HossamFullAuth.Models.Enums.State.PendingPayment,
+                HossamFullAuth.Models.Enums.TypeOfPayment.Cash,
+                DateTime.Today,
+                DateTime.Today,
+                false);
+        public FinancialCollectionStatus FinancialCollectionStatus { get; set; } =
+            FinancialCollectionStatus.ReviewRequired;
+        public DateTime? FinancialCollectionDate { get; set; }
         [Display(Name = "Type Of Payment")]
         public TypeOfPayment TypeOfPayment { get; set; }
         //

@@ -1,0 +1,46 @@
+@model HossamFullAuth.ViewModels.Request.TenantRequestCreateViewModel
+@{
+    ViewData["Title"] = "Create Request";
+}
+<main class="min-h-full bg-slate-50">
+    <div class="app-container-narrow py-8 sm:py-10">
+        <a asp-action="Index" class="text-sm font-semibold text-blue-700 no-underline hover:underline">← My Requests</a>
+        <section class="mt-5 card p-6 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-8">
+            <h1 class="text-2xl font-bold text-navy-900">Create Request</h1>
+            <p class="mt-2 text-sm leading-6 text-slate-500">Your request is routed automatically to the supplier covering your building and service. Management supervises and helps if no supplier is available.</p>
+
+            <div asp-validation-summary="All" class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden" role="alert"></div>
+            <form asp-action="Create" method="post" enctype="multipart/form-data" class="mt-7 space-y-5">
+                @Html.AntiForgeryToken()
+                <div class="form-field">
+                    <label class="form-label">Unit</label>
+                    <input class="input bg-slate-50" value="@Model.UnitName" readonly aria-readonly="true" />
+                    <p class="mt-1 text-xs text-slate-500">Resolved automatically from your active contract.</p>
+                </div>
+                <div class="form-field">
+                    <label asp-for="ServiceTypeId" class="form-label">Service Type <span class="form-required">*</span></label>
+                    <select asp-for="ServiceTypeId" asp-items="Model.ServiceTypes" class="select"><option value="">Select a service</option></select>
+                    <span asp-validation-for="ServiceTypeId" class="form-error"></span><p class="text-xs text-slate-500">Priority is assigned automatically based on the selected service.</p>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Description" class="form-label">Description <span class="form-required">*</span></label>
+                    <textarea asp-for="Description" class="textarea min-h-36" placeholder="Describe the problem and where it is located..."></textarea>
+                    <span asp-validation-for="Description" class="form-error"></span>
+                </div>
+                <div class="form-field"><label asp-for="Attachment"></label><input asp-for="Attachment" type="file" class="input" /></div>
+                <div class="form-field">
+                    <label asp-for="Photos" class="form-label">Photos (optional, up to eight)</label>
+                    <input asp-for="Photos" type="file" multiple accept="image/jpeg,image/png" class="input" />
+                </div>
+                <div class="flex flex-wrap gap-3 pt-2">
+                    <button type="submit" class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(Model.UnitName))">Submit Request</button>
+                    <a asp-action="Index" class="btn btn-outline no-underline">Cancel</a>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

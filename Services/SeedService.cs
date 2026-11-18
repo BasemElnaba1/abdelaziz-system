@@ -28,21 +28,54 @@ public class SeedService
             await AddRoleAsync(roleManager, ApplicationRoles.Employee);
             await AddRoleAsync(roleManager, ApplicationRoles.User);
             await AddRoleAsync(roleManager, ApplicationRoles.Owner);
+            await AddRoleAsync(roleManager, ApplicationRoles.Supplier);
 
-            await EnsureUserInRoleAsync(userManager, initialAdmin.Email, initialAdmin.UserName,
-                initialAdmin.FullName, initialAdmin.Password, ApplicationRoles.Admin);
+            if (HasInitialAdmin(initialAdmin))
+            {
+                await EnsureUserInRoleAsync(userManager, initialAdmin.Email, initialAdmin.UserName,
+                    initialAdmin.FullName, initialAdmin.Password, ApplicationRoles.Admin);
+            }
+            else
+            {
+                logger.LogInformation(
+                    "Initial administrator seeding skipped because protected InitialAdmin configuration is incomplete.");
+            }
 
-            await EnsureUserInRoleAsync(userManager, initialEmployees.Employee1Email, "employee1",
-                "Employee 1", initialEmployees.Employee1Password, ApplicationRoles.Employee);
-
-            await EnsureUserInRoleAsync(userManager, initialEmployees.Employee2Email, "employee2",
-                "Employee 2", initialEmployees.Employee2Password, ApplicationRoles.Employee);
+            await SeedEmployeeIfConfigured(userManager, logger, initialEmployees.Employee1Email,
+                initialEmployees.Employee1Password, "employee1", "Employee 1");
+            await SeedEmployeeIfConfigured(userManager, logger, initialEmployees.Employee2Email,
+                initialEmployees.Employee2Password, "employee2", "Employee 2");
         }
         catch (Exception exception)
         {
             logger.LogCritical(exception, "Database migration or initial account seeding failed.");
             throw;
         }
+    }
+
+    private static bool HasInitialAdmin(InitialAdminOptions options) =>
+        !string.IsNullOrWhiteSpace(options.Email)
+        && !string.IsNullOrWhiteSpace(options.UserName)
+        && !string.IsNullOrWhiteSpace(options.FullName)
+        && !string.IsNullOrWhiteSpace(options.Password);
+
+    private static async Task SeedEmployeeIfConfigured(
+        UserManager<Users> userManager,
+        ILogger logger,
+        string email,
+        string password,
+        string userName,
+        string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogInformation(
+                "Initial employee {InitialEmployeeName} seeding skipped because protected configuration is incomplete.",
+                fullName);
+            return;
+        }
+
+        await EnsureUserInRoleAsync(userManager, email, userName, fullName, password, ApplicationRoles.Employee);
     }
 
     private static async Task AddRoleAsync(RoleManager<IdentityRole> roleManager, string roleName)

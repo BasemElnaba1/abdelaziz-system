@@ -2,6 +2,7 @@
 module.exports = {
   content: [
     "./Views/**/*.cshtml",
+    "./TagHelpers/**/*.cs",
     "./wwwroot/js/**/*.js",
     "./src/styles/**/*.css",
   ],

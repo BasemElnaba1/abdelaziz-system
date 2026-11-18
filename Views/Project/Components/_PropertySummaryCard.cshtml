@@ -4,11 +4,11 @@
     var remainingUnits = Model.RemainingUnits;
 }
 
-<section class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-labelledby="property-summary-title">
+<section class="overflow-hidden card" aria-labelledby="property-summary-title">
     <div class="grid grid-cols-1 lg:grid-cols-5">
         <div class="min-h-64 lg:col-span-2">@await Html.PartialAsync("Components/_PropertyPlaceholder", Model.Name)</div>
         <div class="p-5 sm:p-7 lg:col-span-3">
-            <div class="flex items-center justify-between gap-4"><h2 id="property-summary-title" class="text-lg font-bold text-[#0B2545]">Property Summary</h2>@await Html.PartialAsync("Components/_PropertyStatusBadge", remainingUnits)</div>
+            <div class="flex items-center justify-between gap-4"><h2 id="property-summary-title" class="text-lg font-bold text-navy-900">Property Summary</h2>@await Html.PartialAsync("Components/_PropertyStatusBadge", remainingUnits)</div>
             <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
                 <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Property Type</dt><dd class="mt-1.5 text-sm font-semibold text-slate-800">@Model.TypeOfProject</dd></div>
                 <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Emirate</dt><dd class="mt-1.5 text-sm font-semibold text-slate-800">@Model.Emirates</dd></div>

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.ComponentModel.DataAnnotations;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.ViewModels.Transfer
 {
@@ -18,7 +18,7 @@ namespace HossamFullAuth.ViewModels.Transfer
         //
         [Display(Name = "Transfer Approval Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? TransferApprovalAttachment { get; set; }
+        public IFormFile? TransferApprovalAttachment { get; set; }
         //
         [Display(Name = "Date of Collect")]
         [DataType(DataType.Date)]
@@ -30,6 +30,6 @@ namespace HossamFullAuth.ViewModels.Transfer
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? BankStateAttachment { get; set; }
+        public IFormFile? BankStateAttachment { get; set; }
     }
 }

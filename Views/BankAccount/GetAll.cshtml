@@ -1,49 +1,47 @@
 @using HossamFullAuth.ViewModels.Account
+@using HossamFullAuth.ViewModels.UI
 @model BankAccountIndexViewModel
 @{
     var accounts = Model.Accounts;
-    var ownerId = Model.OwnerId;
-    var ownerName = Model.OwnerName;
-    ViewData["Title"] = $"{ownerName} Bank Accounts";
+    ViewData["Title"] = "Bank Accounts";
     ViewData["HideTopNavbar"] = true;
 }
 @await Html.PartialAsync("Components/_BankAccountPageHeader")
 
-<main class="min-h-full bg-[#F7F9FC]">
+<main class="min-h-full bg-slate-50">
     <div class="app-container py-7 sm:py-9 lg:py-10">
         <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
-            <a asp-controller="Owner" asp-action="Index" class="hover:text-[#0B2545]">Owners</a><span>/</span>
-            <a asp-controller="Owner" asp-action="Get" asp-route-id="@ownerId" class="max-w-52 truncate hover:text-[#0B2545]">@ownerName</a><span>/</span>
+            <a asp-controller="Project" asp-action="Index" class="hover:text-navy-900">Properties</a><span>/</span>
             <span class="font-medium text-slate-700">Bank Accounts</span>
         </nav>
 
         <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">Bank Accounts</h1><p class="mt-2 text-sm text-slate-500">Manage bank accounts associated with this owner.</p></div>
-            <a asp-action="Create" asp-route-id="@ownerId" class="btn btn-primary no-underline">+ Add Bank Account</a>
+            <div><h1 class="text-3xl font-bold tracking-tight text-navy-900">Bank Accounts</h1><p class="mt-2 text-sm text-slate-500">Bank accounts are created and managed from Property pages.</p></div>
+            <a asp-controller="Project" asp-action="Index" class="btn btn-primary no-underline">View Properties</a>
         </div>
 
         @if (accounts.Count == 0)
         {
-            <section class="mt-6 rounded-[20px] border border-[#E5EAF1] bg-white px-6 py-14 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
-                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B2545]"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-7 w-7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.1 60.1 0 0 1 15.8 2.1c.72.2 1.45-.34 1.45-1.1V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v9m18-10.5v.75c0 .41.34.75.75.75h.75m-1.5-1.5h.38c.62 0 1.12.5 1.12 1.13v9.75c0 .62-.5 1.12-1.12 1.12h-.38m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0H3a.75.75 0 0 1-.75-.75V15m13.5-4.5a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg></span>
-                <h2 class="mt-5 text-lg font-bold text-[#0B2545]">No bank accounts found.</h2>
-                <p class="mt-2 text-sm text-slate-500">This owner does not have any bank accounts yet.</p>
-                <a asp-action="Create" asp-route-id="@ownerId" class="btn btn-primary mt-6 no-underline">+ Add Bank Account</a>
+            <section class="mt-6 card px-6 py-14 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-navy-900"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-7 w-7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.1 60.1 0 0 1 15.8 2.1c.72.2 1.45-.34 1.45-1.1V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v9m18-10.5v.75c0 .41.34.75.75.75h.75m-1.5-1.5h.38c.62 0 1.12.5 1.12 1.13v9.75c0 .62-.5 1.12-1.12 1.12h-.38m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0H3a.75.75 0 0 1-.75-.75V15m13.5-4.5a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg></span>
+                <h2 class="mt-5 text-lg font-bold text-navy-900">No bank accounts found.</h2>
+                <p class="mt-2 text-sm text-slate-500">Open a Property to create its first bank account.</p>
+                <a asp-controller="Project" asp-action="Index" class="btn btn-primary mt-6 no-underline">View Properties</a>
             </section>
         }
         else
         {
-            <section class="mt-6 overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-label="Bank accounts table">
+            <section class="mt-6 overflow-hidden card" aria-label="Bank accounts table">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-100 text-left text-sm">
-                        <thead class="bg-slate-50/80 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-5 py-3.5 sm:px-6">Account Name</th><th class="px-5 py-3.5 sm:px-6">Account Value</th><th class="px-5 py-3.5 text-right sm:px-6">Actions</th></tr></thead>
+                    <table class="app-table min-w-full divide-y divide-slate-100 text-left text-sm">
+                        <thead class="bg-slate-50/80 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-5 py-3.5 sm:px-6">Account Name</th><th class="px-5 py-3.5 sm:px-6">Current Balance</th><th class="px-5 py-3.5 text-right sm:px-6">Actions</th></tr></thead>
                         <tbody class="divide-y divide-slate-100">
                         @foreach (var account in accounts)
                         {
                             <tr class="transition-colors hover:bg-slate-50/70">
                                 <td class="px-5 py-4 font-semibold text-slate-800 sm:px-6">@account.AccountName</td>
-                                <td class="px-5 py-4 font-semibold text-[#0B2545] sm:px-6">@account.AccountValue.ToString("N2")</td>
-                                <td class="px-5 py-4 sm:px-6"><div class="flex justify-end gap-2"><a asp-action="Get" asp-route-id="@account.Id" class="btn btn-ghost btn-sm no-underline">View</a><a asp-action="Edit" asp-route-id="@account.Id" class="btn btn-outline btn-sm no-underline">Edit</a></div></td>
+                                <td class="px-5 py-4 font-semibold text-navy-900 sm:px-6">@FinancialUiPresentation.Aed(account.AccountValue)</td>
+                                <td class="px-5 py-4 sm:px-6"><div class="flex justify-end gap-2"><a asp-action="Transactions" asp-route-id="@account.Id" class="btn btn-primary btn-sm no-underline">View Transactions</a><a asp-action="Get" asp-route-id="@account.Id" class="btn btn-ghost btn-sm no-underline">Account Details</a><a asp-action="Edit" asp-route-id="@account.Id" class="btn btn-outline btn-sm no-underline">Edit</a></div></td>
                             </tr>
                         }
                         </tbody>
@@ -52,4 +50,5 @@
             </section>
         }
     </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
 </main>

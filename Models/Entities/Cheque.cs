@@ -1,12 +1,14 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using HossamFullAuth.Models.Enums;
 
 namespace HossamFullAuth.Models.Entities
 {
     [Table("Cheque")]
-    public class Cheque : BaseModel
+    public class Cheque : BaseModel, IConcurrencyTracked
     {
+        public Guid Version { get; set; } = Guid.NewGuid();
         public string BankName { get; set; }
         public string ChequeNo { get; set; }
         [DataType(DataType.Date)]
@@ -18,6 +20,24 @@ namespace HossamFullAuth.Models.Entities
         public decimal Amount { get; set; }
         public string CopyAtt { get; set; }
         public string DateOfCollectAtt { get; set; }
+        public string ReturnProofAtt { get; set; } = string.Empty;
         public string BankStateAtt { get; set; }
+
+        public ChequeStatus Status { get; set; } = ChequeStatus.Received;
+
+        [DataType(DataType.Date)]
+        public DateTime? ReturnedDate { get; set; }
+
+        public string ReturnReason { get; set; } = string.Empty;
+
+        [ForeignKey(nameof(BankAccounts))]
+        public int? BankAccountsId { get; set; }
+
+        public BankAccounts? BankAccounts { get; set; }
+
+        [ForeignKey(nameof(BankBatch))]
+        public int? ChequeBankBatchId { get; set; }
+
+        public ChequeBankBatch? BankBatch { get; set; }
     }
 }

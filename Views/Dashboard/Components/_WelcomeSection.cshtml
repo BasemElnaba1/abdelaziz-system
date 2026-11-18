@@ -3,7 +3,7 @@
 
 <section aria-labelledby="dashboard-welcome">
     <p class="text-sm font-medium text-slate-500">@(DateTime.Now.Hour < 12 ? "Good Morning" : DateTime.Now.Hour < 18 ? "Good Afternoon" : "Good Evening")</p>
-    <h1 id="dashboard-welcome" class="mt-1 text-2xl font-bold tracking-tight text-[#0B2545] sm:text-3xl">
+    <h1 id="dashboard-welcome" class="mt-1 text-2xl font-bold tracking-tight text-navy-900 sm:text-3xl">
         Hello, @Model.UserName <span aria-hidden="true">👋</span>
     </h1>
     <p class="mt-2 text-sm text-slate-500">@(Model.WelcomeSubtitle ?? "Here’s what’s happening across your properties today.")</p>

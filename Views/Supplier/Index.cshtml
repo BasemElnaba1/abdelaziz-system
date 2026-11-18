@@ -1,0 +1,59 @@
+@using HossamFullAuth.ViewModels.Supplier
+@model SupplierIndexViewModel
+@{
+    ViewData["Title"] = "Suppliers";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("Components/_SupplierPageHeader")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div><p class="text-sm font-semibold text-blue-700">Operations</p><h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Suppliers</h1><p class="mt-2 text-sm text-slate-500">Manage supplier profiles, services, contracts, and attributed expenses.</p></div>
+            <a asp-action="Create" class="btn btn-primary h-11 px-5 no-underline"><span class="text-lg leading-none">+</span> Create Supplier</a>
+        </div>
+
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">@successMessage</div>
+        }
+
+        <form list-filter-panel method="get" aria-label="Supplier filters">
+            <div list-filter-grid>
+                <input list-filter-field="Search" name="search" value="@Model.Search" type="search" placeholder="Search name, phone, or email..." />
+                <select list-filter-field="Service Type" name="serviceTypeId" aria-label="Filter by service type"><option value="">All service types</option>@foreach (var service in Model.ServiceOptions) { <option value="@service.Id" selected="@(Model.ServiceTypeId == service.Id ? "selected" : null)">@service.Name</option> }</select>
+                <div list-filter-actions><button list-filter-button="submit" type="submit">Search</button>
+                <a list-filter-button="clear" asp-action="Index">Clear Filters</a></div>
+            </div>
+        </form>
+
+        @if (Model.Suppliers.Count == 0)
+        {
+            <section class="mt-6 card px-6 py-16 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]"><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-navy-900">S</span><h2 class="mt-5 text-lg font-bold text-navy-900">No suppliers found.</h2><p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">Adjust the filters or create the first supplier profile.</p><a asp-action="Create" class="btn btn-primary mt-6 no-underline">Create Supplier</a></section>
+        }
+        else
+        {
+            <section class="mt-6 overflow-hidden card">
+                <div class="overflow-x-auto">
+                    <table role="table" class="app-table record-table w-full min-w-240 text-left">
+                        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-6 py-4">Supplier</th><th class="px-4 py-4">Contact</th><th class="px-4 py-4">Services</th><th class="px-4 py-4 text-right">Contracts</th><th class="px-4 py-4 text-right">Expenses</th><th class="px-4 py-4">Status</th><th class="px-6 py-4 text-right">Actions</th></tr></thead>
+                        <tbody role="rowgroup" class="divide-y divide-slate-100">
+                            @foreach (var supplier in Model.Suppliers)
+                            {
+                                <tr role="row" class="transition-colors hover:bg-slate-50">
+                                    <td role="cell" data-label="Supplier" class="px-6 py-4"><a asp-action="Details" asp-route-id="@supplier.Id" class="font-bold text-navy-900 no-underline hover:text-blue-700">@supplier.Name</a><p class="mt-1 text-xs text-slate-400">@(string.IsNullOrWhiteSpace(supplier.Email) ? "No email" : supplier.Email)</p></td>
+                                    <td role="cell" data-label="Contact" class="px-4 py-4 text-sm text-slate-600"><p>@supplier.PhoneNumber</p>@if (!string.IsNullOrWhiteSpace(supplier.PhoneNumber2)) { <p class="mt-1 text-xs text-slate-400">@supplier.PhoneNumber2</p> }</td>
+                                    <td role="cell" data-label="Services" class="px-4 py-4"><div class="flex max-w-xs flex-wrap gap-1">@foreach (var service in supplier.Services) { <span class="badge bg-blue-50 text-blue-700">@service</span> }</div></td>
+                                    <td role="cell" data-label="Contracts" class="px-4 py-4 text-right text-sm font-semibold text-slate-700">@supplier.TotalContracts</td>
+                                    <td role="cell" data-label="Expenses" class="px-4 py-4 text-right text-sm"><p class="font-semibold text-slate-700">@FinancialUiPresentation.Aed(supplier.TotalExpenses)</p><p class="mt-1 text-xs text-emerald-700">Paid @FinancialUiPresentation.Aed(supplier.TotalPaid)</p><p class="mt-0.5 text-xs text-amber-700">Due @FinancialUiPresentation.Aed(supplier.Outstanding)</p></td>
+                                    <td role="cell" data-label="Status" class="px-4 py-4"><span class="badge bg-emerald-50 text-emerald-700">Active</span></td>
+                                    <td role="cell" data-label="Actions" class="px-6 py-4"><div class="flex justify-end gap-1"><a asp-action="Details" asp-route-id="@supplier.Id" class="btn btn-ghost btn-sm no-underline">View</a><a asp-action="Edit" asp-route-id="@supplier.Id" class="btn btn-ghost btn-sm no-underline">Edit</a><a asp-action="Delete" asp-route-id="@supplier.Id" class="btn btn-ghost btn-sm text-red-600 no-underline hover:bg-red-50">Delete</a></div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>

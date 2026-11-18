@@ -4,3 +4,5 @@ wwwroot/css/app.css
 bin/
 obj/
 *.db
+DatabaseBackups/
+App_Data/

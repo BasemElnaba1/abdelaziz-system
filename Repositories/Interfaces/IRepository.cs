@@ -7,12 +7,14 @@ namespace HossamFullAuth.Repositories.Interfaces
     public interface IRepository<TEntity> where TEntity : class
     {
         TEntity Get(int id);
-        IEnumerable<TEntity> GetAll();
+        IEnumerable<TEntity> GetAllIncludingDeleted();
         IEnumerable<TEntity> GetAllNotDeleted();
-        IEnumerable<TEntity> Find(Expression<Func<TEntity, bool>> predicate);
+        IEnumerable<TEntity> FindIncludingDeleted(Expression<Func<TEntity, bool>> predicate);
         TEntity Add(TEntity entity);
         TEntity Edit(TEntity entity);
-        bool Remove(int id);
+        void SetOriginalVersion(TEntity entity, Guid version);
+        bool SoftDelete(int id);
+        bool Restore(int id);
         bool IsExist(int id);
         int Count();
     }

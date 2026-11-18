@@ -13,6 +13,7 @@ namespace HossamFullAuth.ViewModels.SupplierContractViewModel
         public int? SupplierContractId { get; set; }
         [Required]
         [DataType(DataType.Date)]
+        public HossamFullAuth.Models.Enums.CoverageType CoverageType { get; set; }
         public DateTime StartDate { get; set; }
         [Required]
         [DataType(DataType.Date)]

@@ -1,161 +1,131 @@
-﻿using System;
-using System.Linq;
-using Microsoft.AspNetCore.Mvc; 
-using HossamFullAuth .Models;
-using HossamFullAuth .Models.Enums;
-using HossamFullAuth .Services.Contract;
-using HossamFullAuth .Services.Core;
-using HossamFullAuth .Services.Payment;
-using HossamFullAuth .Services.Project;
-using HossamFullAuth .ViewModels.Report;
+using HossamFullAuth.Security;
+using HossamFullAuth.Services.Report;
+using HossamFullAuth.ViewModels.Report;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
-namespace HossamFullAuth .Controllers.Report
+namespace HossamFullAuth.Controllers.Report;
+
+[Authorize(Roles = RoleName.All)]
+public sealed class ReportController : Controller
 {
-    [Authorize]
-    public class ReportController : Controller
+    private readonly IMainReportService _mainReportService;
+
+    public ReportController(IMainReportService mainReportService)
     {
-        private readonly IContractManagerService _contractManagerService;
-        private readonly IPaymentManagerService _paymentManagerService;
-        private readonly IProjectManagerService _projectManagerService;
+        _mainReportService = mainReportService;
+    }
 
-        public ReportController(
-            IContractManagerService contractManagerService,
-            IPaymentManagerService paymentManagerService,
-            IProjectManagerService projectManagerService)
+    [HttpGet]
+    public async Task<IActionResult> Index(
+        [Bind(Prefix = "Filters")] MainReportFilterViewModel filters)
+    {
+        var isInitialRequest = Request.Query.Count == 0;
+        if (isInitialRequest)
         {
-            _contractManagerService = contractManagerService;
-            _paymentManagerService = paymentManagerService;
-            _projectManagerService = projectManagerService;
+            filters.FromDate = new DateTime(DateTime.Today.Year, 1, 1);
+            filters.ToDate = new DateTime(DateTime.Today.Year, 12, 31);
+            ModelState.Clear();
         }
 
-        #region Actions
-
-        [HttpGet]
-        [Authorize(Roles = RoleName.All)]
-        public ActionResult Index()
+        var includeReport = !isInitialRequest && ModelState.IsValid;
+        try
         {
-            ViewBag.projects = new SelectList(_projectManagerService.GetAllProjects(), "Id", "Name");
-            return View();
+            return View(await _mainReportService.BuildPageAsync(
+                filters,
+                includeReport,
+                HttpContext.RequestAborted));
         }
-        [HttpGet]
-        [Authorize(Roles = RoleName.All)]
-        public ActionResult Monthly2()
+        catch (KeyNotFoundException exception)
         {
-            ViewBag.projects = new SelectList(_projectManagerService.GetAllProjects(), "Id", "Name");
-            return View();
+            ModelState.AddModelError("Filters.ProjectId", exception.Message);
+            return View(await _mainReportService.BuildPageAsync(
+                filters,
+                false,
+                HttpContext.RequestAborted));
         }
-        [HttpGet]
-        [Authorize(Roles = RoleName.All)]
-        public ActionResult Monthly()
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportExcel(
+        [Bind(Prefix = "Filters")] MainReportFilterViewModel filters)
+    {
+        if (!ModelState.IsValid)
         {
-            ViewBag.projects = new SelectList(_projectManagerService.GetAllProjects(), "Id", "Name");
-            return View();
+            return await InvalidFilter(filters);
         }
 
-
-
-        #endregion
-
-        #region Json
-
-        #endregion
-
-        #region PartialView
-
-        #endregion
-
-        #region Files
-
-        /* TODO: MonthlyReport/Main/Monthly2Report Excel export disabled until Excel migration (HossamFullAuth.Services.Core.ExcelService, MainReportExcel excluded from build).
-        [HttpPost]
-        [Authorize(Roles = RoleName.All)]
-        [ValidateAntiForgeryToken]
-        public ActionResult MonthlyReport(int ProjectId)
+        try
         {
-            if (ProjectId != 0)
+            var export = await _mainReportService.ExportExcelAsync(
+                filters,
+                HttpContext.RequestAborted);
+            return File(export.Content, export.ContentType, export.FileName);
+        }
+        catch (KeyNotFoundException exception)
+        {
+            ModelState.AddModelError("Filters.ProjectId", exception.Message);
+            return await InvalidFilter(filters);
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportPdf(
+        [Bind(Prefix = "Filters")] MainReportFilterViewModel filters)
+    {
+        if (!ModelState.IsValid)
+        {
+            return await InvalidFilter(filters);
+        }
+
+        try
+        {
+            var export = await _mainReportService.ExportPdfAsync(
+                filters,
+                HttpContext.RequestAborted);
+            return File(export.Content, export.ContentType, export.FileName);
+        }
+        catch (KeyNotFoundException exception)
+        {
+            ModelState.AddModelError("Filters.ProjectId", exception.Message);
+            return await InvalidFilter(filters);
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Unit(
+        int id,
+        [Bind(Prefix = "Filters")] UnitFinancialHistoryFilterViewModel filters)
+    {
+        filters.UnitId = id;
+        ModelState.Remove("Filters.UnitId");
+
+        try
+        {
+            if (!ModelState.IsValid)
             {
-                DateTime fromDateTime = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
-                DateTime toDateTime = fromDateTime.AddMonths(1).AddDays(-1);
-                var payments =
-                    _paymentManagerService.GetAllPaymentsInDate(DateTime.Now.AddMonths(-1).Month, DateTime.Now.Month,
-                        ProjectId);
-                var pending = payments
-                    .Where(l => l.State == State.PendingPayment && l.Date <= DateTime.Parse(DateTime.Now.ToShortDateString())).OrderBy(l => l.Date)
-                    .ToList();
-                var anotherPending = payments
-                    .Where(l => l.State == State.PendingPayment && l.Date > DateTime.Parse(DateTime.Now.ToShortDateString())).OrderBy(l => l.Date)
-                    .ToList();
-
-                var clear = payments.Where(l => l.State == State.ClearPayment &&
-                                                l.Date.Month == DateTime.Now.AddMonths(-1).Month &&
-                                                l.Date.Year == DateTime.Now.AddMonths(-1).Year).OrderBy(l => l.Date)
-                    .ToList();
-                var bounce = payments.Where(l => l.State == State.BouncePayment).OrderBy(l => l.Date)
-                    .ToList();
-                var contractsWillEnd =
-                    _contractManagerService
-                        .GetAllContractsWillCloseByProjectId(DateTime.Now, DateTime.Now.AddMonths(1), ProjectId)
-                        .OrderBy(l => l.EndDate).ToList();
-                var contractRenewed =
-                    _contractManagerService.GetAllRenewedContract(DateTime.Now.AddMonths(-1), ProjectId)
-                        .OrderBy(l => l.StartDate).ToList();
-                Response.Buffer = false;
-                Response.ClearContent();
-                Response.ClearHeaders();
-                string savedFileName =
-                    string.Format(
-                        $"Monthly Report{DateTime.Now.ToShortDateString()}{DateTime.Now.Hour}{DateTime.Now.Minute}{DateTime.Now.Second}.xlsx");
-                return File(
-                    ExcelService.WeeklyReportExcel(pending, clear, bounce, contractRenewed, contractsWillEnd,
-                        anotherPending,
-                        _projectManagerService.Get(ProjectId).Name,
-                        Server.MapPath("~/Files/weekly.xlsx")),
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    savedFileName);
-            }
-            else
-            {
-                return RedirectToAction("Monthly");
-            }
-        }
-
-        [HttpPost]
-        [Authorize(Roles = RoleName.All)]
-        [ValidateAntiForgeryToken]
-        public void Main(CreateMainReportViewModel model)
-        {
-            if (ModelState.IsValid && model.ProjectId != 0 && model.StartDate < model.EndDate)
-            {
-                model.StartDate = new DateTime(model.StartDate.Year, 01, 01);
-                Response.ClearContent();
-                Response.BinaryWrite(new MainReportExcel().GenerateExcel(model));
-                Response.AddHeader("content-disposition",
-                    $"attachment; filename=Report-{DateTime.Now.Year}-{DateTime.Now.Month}-{DateTime.Now.Day}-{DateTime.Now.Hour}-{DateTime.Now.Minute}-{DateTime.Now.Second}.xlsx");
-                Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                Response.Flush();
-                Response.End();
+                var allTime = await _mainReportService.BuildUnitFinancialHistoryAsync(
+                    new UnitFinancialHistoryFilterViewModel { UnitId = id },
+                    HttpContext.RequestAborted);
+                return View(allTime);
             }
 
+            return View(await _mainReportService.BuildUnitFinancialHistoryAsync(
+                filters,
+                HttpContext.RequestAborted));
         }
-        [HttpPost]
-        [Authorize(Roles = RoleName.All)]
-        [ValidateAntiForgeryToken]
-        public void Monthly2Report(CreateMainReportViewModel model)
+        catch (KeyNotFoundException)
         {
-            if (ModelState.IsValid && model.ProjectId != 0 && model.StartDate < model.EndDate)
-            {
-                Response.ClearContent();
-                Response.BinaryWrite(new MainReportExcel().GenerateMonthly2ReportExcel(model));
-                Response.AddHeader("content-disposition",
-                    $"attachment; filename=Report-{DateTime.Now.Year}-{DateTime.Now.Month}-{DateTime.Now.Day}-{DateTime.Now.Hour}-{DateTime.Now.Minute}-{DateTime.Now.Second}.xlsx");
-                Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                Response.Flush();
-                Response.End();
-            }
-
+            return NotFound();
         }
-        */
+    }
 
-        #endregion
+    private async Task<IActionResult> InvalidFilter(MainReportFilterViewModel filters)
+    {
+        Response.StatusCode = StatusCodes.Status400BadRequest;
+        return View("Index", await _mainReportService.BuildPageAsync(
+            filters,
+            false,
+            HttpContext.RequestAborted));
     }
 }

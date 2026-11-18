@@ -58,7 +58,7 @@ namespace HossamFullAuth.Services.Employee
 
         public void Delete(int id)
         {
-            _unitOfWork.EmployeeRepository.Remove(id);
+            _unitOfWork.EmployeeRepository.SoftDelete(id);
             _unitOfWork.CommitChanges();
         }
 

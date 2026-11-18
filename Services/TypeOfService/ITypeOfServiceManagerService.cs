@@ -11,10 +11,10 @@ namespace HossamFullAuth.Services.TypeOfService
     {
         bool CreateNew(CreateTypeOfServiceViewModel TypeOfService);
         List<ViewTypeOfServiceViewModel> GetAllTypeOfService();
-        void Edit(EditTypeOfServiceViewModel typeOfService);
+        bool Edit(EditTypeOfServiceViewModel typeOfService);
         void Delete(int id);
         bool DeleteWithSupplierLinks(int id);
 
-        EditTypeOfServiceViewModel GetById(int id);
+        EditTypeOfServiceViewModel? GetById(int id);
     }
 }

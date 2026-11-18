@@ -1,0 +1,9 @@
+@model bool
+@foreach (var field in new[] { ("endFrom", "Contract End From", "date"), ("endTo", "Contract End Through", "date"), ("min", "Minimum Amount (AED)", "number"), ("max", "Maximum Amount (AED)", "number") })
+{
+    <input list-filter-field="@field.Item2" type="@field.Item3"
+           name="@field.Item1" data-list-filter="@(Model ? field.Item1 : null)"
+           value="@Context.Request.Query[field.Item1]"
+           min="@(field.Item3 == "number" ? "0" : null)"
+           step="@(field.Item3 == "number" ? "0.01" : null)" />
+}

@@ -1,0 +1,68 @@
+@using HossamFullAuth.ViewModels.Tenant
+@model PendingTenantAccountNotificationsViewModel
+
+@{
+    var badge = Model.TotalCount > 99 ? "99+" : Model.TotalCount.ToString();
+}
+
+<div class="app-dropdown dropdown" data-app-dropdown>
+    <button type="button"
+            class="navbar-control relative h-10 w-10 justify-center px-0"
+            data-app-toggle="tenant-account-notifications"
+            aria-label="Tenant account approvals: @Model.TotalCount pending"
+            aria-haspopup="true"
+            aria-expanded="false">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022 23.848 23.848 0 0 0 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+        </svg>
+        @if (Model.TotalCount > 0)
+        {
+            <span class="absolute -right-1 -top-1 flex items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                  data-tenant-pending-badge
+                  style="height:1.25rem;min-width:1.25rem"
+                  aria-hidden="true"><span data-tenant-pending-count>@badge</span></span>
+        }
+    </button>
+
+    <div data-app-panel="tenant-account-notifications"
+         role="menu"
+         aria-label="Tenant account approvals"
+         class="dropdown-panel hidden right-0 w-80 overflow-hidden p-0"
+         style="max-width:calc(100vw - 2rem)">
+        <div class="border-b border-slate-100 px-4 py-3">
+            <p class="text-sm font-bold text-[#0B2545]">Tenant account approvals</p>
+            <p class="mt-0.5 text-xs text-slate-500"><span data-tenant-pending-count>@Model.TotalCount</span> account request(s) waiting for review</p>
+        </div>
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="px-4 py-6 text-center">
+                <p class="text-sm font-semibold text-slate-700">You’re all caught up</p>
+                <p class="mt-1 text-xs text-slate-500">No tenant accounts need approval.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-y-auto" style="max-height:20rem">
+                @foreach (var account in Model.Items)
+                {
+                    <div data-tenant-pending-item="@account.ApplicationUserId" class="border-b border-slate-100 px-4 py-3" role="menuitem">
+                        <span class="block truncate text-sm font-semibold text-slate-800">@account.DisplayName</span>
+                        <span class="mt-0.5 block truncate text-xs text-slate-500">@account.Email</span>
+                        <span class="mt-1 block text-xs text-slate-400">Requested @account.RequestedAt.ToLocalTime().ToString("dd MMM, HH:mm")</span>
+                        <div class="mt-2 flex items-center justify-between gap-2">
+                            <span class="truncate text-xs font-semibold @(account.MatchedTenantId.HasValue ? "text-blue-700" : "text-amber-700")">@(account.MatchedTenantId.HasValue ? $"Match: {account.MatchedTenantName}" : "Tenant match required")</span>
+                            <a asp-controller="Tenant" asp-action="PortalAccess" asp-fragment="portal-account-@account.ApplicationUserId" data-no-partial-navigation="true" class="btn btn-primary btn-sm no-underline">Review</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        <a asp-controller="Tenant"
+           asp-action="PortalAccess"
+           data-no-partial-navigation="true"
+           class="block border-t border-slate-100 px-4 py-3 text-center text-xs font-semibold text-blue-700 no-underline hover:bg-slate-50">
+            View all requests
+        </a>
+    </div>
+</div>

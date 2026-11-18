@@ -1,0 +1,59 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Payment
+@using HossamFullAuth.ViewModels.UI
+@model IReadOnlyList<CustomizeViewPaymentViewModel>
+@{
+    var contractId = ViewData["ContractId"] as int?;
+    var eligibleCount = Model.Count(payment => payment.TypeOfPayment == TypeOfPayment.Cheque
+                                                && payment.Presentation.CanRecordPayment);
+}
+@if (ViewData["BulkSuccessMessage"] is string success)
+{
+    <div class="border-b border-green-200 bg-green-50 px-5 py-4 text-sm text-green-800" role="status" tabindex="-1">@success</div>
+}
+@if (ViewData["BulkErrorMessage"] is string error)
+{
+    <div class="border-b border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700" role="alert" tabindex="-1">@error</div>
+}
+@if (Model.Count == 0)
+{
+    <div class="px-6 py-16 text-center"><h2 class="text-lg font-bold text-navy-900">No pending payments found.</h2><p class="mt-2 text-sm text-slate-500">@(contractId.HasValue ? "This contract has no payment waiting to be recorded." : "All scheduled payments have already been recorded, or no contract schedule exists.")</p><a asp-action="Index" class="btn btn-outline mt-5 no-underline">Back to Payments</a></div>
+}
+else
+{
+    <form asp-action="ReceiveSelectedCheques" method="post" id="bulkChequeReceiptForm">
+        @Html.AntiForgeryToken()
+        @if (contractId.HasValue) { <input type="hidden" name="contractId" value="@contractId" /> }
+        <div class="flex flex-col gap-3 border-b border-slate-100 bg-blue-50/50 px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
+            <div><p class="text-sm font-bold text-navy-900">Cheque receipt selection</p><p class="mt-1 text-xs text-slate-500">Only unrecorded scheduled cheque payments can be selected.</p></div>
+            <div class="flex flex-wrap items-end gap-3"><div><label for="bulkReceivedDate" class="mb-1 block text-xs font-semibold text-slate-600">Received date</label><input id="bulkReceivedDate" name="ReceivedDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" required class="input h-9 w-40" /></div><span id="bulkChequeSelectionSummary" class="pb-2 text-sm font-semibold text-navy-900">0 selected</span><button id="receiveSelectedCheques" type="submit" class="btn btn-primary btn-sm" disabled>Receive Selected Cheques</button></div>
+        </div>
+        @await Html.PartialAsync("~/Views/Shared/Components/UI/_ResponsiveTableHint.cshtml")
+        <div class="overflow-x-auto">
+            <table class="app-table w-full min-w-280 text-left">
+                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-4"><input id="selectAllReceivableCheques" type="checkbox" aria-label="Select all eligible cheques" class="size-4 rounded border-slate-300" @(eligibleCount == 0 ? "disabled" : null) /></th><th class="px-5 py-4">Payment</th><th class="px-4 py-4">Tenant</th><th class="px-4 py-4">Property / Unit</th><th class="px-4 py-4">Contract</th><th class="px-4 py-4">Due Date</th><th class="px-4 py-4">Method</th><th class="px-4 py-4">Project Bank Account</th><th class="px-4 py-4 text-right">Amount</th><th class="px-4 py-4">Status</th><th class="px-5 py-4 text-right">Actions</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                @for (var index = 0; index < Model.Count; index++)
+                {
+                    var payment = Model[index];
+                    var eligible = payment.TypeOfPayment == TypeOfPayment.Cheque && payment.Presentation.CanRecordPayment;
+                    var search = $"{payment.PaymnetId} {payment.TenantName} {payment.ProjectName} {payment.UnitName} {payment.InvoiceNo} {payment.TawtheeqNo} {payment.TypeOfPayment}".ToLowerInvariant();
+                    <tr class="payment-row transition-colors hover:bg-slate-50/70" data-search="@search" data-receivable="@eligible.ToString().ToLowerInvariant()">
+                        <td class="px-4 py-4"><input type="hidden" name="Cheques.Index" value="@index" data-selected-cheque-field disabled /><input type="hidden" name="Cheques[@index].PaymentId" value="@payment.PaymnetId" data-selected-cheque-field disabled /><input type="hidden" name="Cheques[@index].PaymentVersion" value="@payment.Version" data-selected-cheque-field disabled />@if (payment.TypeOfPayment == TypeOfPayment.Cheque) { <input type="checkbox" name="Cheques[@index].Selected" value="true" class="receivable-cheque size-4 rounded border-slate-300" aria-label="Select cheque payment @payment.PaymnetId" disabled="@(!eligible)" /> } else { <span class="text-slate-300">—</span> }</td>
+                        <td class="px-5 py-4"><p class="font-semibold text-slate-800">Payment #@payment.PaymnetId.ToString("D5")</p><p class="mt-0.5 text-xs text-slate-400">@FinancialUiPresentation.PaymentType(payment.Type)</p></td>
+                        <td class="px-4 py-4"><a asp-controller="Tenant" asp-action="Get" asp-route-id="@payment.TenantId" class="text-sm font-medium text-slate-700 hover:text-navy-900">@payment.TenantName</a></td>
+                        <td class="px-4 py-4"><span class="block text-sm font-medium text-slate-700">@payment.ProjectName</span><span class="mt-0.5 block text-xs text-slate-500">Unit @payment.UnitName</span></td>
+                        <td class="px-4 py-4 text-sm text-navy-900">@(payment.InvoiceNo ?? payment.TawtheeqNo ?? $"Contract #{payment.ContractId}")</td>
+                        <td class="px-4 py-4 text-sm text-slate-600">@payment.Date.ToString("dd MMM yyyy")</td>
+                        <td class="px-4 py-4">@await Html.PartialAsync("Components/_PaymentMethodBadge", payment.TypeOfPayment)</td>
+                        <td class="min-w-52 px-4 py-4">@if (eligible) { <span class="text-sm font-medium text-slate-700">@(string.IsNullOrWhiteSpace(payment.ProjectBankAccountName) ? "Not assigned" : payment.ProjectBankAccountName)</span><span class="mt-1 block text-xs text-slate-400">Assigned automatically on receipt</span> } else { <span class="text-slate-400">—</span> }</td>
+                        <td class="whitespace-nowrap px-4 py-4 text-right text-sm font-bold text-slate-800">@FinancialUiPresentation.Aed(payment.Amount)</td>
+                        <td class="px-4 py-4">@await Html.PartialAsync("Components/_PaymentStatusBadge", payment.StatusBadge)</td>
+                        <td class="px-5 py-4"><div class="flex flex-wrap justify-end gap-2"><a asp-action="GetPayment" asp-route-id="@payment.PaymnetId" class="btn btn-ghost btn-sm no-underline">View Details</a>@if (payment.Presentation.CanRecordPayment) { <a asp-action="Pay" asp-route-id="@payment.PaymnetId" class="btn btn-primary btn-sm no-underline">@(payment.TypeOfPayment == TypeOfPayment.Cheque ? "Record Cheque Receipt" : "Record Collection")</a> }</div></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </form>
+}

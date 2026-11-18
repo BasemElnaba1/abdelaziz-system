@@ -48,7 +48,7 @@ namespace HossamFullAuth.Services.SalaryBounce
 
         public void Delete(int id)
         {
-            _unitOfWork.BounceRepository.Remove(id);
+            _unitOfWork.BounceRepository.SoftDelete(id);
             _unitOfWork.CommitChanges();
         }
 

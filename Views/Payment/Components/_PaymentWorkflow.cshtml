@@ -1,0 +1,29 @@
+@using HossamFullAuth.ViewModels.Payment
+@model PaymentIndexViewModel
+<div data-stage="@Model.Stage">
+    <div class="px-5 pt-5">@await Html.PartialAsync("~/Views/Shared/Components/UI/_ExportExcel.cshtml", false)</div>
+        @if (Model.Cheques != null)
+        {
+            var status = Model.Stage == "ready" ? "ReadyForBank" : Model.Stage == "cleared" ? "Withdrawn" : "Returned";
+            <div data-server-paged data-workflow-list="cheques" data-initial-status="@status">
+                @await Html.PartialAsync("~/Views/Cheque/Components/_ChequeWorkspaceTable.cshtml", Model.Cheques)
+            </div>
+        }
+        else if (Model.Stage == "batches")
+        {
+            <div class="px-5 pt-5"><h2 class="text-lg font-bold text-navy-900">Bank Batch</h2><p class="mt-2 mb-4 text-sm text-slate-500">Submission history and bank result progress. Open a batch to record results and manage receipt attachments.</p></div>
+            @await Html.PartialAsync("~/Views/Cheque/Components/_BankBatchList.cshtml", Model.BankBatches)
+        }
+        else
+        {
+        <div data-server-paged data-workflow-list="payments" data-initial-status="@(Model.Stage == "upcoming" ? "Upcoming" : "")">
+            @if (Model.Stage == "upcoming") { <p class="px-5 pt-5 text-sm text-slate-500">Future pending payments and received cheques due in more than 30 days.</p> }
+
+        @await Html.PartialAsync("Components/_WorkflowFilters", false)
+        <div id="paymentTable">@if(Model.Payments.Count>0){@await Html.PartialAsync("Components/_PaymentTable",Model.Payments)}else{<div class="px-6 py-16 text-center"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-6 w-6"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0H3a.75.75 0 0 1-.75-.75V15m1.5 1.5v.75A.75.75 0 0 1 3 18h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" /></svg></div><h2 class="mt-4 text-lg font-bold text-navy-900">No payments found.</h2><p class="mt-2 text-sm text-slate-500">Payments appear here once a contract payment schedule has been created.</p></div>}</div>
+        <div data-no-results data-empty-list="@(Model.Payments.Count == 0 ? "true" : "false")" id="paymentNoResults" class="hidden px-6 py-12 text-center text-sm text-slate-500">No payments match the selected filters.</div>
+        </div>
+        }
+
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</div>

@@ -1,286 +1,218 @@
-﻿
-using HossamFullAuth .Services.Accounts;
-using HossamFullAuth .Services.Expenses;
-using HossamFullAuth .Services.Project;
-using HossamFullAuth .Services.Request;
-using HossamFullAuth .Services.Supplier;
-using HossamFullAuth .Services.SupplierContract;
-using HossamFullAuth .ViewModels.Expenses;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Web;
+using HossamFullAuth.Security;
+using HossamFullAuth.Services.Expenses;
+using HossamFullAuth.Services.FileStorage;
+using HossamFullAuth.ViewModels.Expenses;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HossamFullAuth .Controllers.Expenses
+namespace HossamFullAuth.Controllers.Expenses;
+
+[Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+[Route("Expenses")]
+public sealed class ExpensesController(
+    IExpenseQueryService expenses,
+    IExpenseOperationsService operations,
+    IFileStorageService fileStorage) : Controller
 {
-    public class ExpensesController : Controller
+    [HttpGet("FromRequest/{requestId:int}")]
+    public async Task<IActionResult> FromRequest(int requestId, CancellationToken cancellationToken)
     {
-        private readonly IExpensesManagerServices _ExpensesServices;
-        private readonly IRequestManagerService _RequestServices;
+        var page = await operations.GetRequestExpenseAsync(requestId, cancellationToken);
+        return page == null ? NotFound() : View(page);
+    }
 
-        public ExpensesController(
-            IExpensesManagerServices expensesServices,
-            IRequestManagerService requestServices)
+    [HttpPost("FromRequest/{requestId:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FromRequest(int requestId,
+        [Bind(Prefix = "Form")] RecordRequestExpenseViewModel form, CancellationToken cancellationToken)
+    {
+        var page = await operations.GetRequestExpenseAsync(requestId, cancellationToken);
+        if (page == null) return NotFound();
+        if (ModelState.IsValid)
         {
-            _ExpensesServices = expensesServices;
-            _RequestServices = requestServices;
-        }
-
-        //public ActionResult ClearExpenses(int id)
-        //{
-        //    _ExpensesServices.ClearExpenses(id);
-        //    return RedirectToAction(actionName: "Index", controllerName:"Home");
-        //}
-
-        //---------------------- start edit no of payment and expenses ----------------
-
-        //--- big view-----//
-        [HttpGet]
-        public ActionResult EditExpensesForContractOrRequest(int? id, string type)
-        {
-            return View(_ExpensesServices.GetEditViewModel(id, type));
-        }
-
-        //--- forms of all expenses----//
-
-        [HttpGet]
-        public ActionResult GetExpensesForContractOrRequest(int? id, string type)
-        {
-            var model = _ExpensesServices.GetExpenseLines(id, type);
-            ViewBag.listAccounts = new SelectList(model.Accounts, "Id", "AccountName", 1);
-            return PartialView(model.Expenses);
-
-        }
-
-        [HttpGet]
-        public ActionResult EditNoOfPayment(int? id, string type, int noOfPayment)
-        {
-            return _ExpensesServices.ChangePaymentCount(id, type, noOfPayment)
-                ? RedirectToAction("EditExpensesForContractOrRequest", new { id, type })
-                : View("error");
-
-        }
-
-        [HttpPost]
-        public ActionResult EditExpenses(ViewExpensesViewModel expenses)
-        {
-
-            _ExpensesServices.EditExpenses(expenses , Server.MapPath("~/Attachments/Expenses"));
-
-
-            int? id;
-            if (expenses.SupplierContractId != null)
+            var result = await operations.RecordRequestExpenseAsync(requestId, form, cancellationToken);
+            if (result.Succeeded)
             {
-                id = expenses.SupplierContractId;
-                return RedirectToAction("EditExpensesForContractOrRequest", new { id = id, type = "contract" });
+                TempData["SuccessMessage"] = "Expense recorded as unpaid. Review it before using the existing payment workflow.";
+                return RedirectToAction(nameof(Details), new { id = result.ExpenseId });
             }
-            else
-            {
-                id = expenses.RequestId;
-                if (!id.HasValue)
+            ModelState.AddModelError(string.Empty, result.Error ?? "Expense could not be recorded.");
+        }
+        page.Form = form;
+        return View(page);
+    }
+
+    [HttpGet("ExportExcel")]
+    public async Task<IActionResult> ExportExcel([FromQuery] ExpenseIndexQuery query, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid || !Enum.IsDefined(query.Source) || !Enum.IsDefined(query.Status))
+            return BadRequest(ModelState);
+        var page = await expenses.GetIndexAsync(query, cancellationToken, paginate: false);
+        return File(HossamFullAuth.Services.Export.ListExcelExport.Expenses(page.Expenses),
+            HossamFullAuth.Services.Export.ListExcelExport.ContentType, "Expenses.xlsx");
+    }
+
+    [HttpGet("")]
+    public async Task<IActionResult> Index(
+        [FromQuery] ExpenseIndexQuery query,
+        CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(query.Source) || !Enum.IsDefined(query.Status))
+            return BadRequest();
+        return View(await expenses.GetIndexAsync(query, cancellationToken));
+    }
+
+    [HttpGet("Details/{id:int}")]
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    {
+        var model = await expenses.GetDetailsAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpGet("Edit/{id:int}")]
+    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
+    {
+        var model = await expenses.GetEditPageAsync(id, cancellationToken: cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost("Edit/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(
+        int id,
+        [Bind(Prefix = "Form")] EditExpenseOperationViewModel form,
+        CancellationToken cancellationToken)
+    {
+        form.Id = id;
+        if (!ModelState.IsValid)
+            return await EditViewAsync(id, form, cancellationToken);
+
+        var result = operations.Edit(form);
+        if (!result.Succeeded)
+            return await OperationFailureAsync(result, () => EditViewAsync(id, form, cancellationToken));
+
+        TempData["SuccessMessage"] = "Expense updated successfully.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet("{id:int}/Pay")]
+    public async Task<IActionResult> Pay(int id, CancellationToken cancellationToken)
+    {
+        var model = await expenses.GetPayPageAsync(id, cancellationToken: cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost("{id:int}/Pay")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Pay(
+        int id,
+        [Bind(Prefix = "Form")] ClearExpenseOperationViewModel form,
+        CancellationToken cancellationToken)
+    {
+        form.Id = id;
+        if (!ModelState.IsValid)
+            return await PayViewAsync(id, form, cancellationToken);
+
+        var result = operations.Clear(form);
+        if (!result.Succeeded)
+            return await OperationFailureAsync(result, () => PayViewAsync(id, form, cancellationToken));
+
+        TempData["SuccessMessage"] = "Expense paid successfully.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet("{id:int}/ReversePayment")]
+    public async Task<IActionResult> ReversePayment(int id, CancellationToken cancellationToken)
+    {
+        var model = await expenses.GetReversePaymentPageAsync(id, cancellationToken: cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost("{id:int}/ReversePayment")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReversePayment(
+        int id,
+        [Bind(Prefix = "Form")] UnclearExpenseOperationViewModel form,
+        CancellationToken cancellationToken)
+    {
+        form.Id = id;
+        var result = operations.Unclear(form);
+        if (!result.Succeeded)
+            return await OperationFailureAsync(
+                result,
+                async () =>
                 {
-                    return BadRequest();
-                }
+                    var page = await expenses.GetReversePaymentPageAsync(id, form, cancellationToken);
+                    return page is null ? NotFound() : View(nameof(ReversePayment), page);
+                });
 
-                _RequestServices.CheckState(id.Value);
-                return RedirectToAction("EditExpensesForContractOrRequest", new { id = id, type = "request" });
+        TempData["SuccessMessage"] = "Payment reversed successfully.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
 
-            }
-        }
+    [HttpGet("{id:int}/Attachments/{attachmentType}")]
+    public async Task<IActionResult> DownloadAttachment(
+        int id,
+        string attachmentType,
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseAttachmentType(attachmentType, out var type)) return NotFound();
+        var attachment = await expenses.GetAttachmentAsync(id, type, cancellationToken);
+        if (attachment is null) return NotFound();
 
-        //-------------------- end edit no of payment and expenses ----------------
+        var storedFile = fileStorage.OpenRead(attachment.StorageKey);
+        if (storedFile is null) return NotFound();
+        var extension = Path.GetExtension(storedFile.FileName);
+        var label = type == ExpenseAttachmentType.Receipt ? "receipt" : "approval";
+        return File(
+            storedFile.Stream,
+            storedFile.ContentType,
+            $"expense-{attachment.ExpenseReference}-{label}{extension}");
+    }
 
-
-        public ActionResult Details(int id)
+    private static bool TryParseAttachmentType(
+        string value,
+        out ExpenseAttachmentType attachmentType)
+    {
+        if (string.Equals(value, "receipt", StringComparison.OrdinalIgnoreCase))
         {
-            return PartialView("_ExpensesDetails", _ExpensesServices.get(id));
+            attachmentType = ExpenseAttachmentType.Receipt;
+            return true;
         }
-
-        //------------------- Expenses Export To Exel------------------------------------------
-        [HttpGet]
-        public ActionResult ExpensesReport()
+        if (string.Equals(value, "approval", StringComparison.OrdinalIgnoreCase))
         {
-            PopulateReportLookups();
-            return View();
+            attachmentType = ExpenseAttachmentType.Approval;
+            return true;
         }
 
-        [HttpPost]
-        public ActionResult ExpensesReport(CreateExpensesReportViewModel model)
-        {
+        attachmentType = default;
+        return false;
+    }
 
-            TempData["model"] = model; // for Export to Exel
-            var result = _ExpensesServices.BuildExpensesReport(model);
-            ViewBag.total = result.Total;
-            ViewBag.type = result.IsUnitReport ? "unit" : "project";
-            ViewBag.unitShareFromProjectExp = result.UnitShareFromProjectExpenses;
-            ViewBag.costsIncliudeProject = result.TotalIncludingProjectExpenses;
-            return PartialView("_ExpensesReport", result.Items);
-        }
+    private async Task<IActionResult> EditViewAsync(
+        int id,
+        EditExpenseOperationViewModel form,
+        CancellationToken cancellationToken)
+    {
+        var page = await expenses.GetEditPageAsync(id, form, cancellationToken);
+        return page is null ? NotFound() : View(nameof(Edit), page);
+    }
 
+    private async Task<IActionResult> PayViewAsync(
+        int id,
+        ClearExpenseOperationViewModel form,
+        CancellationToken cancellationToken)
+    {
+        var page = await expenses.GetPayPageAsync(id, form, cancellationToken);
+        return page is null ? NotFound() : View(nameof(Pay), page);
+    }
 
-        /* TODO: Export disabled until Excel migration (ExpensesExel excluded from build).
-        [HttpGet]
-        public void Export()
-        {
-
-            CreateExpensesReportViewModel model = TempData["model"] as CreateExpensesReportViewModel;
-            var list = _ExpensesServices.ChangeToExpensesExelViewMOdel(_ExpensesServices.RBySupplier(model));
-
-            ExpensesExel expensesExel = new ExpensesExel();
-            Response.ClearContent();
-            Response.BinaryWrite(expensesExel.GenerateExel(list));
-            Response.AddHeader("content-disposition","attachment; filename=ExpensesReport.xlsx");
-            Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            Response.Flush();
-            Response.End();
-        }
-        */
-
-        //---------------Project Expenses Report---------------------------------------------
-        [HttpGet]
-        public ActionResult ProjectExpensesReport()
-        {
-            PopulateReportLookups();
-            return View();
-        }
-
-        [HttpPost]
-        public ActionResult ProjectExpensesReport(CreateProjectExpensesReportViewModel model)
-        {
-            TempData["model"] = model; // for Export to Exel
-            var list = _ExpensesServices.ProjectExpensesReport(model);
-            return PartialView("_ProjectExpensesReport",list);
-        }
-
-        /* TODO: ProjectExpensesExport disabled until Excel migration (ProjectExpensesExel excluded from build).
-        [HttpGet]
-        public void ProjectExpensesExport()
-        {
-
-            CreateProjectExpensesReportViewModel model = TempData["model"] as CreateProjectExpensesReportViewModel;
-            var list = _ExpensesServices.ProjectExpensesReport(model);
-
-            ProjectExpensesExel projectExpensesExel = new ProjectExpensesExel();
-            Response.ClearContent();
-            Response.BinaryWrite(projectExpensesExel.GenerateExel(list,model.ProjectName));
-            Response.AddHeader("content-disposition", "attachment; filename=ProjectExpensesReport.xlsx");
-            Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            Response.Flush();
-            Response.End();
-        }
-        */
-
-
-
-        //---------------Supplier Expenses Report---------------------------------------------
-        [HttpGet]
-        public ActionResult SupplierExpensesReport()
-        {
-            PopulateReportLookups();
-            return View();
-        }
-
-        [HttpPost]
-        public ActionResult _GetAll(CreateSupplierExpensesReportViewModel model)
-        {
-            var list = _ExpensesServices.SupplierExpensesReport(model);
-            return Json(list);
-        }
-
-        [HttpPost]
-        public ActionResult SupplierExpensesReport(CreateSupplierExpensesReportViewModel model)
-        {
-            //TempData["model"] = model; // for Export to Exel
-            //var list = _ExpensesServices.SupplierExpensesReport(model);
-            return PartialView("_SupplierExpensesReport");
-        }
-
-        /* TODO: SupplierExpensesExport disabled until Excel migration (SupplierExpensesExel excluded from build).
-        [HttpGet]
-        public void SupplierExpensesExport()
-        {
-
-            CreateSupplierExpensesReportViewModel model = TempData["model"] as CreateSupplierExpensesReportViewModel;
-            var list = _ExpensesServices.SupplierExpensesReport(model);
-
-            SupplierExpensesExel supplierExpensesExel = new SupplierExpensesExel();
-            Response.ClearContent();
-            Response.BinaryWrite(supplierExpensesExel.GenerateExel(list, model.SupplierName));
-            Response.AddHeader("content-disposition", "attachment; filename=SupplierExpensesReport.xlsx");
-            Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            Response.Flush();
-            Response.End();
-        }
-        */
-
-
-
-        //----------------Depit Expenses Report----------------------------------------------
-        [HttpGet]
-        public ActionResult DebitsReport()
-        {
-            PopulateReportLookups();
-            return View();
-        }
-
-        [HttpPost]
-        public ActionResult DebitsReport(CreateDebitsReportViewModel model)
-        {
-            TempData["model"] = model; // for Export to Exel
-            var result = _ExpensesServices.BuildDebitsReport(model);
-            ViewBag.total = result.Total;
-            return PartialView("_DebitsReport", result.Items);
-        }
-
-        /* TODO: DebitsReportExport disabled until Excel migration (DebitsExpensesExcel excluded from build).
-        [HttpGet]
-        public void DebitsReportExport()
-        {
-
-            CreateDebitsReportViewModel model = TempData["model"] as CreateDebitsReportViewModel;
-            var list = _ExpensesServices.DebitsReport(model);
-
-            DebitsExpensesExcel debitsExel = new DebitsExpensesExcel();
-            Response.ClearContent();
-            Response.BinaryWrite(debitsExel.GenerateExel(list));
-            Response.AddHeader("content-disposition", "attachment; filename=DebitsReport.xlsx");
-            Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            Response.Flush();
-            Response.End();
-        }
-        */
-
-
-        //-----------UN clear Expenses-------------------------------------------------------
-        [HttpGet]
-        public  ActionResult UnClearExpenses(int id)
-        {
-
-            var expenses = _ExpensesServices.UnClearExpenses(id);
-
-            int? typeid;
-            if (expenses.SupplierContract != null)
-            {
-                typeid = expenses.SupplierContract.SupplierContractId;
-                return RedirectToAction(actionName: "GetExpensesForContractOrRequest", controllerName: "Expenses", routeValues: new { id = typeid, type = "contract" });
-            }
-            else
-            {
-                typeid = expenses.Request.Id;
-                _RequestServices.CheckState((int)typeid);
-                return RedirectToAction(actionName: "GetExpensesForContractOrRequest", controllerName: "Expenses", routeValues: new { id = typeid, type = "request" });
-
-            }
-        }
-
-        private void PopulateReportLookups()
-        {
-            var options = _ExpensesServices.GetReportLookupOptions();
-            ViewBag.listAccounts = new SelectList(options.Accounts, "Id", "AccountName");
-            ViewBag.listProjects = new SelectList(options.Projects, "Id", "Name");
-            ViewBag.listSuppliers = new SelectList(options.Suppliers, "Id", "Name");
-        }
+    private async Task<IActionResult> OperationFailureAsync(
+        ExpenseOperationResult result,
+        Func<Task<IActionResult>> render)
+    {
+        if (result.Status == ExpenseOperationStatus.NotFound) return NotFound();
+        ModelState.AddModelError(string.Empty, result.Error ?? "The operation could not be completed.");
+        return await render();
     }
 }

@@ -1,26 +1,158 @@
+@using HossamFullAuth.Models.Enums
 @using HossamFullAuth.ViewModels.Account
-@model ViewAccountViewModel
+@using HossamFullAuth.ViewModels.UI
+@model BankAccountDetailsViewModel
 @{
-    var ownerName = Model.OwnerName;
-    ViewData["Title"] = Model.AccountName;
+    var account = Model.Account;
+    var reconstructedBalance = Model.LedgerIntegrity?.ReconstructedBalance;
+    var variance = FinancialUiPresentation.Variance(account.AccountValue, reconstructedBalance);
+    var ledgerVerified = Model.LedgerIntegrity?.IsHealthy == true && variance == 0m;
+    int? projectId = ViewBag.ProjectId;
+    ViewData["Title"] = account.AccountName;
     ViewData["HideTopNavbar"] = true;
 }
 @await Html.PartialAsync("Components/_BankAccountPageHeader")
 
-<main class="min-h-full bg-[#F7F9FC]">
+<main class="min-h-full bg-slate-50">
     <div class="app-container py-7 sm:py-9 lg:py-10">
-        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-controller="Owner" asp-action="Index" class="hover:text-[#0B2545]">Owners</a><span>/</span><a asp-controller="Owner" asp-action="Get" asp-route-id="@Model.OwnerId" class="max-w-52 truncate hover:text-[#0B2545]">@ownerName</a><span>/</span><a asp-action="GetAll" asp-route-id="@Model.OwnerId" class="hover:text-[#0B2545]">Bank Accounts</a><span>/</span><span class="max-w-52 truncate font-medium text-slate-700">@Model.AccountName</span></nav>
-        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">@Model.AccountName</h1><p class="mt-2 text-sm text-slate-500">Bank account information.</p></div><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Edit</a></div>
+        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
+            <a asp-action="Index" class="hover:text-navy-900">Bank Accounts</a><span>/</span>
+            <span class="max-w-52 truncate font-medium text-slate-700">@account.AccountName</span>
+        </nav>
 
-        <section class="mt-6 rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-7" aria-labelledby="account-details-title">
-            <h2 id="account-details-title" class="text-lg font-bold text-[#0B2545]">Account Details</h2>
-            <p class="mt-1 text-sm text-slate-500">Account information associated with @ownerName.</p>
-            <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
-                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Account Name</dt><dd class="mt-1.5 text-sm font-semibold text-slate-800">@Model.AccountName</dd></div>
-                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Account Value</dt><dd class="mt-1.5 text-xl font-bold text-[#0B2545]">@Model.AccountValue.ToString("N2")</dd></div>
-                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Owner</dt><dd class="mt-1.5"><a asp-controller="Owner" asp-action="Get" asp-route-id="@Model.OwnerId" class="text-sm font-semibold text-slate-800 no-underline hover:text-[#0B2545]">@ownerName</a></dd></div>
-                <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Account Reference</dt><dd class="mt-1.5 text-sm font-semibold text-slate-800">Account #@Model.Id.ToString("D5")</dd></div>
-            </dl>
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold tracking-wide text-blue-700 uppercase">Account #@account.Id.ToString("D5")</p>
+                <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">@account.AccountName</h1>
+                <p class="mt-2 text-sm text-slate-500">Bank account details and financial activity.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a asp-action="Transactions" asp-route-id="@account.Id" class="btn btn-primary no-underline">View Transactions</a>
+                <a asp-action="Edit" asp-route-id="@account.Id" asp-route-projectId="@projectId" class="btn btn-outline no-underline">Edit Account</a>
+                @if (projectId.HasValue) { <a asp-controller="Project" asp-action="Get" asp-route-id="@projectId" class="btn btn-ghost no-underline">Back to Property</a> } else { <a asp-controller="Project" asp-action="Index" class="btn btn-ghost no-underline">Back to Properties</a> }
+            </div>
+        </div>
+
+        <section class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5" aria-label="Account financial summary">
+            <div class="rounded-[18px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Current Balance</p>
+                <p class="mt-2 text-2xl font-bold text-navy-900">@FinancialUiPresentation.Aed(account.AccountValue)</p>
+                <p class="mt-2 text-xs text-slate-500">Stored live account balance</p>
+            </div>
+            <div class="rounded-[18px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Ledger Status</p>
+                <div class="mt-2">@if (Model.LedgerIntegrity == null) { <span class="text-lg font-bold text-slate-500">Unavailable</span> } else { @await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", FinancialUiPresentation.LedgerIntegrity(Model.LedgerIntegrity.Status)) }</div>
+                <p class="mt-2 text-xs font-semibold @(ledgerVerified ? "text-emerald-700" : "text-slate-500")">@(ledgerVerified ? "Ledger Verified" : $"{Model.LedgerIntegrity?.TransactionCount ?? 0} durable movements")</p>
+            </div>
+            <div class="rounded-[18px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Reconstructed Ledger Balance</p>
+                <p class="mt-2 text-2xl font-bold text-navy-900">@(reconstructedBalance.HasValue ? FinancialUiPresentation.Aed(reconstructedBalance.Value) : "Unavailable")</p>
+                <p class="mt-2 text-xs text-slate-500">Calculated from ledger evidence</p>
+            </div>
+            <div class="rounded-[18px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Variance</p>
+                <p class="mt-2 text-2xl font-bold @(variance == 0m ? "text-emerald-700" : variance.HasValue ? "text-red-700" : "text-slate-500")">@(variance.HasValue ? FinancialUiPresentation.Aed(variance.Value) : "Unavailable")</p>
+                <p class="mt-2 text-xs text-slate-500">Current minus reconstructed</p>
+            </div>
+            <div class="rounded-[18px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Related Outgoing Records</p>
+                <p class="mt-2 text-2xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.PostedOutgoingTotal)</p>
+                <p class="mt-2 text-xs text-slate-500">@Model.PostedActivityCount contextual posted rows</p>
+            </div>
+        </section>
+
+        <section class="mt-6 flex flex-col gap-4 rounded-[20px] border border-blue-200 bg-blue-50/60 p-5 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="authoritative-ledger-title">
+            <div><h2 id="authoritative-ledger-title" class="font-bold text-navy-900">Bank Account Transactions</h2><p class="mt-1 text-sm text-blue-900">@FinancialUiPresentation.AuthoritativeLedgerDescription It includes balances before and after each durable transaction.</p></div>
+            <a asp-action="Transactions" asp-route-id="@account.Id" class="btn btn-primary whitespace-nowrap no-underline">View Transactions</a>
+        </section>
+
+        <section class="mt-6 overflow-hidden card" aria-labelledby="activity-title">
+            <div class="border-b border-slate-100 px-5 py-5 sm:px-6">
+                <h2 id="activity-title" class="text-lg font-bold text-navy-900">Related Outgoing Records</h2>
+                <p class="mt-1 text-sm text-slate-500">Contextual expense, investment installment, and salary records that reference this account. These rows are not the transaction ledger.</p>
+            </div>
+            @if (Model.Activity.Count == 0)
+            {
+                <div class="px-6 py-12 text-center">
+                    <p class="font-semibold text-slate-700">No related activity yet</p>
+                    <p class="mt-1 text-sm text-slate-500">This account is not referenced by any existing expense, installment, or salary row.</p>
+                </div>
+            }
+            else
+            {
+                <div class="overflow-x-auto">
+                    <table class="app-table min-w-full divide-y divide-slate-100 text-left text-sm">
+                        <thead class="bg-slate-50/80 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            <tr><th class="px-5 py-3.5 sm:px-6">Date</th><th class="px-5 py-3.5">Type</th><th class="px-5 py-3.5">Reference</th><th class="px-5 py-3.5">Description</th><th class="px-5 py-3.5">Status</th><th class="px-5 py-3.5 text-right sm:px-6">Amount</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                        @foreach (var item in Model.Activity)
+                        {
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="whitespace-nowrap px-5 py-4 text-slate-600 sm:px-6">@item.Date.ToString("dd MMM yyyy")</td>
+                                <td class="whitespace-nowrap px-5 py-4 font-medium text-slate-700">@(item.Kind == BankAccountActivityKind.InvestmentInstallment ? "Investment Installment" : item.Kind.ToString())</td>
+                                <td class="whitespace-nowrap px-5 py-4">
+                                    @if (item.Controller != null && item.Action != null)
+                                    {
+                                        <a asp-controller="@item.Controller" asp-action="@item.Action" asp-route-id="@item.Id" class="font-semibold text-blue-700 no-underline hover:underline">@item.Reference</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="font-semibold text-slate-700">@item.Reference</span>
+                                    }
+                                </td>
+                                <td class="max-w-xs px-5 py-4 text-slate-600">@(string.IsNullOrWhiteSpace(item.Description) ? "—" : item.Description)</td>
+                                <td class="whitespace-nowrap px-5 py-4"><span class="badge @(item.IsPosted ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")">@item.Status</span></td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right font-semibold @(item.IsPosted ? "text-rose-700" : "text-slate-500") sm:px-6">@(item.IsPosted ? "−" : string.Empty)@FinancialUiPresentation.Aed(item.Amount)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="border-t border-slate-100 bg-slate-50/60 px-5 py-4 text-xs leading-5 text-slate-500 sm:px-6">
+                This activity is contextual. @FinancialUiPresentation.AuthoritativeLedgerDescription
+            </div>
+        </section>
+
+        <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="properties-title">
+                <h2 id="properties-title" class="text-lg font-bold text-navy-900">Connected Properties</h2>
+                @if (Model.Properties.Count == 0)
+                {
+                    <p class="mt-4 text-sm text-slate-500">No active property currently references this account.</p>
+                }
+                else
+                {
+                    <ul class="mt-4 divide-y divide-slate-100">
+                    @foreach (var item in Model.Properties)
+                    {
+                        <li class="flex items-center justify-between gap-4 py-3"><div><p class="font-semibold text-slate-800">@item.Name</p><p class="mt-0.5 text-xs text-slate-500">@item.Reference</p></div><a asp-controller="@item.Controller" asp-action="@item.Action" asp-route-id="@item.Id" class="btn btn-ghost btn-sm no-underline">View</a></li>
+                    }
+                    </ul>
+                }
+            </section>
+            <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="investments-title">
+                <h2 id="investments-title" class="text-lg font-bold text-navy-900">Connected Investments</h2>
+                @if (Model.Investments.Count == 0)
+                {
+                    <p class="mt-4 text-sm text-slate-500">No active investment currently references this account.</p>
+                }
+                else
+                {
+                    <ul class="mt-4 divide-y divide-slate-100">
+                    @foreach (var item in Model.Investments)
+                    {
+                        <li class="py-3"><p class="font-semibold text-slate-800">@item.Name</p><p class="mt-0.5 text-xs text-slate-500">@item.Reference</p></li>
+                    }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        <section class="mt-6 rounded-[18px] border border-amber-200 bg-amber-50 px-5 py-4">
+            <h2 class="text-sm font-bold text-amber-900">Deletion unavailable</h2>
+            <p class="mt-1 text-sm text-amber-800">Bank accounts are referenced by financial records. This module has no verified safe archive/delete workflow, so no destructive action is offered.</p>
         </section>
     </div>
 </main>

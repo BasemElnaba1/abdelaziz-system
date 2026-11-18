@@ -3,21 +3,20 @@
 
 <div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden"></div>
 <input asp-for="Id" type="hidden" />
+<input asp-for="Version" type="hidden" />
 
 <section class="border-b border-slate-100 pb-8" aria-labelledby="cheque-information-title">
-    <div class="mb-5"><h2 id="cheque-information-title" class="text-base font-bold text-[#0B2545]">Cheque Information</h2><p class="mt-1 text-sm text-slate-500">Record the bank, cheque number, and amount.</p></div>
+    <div class="mb-5"><h2 id="cheque-information-title" class="text-base font-bold text-navy-900">Cheque Information</h2><p class="mt-1 text-sm text-slate-500">The bank and cheque number are optional and can be added later.</p></div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-        <div class="form-field"><label asp-for="BankName" class="form-label">Bank Name <span class="form-required">*</span></label><input asp-for="BankName" class="input" placeholder="Enter bank name" autofocus /><span asp-validation-for="BankName" class="form-error"></span></div>
-        <div class="form-field"><label asp-for="ChequeNo" class="form-label">Cheque Number <span class="form-required">*</span></label><input asp-for="ChequeNo" class="input" placeholder="Enter cheque number" /><span asp-validation-for="ChequeNo" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="BankName" class="form-label">Bank Name <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="BankName" class="input" placeholder="Enter bank name" autofocus /><span asp-validation-for="BankName" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="ChequeNo" class="form-label">Cheque Number <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="ChequeNo" class="input" placeholder="Enter cheque number" /><span asp-validation-for="ChequeNo" class="form-error"></span></div>
         <div class="form-field"><label asp-for="Amount" class="form-label">Amount <span class="form-required">*</span></label><input asp-for="Amount" type="number" min="1" step="0.01" class="input" /><span asp-validation-for="Amount" class="form-error"></span></div>
     </div>
 </section>
 
 <section class="pt-8" aria-labelledby="cheque-dates-title">
-    <div class="mb-5"><h2 id="cheque-dates-title" class="text-base font-bold text-[#0B2545]">Dates</h2><p class="mt-1 text-sm text-slate-500">Track when the cheque was received, deposited, and collected.</p></div>
-    <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+    <div class="mb-5"><h2 id="cheque-dates-title" class="text-base font-bold text-navy-900">Receipt</h2><p class="mt-1 text-sm text-slate-500">Record when the company received the cheque. Bank processing is handled after receipt.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div class="form-field"><label asp-for="ReceivedDate" class="form-label">Received Date <span class="form-required">*</span></label><input asp-for="ReceivedDate" type="date" class="input" /><span asp-validation-for="ReceivedDate" class="form-error"></span></div>
-        <div class="form-field"><label asp-for="DateInsideAccount" class="form-label">Date Inside Account</label><input asp-for="DateInsideAccount" type="date" class="input" /><span asp-validation-for="DateInsideAccount" class="form-error"></span></div>
-        <div class="form-field"><label asp-for="DateOfCollect" class="form-label">Date of Collect</label><input asp-for="DateOfCollect" type="date" class="input" /><span asp-validation-for="DateOfCollect" class="form-error"></span></div>
     </div>
 </section>

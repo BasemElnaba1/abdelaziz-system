@@ -14,18 +14,20 @@ using Expenses = HossamFullAuth.Models.Entities.Expenses;
         IEnumerable<Models.Entities.Expenses> GetExpensesForRequest(int? id);
         IEnumerable<Models.Entities.Expenses> GetExpensesToPay(DateTime Now, DateTime AddMonths);
 
-        void DeleteAllExpensesForContract(int? id);
-        void DeleteAllExpensesForRequest(int? id);
+        int CountActiveForContract(int supplierContractId);
+        int CountActiveForRequest(int requestId);
+        bool HasFinancialPostingHistoryForContract(int supplierContractId);
+        bool HasFinancialPostingHistoryForRequest(int requestId);
+        List<Models.Entities.Expenses> GetTrackedForContract(int supplierContractId);
+        List<Models.Entities.Expenses> GetTrackedForRequest(int requestId);
+        Models.Entities.Expenses? GetIncludingDeletedForOperation(int expenseId);
+        bool HasOtherPendingForRequest(int requestId, int excludedExpenseId);
+        void RemoveRange(IEnumerable<Models.Entities.Expenses> expenses);
 
-        #region ClearExpenses
-        //----------------Clear Expenses-------------------------
-        Models.Entities.Expenses ClearExpenses(int expensesId , int bankAccountId);
         Models.Entities.Expenses GetExpensesToClear(int id);
-        Models.Entities.Expenses UnClearExpenses(int id);
-        #endregion
 
-        void ChangeDeleteSatatforExpensesByContract(int? id);
-        void ChangeDeleteSatatforExpensesByRequest(int? id);
+        void SoftDeleteForContract(int? id);
+        void SoftDeleteForRequest(int? id);
 
         IEnumerable<Models.Entities.Expenses> RBySupplier(ViewModels.Expenses.CreateExpensesReportViewModel model);
 
@@ -41,5 +43,29 @@ using Expenses = HossamFullAuth.Models.Entities.Expenses;
         IEnumerable<Models.Entities.Expenses> GetExpensesForSupplier(ViewModels.Expenses.CreateSupplierExpensesReportViewModel model);
 
         IEnumerable<Models.Entities.Expenses> DebitsReport(ViewModels.Expenses.CreateDebitsReportViewModel model);
+        Task<IReadOnlyList<Models.Entities.Expenses>> GetClearedUnitExpensesForMainReportAsync(
+            int projectId,
+            DateTime fromDate,
+            DateTime toDate,
+            CancellationToken cancellationToken = default, IReadOnlyCollection<int>? unitIds = null);
+        Task<IReadOnlyList<ViewModels.Report.UnitFinancialExpenseQueryRow>>
+            GetForUnitFinancialHistoryAsync(
+                int unitId,
+                CancellationToken cancellationToken = default);
+        IReadOnlyList<ViewModels.Expenses.ProjectExpenseAmountRow> GetProjectExpenseAmounts(
+            ViewModels.Expenses.CreateProjectExpensesReportViewModel model);
+        Task<IReadOnlyList<ViewModels.Dashboard.DashboardUpcomingExpenseRow>> GetDashboardUpcomingAsync(
+            DateTime asOfDate, CancellationToken cancellationToken = default);
+        Task<ViewModels.Dashboard.DashboardExpenseSummaryRow> GetDashboardSummaryAsync(
+            DateTime currentMonthFrom,
+            DateTime currentMonthTo,
+            CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ViewModels.Dashboard.DashboardExpenseAmountRow>> GetDashboardTrendAsync(
+            DateTime fromInclusive,
+            DateTime toExclusive,
+            CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ViewModels.Dashboard.DashboardRecentExpenseRow>> GetDashboardRecentAsync(
+            int count,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.ComponentModel.DataAnnotations;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.ViewModels.Cash
 {
@@ -29,13 +29,13 @@ namespace HossamFullAuth.ViewModels.Cash
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? BankStateAtt { get; set; }
+        public IFormFile? BankStateAtt { get; set; }
         //
         [Display(Name = "Deposit receipt Attachment")]
         public string? DepositRec { get; set; }
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? DepositRecAtt { get; set; }
+        public IFormFile? DepositRecAtt { get; set; }
     }
 }

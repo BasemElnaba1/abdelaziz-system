@@ -1,0 +1,15 @@
+@using HossamFullAuth.ViewModels.SupplierContractViewModel
+@model CreateSupplierContractPageViewModel
+@{ ViewData["Title"] = "Create Supplier Contract"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_SupplierContractPageHeader")
+@{ var selectedSupplierName = Model.SupplierOptions.FirstOrDefault(option => option.Id == Model.SupplierId)?.Name; }
+<main class="min-h-full bg-slate-50"><div class="app-container-narrow py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-controller="Supplier" asp-action="Index" class="hover:text-navy-900">Suppliers</a><span>/</span>@if (Model.SupplierIsPreselected) { <a asp-controller="Supplier" asp-action="Details" asp-route-id="@Model.SupplierId" class="hover:text-navy-900">@(selectedSupplierName ?? $"Supplier #{Model.SupplierId}")</a><span>/</span> } else { <a asp-action="Index" class="hover:text-navy-900">Contracts</a><span>/</span> }<span class="font-medium text-slate-700">Create Contract</span></nav><div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-navy-900">Create Supplier Contract</h1><p class="mt-2 text-sm text-slate-500">Define the services, property scope, agreement, and pending expense schedule.</p></div><form asp-action="Create" method="post" enctype="multipart/form-data" class="overflow-hidden card">@Html.AntiForgeryToken()<div class="p-5 sm:p-7">@await Html.PartialAsync("Components/_SupplierContractForm", Model)</div><div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">@if (Model.SupplierIsPreselected) { <a asp-controller="Supplier" asp-action="Details" asp-route-id="@Model.SupplierId" class="btn btn-outline no-underline">Back to Supplier</a> } else { <a asp-action="Index" class="btn btn-outline no-underline">Cancel</a> }<button type="submit" class="btn btn-primary">Create Contract</button></div></form></div></main>
+<div id="supplierCreateModal" class="modal-overlay hidden flex" data-app-modal role="dialog" aria-modal="true" aria-labelledby="supplierCreateModalTitle" data-create-url="@Url.Action("Create", "Supplier")">
+    <div class="modal-panel max-w-3xl overflow-hidden">
+        <div class="modal-header"><div><h2 id="supplierCreateModalTitle" class="modal-title">Create New Supplier</h2><p class="text-sm text-slate-500">Add a supplier without leaving this contract.</p></div><button type="button" class="modal-close" data-app-modal-close aria-label="Close">×</button></div>
+        <p class="px-5 text-sm text-red-700" data-supplier-modal-error role="alert"></p>
+        <div class="overflow-y-auto" style="max-height: calc(100vh - 8rem);" data-supplier-create-content></div>
+    </div>
+</div>
+<partial name="_ValidationScriptsPartial" />
+<script src="~/js/supplier-contract-create.js" asp-append-version="true"></script>

@@ -1,0 +1,48 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@model IReadOnlyList<DashboardRecentExpenseModel>
+
+<section class="overflow-hidden card" aria-labelledby="recent-expenses-title">
+    <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
+        <div>
+            <h2 id="recent-expenses-title" class="text-base font-semibold text-navy-900">Recent Expenses</h2>
+            <p class="mt-1 text-sm text-slate-500">Latest expense records and payment status</p>
+        </div>
+        <a asp-controller="Expenses" asp-action="Index" class="btn btn-outline btn-sm no-underline">View All Expenses</a>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="app-table w-full min-w-300 border-collapse text-left">
+            <thead>
+                <tr class="bg-slate-50/70 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <th scope="col" class="px-6 py-3.5">Expense ID</th>
+                    <th scope="col" class="px-5 py-3.5">Description</th>
+                    <th scope="col" class="px-5 py-3.5">Supplier</th>
+                    <th scope="col" class="px-5 py-3.5">Related Record</th>
+                    <th scope="col" class="px-5 py-3.5">Amount</th>
+                    <th scope="col" class="px-5 py-3.5">Date</th>
+                    <th scope="col" class="px-5 py-3.5">Status</th>
+                    <th scope="col" class="px-6 py-3.5">Bank Account / Method</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="8" class="px-6 py-12 text-center"><p class="font-semibold text-navy-900">No expenses recorded yet.</p><p class="mt-1 text-sm text-slate-500">Recent expense activity will appear here.</p></td></tr>
+                }
+                @foreach (var expense in Model)
+                {
+                    <tr class="text-sm transition-colors hover:bg-slate-50/70">
+                        <td class="whitespace-nowrap px-6 py-4"><a asp-controller="Expenses" asp-action="Details" asp-route-id="@expense.Id" class="font-semibold text-blue-700 no-underline hover:underline">EXP-@expense.Id</a></td>
+                        <td class="max-w-64 px-5 py-4 font-medium text-slate-700"><span class="block truncate" title="@expense.Description">@expense.Description</span></td>
+                        <td class="px-5 py-4 text-slate-600">@expense.Supplier</td>
+                        <td class="px-5 py-4"><span class="font-semibold text-slate-700">@expense.RelatedRecord</span><span class="mt-0.5 block text-xs text-slate-400">@expense.RelatedRecordType</span></td>
+                        <td class="whitespace-nowrap px-5 py-4 font-semibold text-slate-700">@expense.Amount</td>
+                        <td class="whitespace-nowrap px-5 py-4 text-slate-500">@expense.Date</td>
+                        <td class="px-5 py-4"><span class="badge badge-@expense.StatusVariant">@expense.Status</span></td>
+                        <td class="px-6 py-4 text-slate-600">@expense.PaymentMethod</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

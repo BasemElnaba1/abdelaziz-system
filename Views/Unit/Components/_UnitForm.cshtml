@@ -13,12 +13,12 @@
 <input asp-for="Id" type="hidden" />
 
 <section class="border-b border-slate-100 pb-8" aria-labelledby="unit-property-title">
-    <div class="mb-5"><h2 id="unit-property-title" class="text-base font-bold text-[#0B2545]">Property</h2><p class="mt-1 text-sm text-slate-500">The property this unit belongs to.</p></div>
+    <div class="mb-5"><h2 id="unit-property-title" class="text-base font-bold text-navy-900">Property</h2><p class="mt-1 text-sm text-slate-500">The property this unit belongs to.</p></div>
     @if (property != null)
     {
         <input asp-for="ProjectId" type="hidden" />
         <div class="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
-            <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0B2545] shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" d="M4 21h16M6 21V6l6-3 6 3v15" /></svg></span><div><p class="font-semibold text-[#0B2545]">@property.Name</p><p class="mt-0.5 text-xs text-slate-500">@(string.IsNullOrWhiteSpace(property.PRPNo) ? "No reference" : property.PRPNo) · @property.Emirates</p></div></div>
+            <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-navy-900 shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" d="M4 21h16M6 21V6l6-3 6 3v15" /></svg></span><div><p class="font-semibold text-navy-900">@property.Name</p><p class="mt-0.5 text-xs text-slate-500">@(string.IsNullOrWhiteSpace(property.PRPNo) ? "No reference" : property.PRPNo) · @property.Emirates</p></div></div>
         </div>
     }
     else
@@ -28,7 +28,7 @@
 </section>
 
 <section class="border-b border-slate-100 py-8" aria-labelledby="unit-basic-title">
-    <div class="mb-5"><h2 id="unit-basic-title" class="text-base font-bold text-[#0B2545]">Basic Information</h2><p class="mt-1 text-sm text-slate-500">Identification, type, floor, and current status.</p></div>
+    <div class="mb-5"><h2 id="unit-basic-title" class="text-base font-bold text-navy-900">Basic Information</h2><p class="mt-1 text-sm text-slate-500">Identification, type, floor, and current status.</p></div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div class="form-field"><label asp-for="Name" class="form-label">Unit Name / Number <span class="form-required">*</span></label><input asp-for="Name" class="input" placeholder="e.g. A-101" autofocus /><span asp-validation-for="Name" class="form-error"></span></div>
         <div class="form-field"><label asp-for="PremiseNo" class="form-label">Premise Number <span class="form-required">*</span></label><input asp-for="PremiseNo" class="input" placeholder="Enter premise number" /><span asp-validation-for="PremiseNo" class="form-error"></span></div>
@@ -47,7 +47,7 @@
 </section>
 
 <section class="pt-8" aria-labelledby="unit-details-title">
-    <div class="mb-5"><h2 id="unit-details-title" class="text-base font-bold text-[#0B2545]">Unit Details</h2><p class="mt-1 text-sm text-slate-500">Room and municipality registration information.</p></div>
+    <div class="mb-5"><h2 id="unit-details-title" class="text-base font-bold text-navy-900">Unit Details</h2><p class="mt-1 text-sm text-slate-500">Room and municipality registration information.</p></div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div class="form-field"><label asp-for="NumberOfRooms" class="form-label">Number of Rooms <span class="form-required">*</span></label><input asp-for="NumberOfRooms" type="number" min="0" class="input" /><span asp-validation-for="NumberOfRooms" class="form-error"></span></div>
         <div class="form-field"><label asp-for="TawtheeqNo" class="form-label">Municipality Number <span class="form-required">*</span></label><input asp-for="TawtheeqNo" class="input" placeholder="Enter municipality number" /><span asp-validation-for="TawtheeqNo" class="form-error"></span></div>

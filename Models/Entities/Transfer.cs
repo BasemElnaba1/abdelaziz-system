@@ -7,6 +7,7 @@ namespace HossamFullAuth.Models.Entities
     public class Transfer:BaseModel
     {
         public decimal Amount { get; set; }
+        public bool RequiresBankAccountTransaction { get; set; }
         public string TransferApprovalAtt { get; set; }
         public string BankStateAtt { get; set; }
         public DateTime? DateOfCollect { get; set; }

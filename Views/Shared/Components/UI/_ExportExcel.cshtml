@@ -1,0 +1,12 @@
+@model bool
+@if (Model)
+{
+    <button type="submit" formaction="@Url.Action("ExportExcel")" list-filter-button="clear">Export Excel</button>
+}
+else
+{
+    var exportUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+        Url.Action("ExportExcel")!, Context.Request.Query.Where(parameter =>
+            !new[] { "page", "pageSize", "partial" }.Contains(parameter.Key, StringComparer.OrdinalIgnoreCase)));
+    <a href="@exportUrl" list-filter-button="clear">Export Excel</a>
+}

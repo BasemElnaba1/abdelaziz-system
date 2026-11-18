@@ -5,6 +5,8 @@ using HossamFullAuth .ViewModels.MultiUnit;
 
 namespace HossamFullAuth .Controllers.Contract
 {
+    // The multi-unit editor has no migrated Razor workflow yet.
+    [NonController]
     [Authorize]
     public class MultiUnitController : Controller
     {
@@ -49,7 +51,7 @@ namespace HossamFullAuth .Controllers.Contract
             return View(viewModel);
         }
 
-        [HttpGet]
+        [HttpPost]
         [Authorize(Roles = RoleName.All)]
         public ActionResult Remove(int id, int contractId)
         {

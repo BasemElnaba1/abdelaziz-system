@@ -1,0 +1,35 @@
+@model HossamFullAuth.ViewModels.Expenses.RequestExpensePageViewModel
+@{ ViewData["Title"] = "Record Request Expense"; }
+<main class="min-h-full bg-slate-50"><div class="app-container-narrow py-8">
+    <a asp-controller="RequestQueue" asp-action="Review" asp-route-id="@Model.RequestId" class="text-sm font-semibold text-blue-700">← @Model.Reference</a>
+    <section class="mt-5 card p-6">
+        <h1 class="text-2xl font-bold text-navy-900">Record Expense</h1>
+        <p class="mt-2 text-sm text-slate-500">Confirm the accounting amount and details. Payment is a separate step.</p>
+        <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+            <div><dt class="text-slate-500">Property</dt><dd class="font-semibold">@Model.PropertyName</dd></div>
+            <div><dt class="text-slate-500">Unit</dt><dd class="font-semibold">@Model.UnitName</dd></div>
+            <div><dt class="text-slate-500">Request tenant</dt><dd class="font-semibold">@Model.TenantName</dd></div>
+            <div><dt class="text-slate-500">Assigned supplier</dt><dd class="font-semibold">@Model.SupplierName</dd></div>
+            <div><dt class="text-slate-500">Service</dt><dd>@Model.ServiceName</dd></div>
+            @if (Model.SupplierContractId.HasValue) { <div><dt class="text-slate-500">Assignment contract</dt><dd>SC-@Model.SupplierContractId</dd></div> }
+        </dl>
+        @if (Model.CanRecord)
+        {
+            @if (Model.Submission != null) {
+                <p class="mt-5 text-sm text-slate-600">Estimated repair cost: @FinancialUiPresentation.Aed(Model.Form.Amount)</p>
+                @if (!string.IsNullOrWhiteSpace(Model.Submission.InvoiceKey)) { <a asp-controller="RequestQueue" asp-action="WorkAttachment" asp-route-id="@Model.RequestId" asp-route-entryId="@Model.Submission.Id" asp-route-invoice="true" class="text-sm text-blue-700">Review supplier invoice evidence</a> }
+            }
+            <form asp-action="FromRequest" asp-route-requestId="@Model.RequestId" method="post" enctype="multipart/form-data" class="mt-5 space-y-4">
+                @Html.AntiForgeryToken()<input asp-for="Form.Version" type="hidden" />
+                <div asp-validation-summary="All" class="text-sm text-red-700"></div>
+                <div class="grid gap-4 sm:grid-cols-2"><div><label asp-for="Form.Amount" class="form-label"></label><input asp-for="Form.Amount" readonly type="number" min="0" step="0.01" class="input" required /></div><div><label asp-for="Form.Date" class="form-label">Expense date</label><input asp-for="Form.Date" type="date" class="input" required /></div></div>
+                <div><label asp-for="Form.Description" class="form-label"></label><textarea asp-for="Form.Description" class="textarea" maxlength="2000" required></textarea></div>
+                <div><label asp-for="Form.Notes" class="form-label"></label><textarea asp-for="Form.Notes" class="textarea" maxlength="2000"></textarea></div>
+                <div><label asp-for="Form.ReceiptAttachment" class="form-label">Invoice / receipt attachment</label><input asp-for="Form.ReceiptAttachment" type="file" class="input" /><p class="mt-1 text-xs text-slate-500">Upload the accounting receipt you confirm. Supplier attachments remain separate work evidence.</p></div>
+                <button type="submit" class="btn btn-primary">Confirm and Record Unpaid Expense</button>
+            </form>
+        }
+        else { @await Html.PartialAsync("Components/_RequestFinancials", Model) }
+    </section>
+</div></main>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

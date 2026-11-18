@@ -15,5 +15,8 @@ using Project = HossamFullAuth.Models.Entities.Project;
         IEnumerable<Project> GetAllIncludeOwners();
         void RemoveOwnership(ProjectOwner ownership);
         IEnumerable<Project> GetAllWithOwnerships();
+        Task<int> CountActiveAsync(CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ViewModels.Report.MainReportProjectOptionViewModel>>
+            GetMainReportOptionsAsync(CancellationToken cancellationToken = default);
     }
 }

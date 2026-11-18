@@ -1,0 +1,9 @@
+@model HossamFullAuth.ViewModels.Supplier.CreateSupplierViewModel
+<form asp-controller="Supplier" asp-action="Create" method="post" data-supplier-create-form>
+    @Html.AntiForgeryToken()
+    <div class="p-5 sm:p-7">@await Html.PartialAsync("~/Views/Supplier/Components/_SupplierForm.cshtml", Model)</div>
+    <div class="flex justify-end gap-3 border-t border-slate-100 px-5 py-4">
+        <button type="button" class="btn btn-outline" data-app-modal-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Supplier</button>
+    </div>
+</form>

@@ -3,32 +3,37 @@
 @model DashboardPageViewModel
 @{
     ViewData["Title"] = "Dashboard";
-    ViewData["HideTopNavbar"] = true;
-    ViewData["TopNavbarModel"] = new TopNavbarModel
-    {
-        BrandTitle = "EstatePro",
-        BrandController = "Dashboard",
-        BrandAction = "Index",
-    };
+    ViewData["HideTopNavbar"] = false;
 
 }
 
-@await Html.PartialAsync("Components/_DashboardHeader", Model)
-
-<div class="min-h-full bg-[#F7F9FC]">
-    <div class="app-container py-7 sm:py-9 lg:py-10">
+<div class="min-h-full bg-slate-50">
+    <div class="app-container py-4 sm:py-9 lg:py-10">
         @await Html.PartialAsync("Components/_WelcomeSection", Model)
 
-        <div class="mt-6">
+        <div class="mt-4 sm:mt-6">
             @await Html.PartialAsync("Components/_StatsGrid", Model.Stats)
         </div>
 
-        <div class="mt-6">
+        <div class="mt-4 sm:mt-8">
+            @await Html.PartialAsync("Components/_ChequeSummarySection", Model.ChequeSummaries)
+        </div>
+
+        <div class="mt-4 sm:mt-8">
+            @await Html.PartialAsync("Components/_ExpenseSummarySection", Model.ExpenseSummary)
+        </div>
+
+        <div class="mt-4 sm:mt-6">
+            @await Html.PartialAsync("Components/_UpcomingExpenses", Model.UpcomingExpenses)
+        </div>
+
+        <div class="mt-4 sm:mt-6">
             @await Html.PartialAsync("Components/_AnalyticsSection", Model)
         </div>
 
-        <div class="mt-6">
-            @await Html.PartialAsync("Components/_RecentActivityTable", new DashboardActivityTableModel(Model.RecentActivity))
+        <div class="mt-4 sm:mt-6">
+            @await Html.PartialAsync("Components/_ContractExpiryTable", Model.ContractExpiry)
         </div>
+
     </div>
 </div>

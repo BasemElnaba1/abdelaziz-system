@@ -7,7 +7,7 @@
     var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName)
         ? currentUser.FullName
         : User.Identity?.Name;
-    var navigation = DashboardNavigation.CreateShell(displayName, "Cheque");
+    var navigation = DashboardNavigation.CreateShell(displayName, "Payment");
 }
 
 @await Html.PartialAsync("~/Views/Dashboard/Components/_DashboardHeader.cshtml", navigation)

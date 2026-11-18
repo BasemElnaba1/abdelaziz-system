@@ -7,8 +7,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace HossamFullAuth.Models.Entities
 {
     [Table("Contract")]
-    public class Contract : BaseModel
+    public class Contract : BaseModel, IConcurrencyTracked
     {
+        public Guid Version { get; set; } = Guid.NewGuid();
         [DataType(DataType.Date)] public DateTime CreateContractDate { get; set; }
         [DataType(DataType.Date)] public DateTime StartDate { get; set; }
 

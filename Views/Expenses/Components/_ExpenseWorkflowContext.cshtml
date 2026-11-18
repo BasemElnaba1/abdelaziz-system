@@ -1,0 +1,21 @@
+@using HossamFullAuth.ViewModels.Expenses
+@model ExpenseDetailsViewModel
+<section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-xl font-bold text-navy-900">@Model.ExpenseReference</h2>
+                <span class="badge  @(Model.IsPaid ? "bg-emerald-50 text-emerald-700" : Model.IsPending ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")">@Model.StatusLabel</span>
+                @if (Model.SourceArchived) { <span class="badge bg-slate-100 text-slate-600">Archived Source</span> }
+            </div>
+            <p class="mt-2 text-sm text-slate-500">@if (Model.CanOpenSupplier) { <a asp-controller="Supplier" asp-action="Details" asp-route-id="@Model.SupplierId" class="font-semibold text-blue-700 no-underline hover:underline">@Model.SupplierName</a> } else { <span>@Model.SupplierName</span> } · @Model.ServiceName</p>
+        </div>
+        <p class="text-2xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Amount)</p>
+    </div>
+    <dl class="mt-5 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div><dt class="text-slate-400">Property</dt><dd class="mt-1 font-semibold">@if (Model.CanOpenProject) { <a asp-controller="Project" asp-action="Get" asp-route-id="@Model.ProjectId" class="text-blue-700 no-underline hover:underline">@Model.ProjectName</a> } else { <span class="text-slate-700">@Model.ProjectName</span> }</dd></div>
+        <div><dt class="text-slate-400">Scope</dt><dd class="mt-1 font-semibold">@if (Model.UnitId.HasValue && Model.CanOpenUnit) { <a asp-controller="Unit" asp-action="Get" asp-route-id="@Model.UnitId" class="text-blue-700 no-underline hover:underline">@Model.Scope</a> } else { <span class="text-slate-700">@Model.Scope</span> }</dd></div>
+        <div><dt class="text-slate-400">Source</dt><dd class="mt-1 font-semibold">@if (Model.SourceType == ExpenseSourceType.SupplierContract && Model.CanOpenSource) { <a asp-controller="SupplierContract" asp-action="Details" asp-route-id="@Model.SourceId" asp-fragment="contract-expenses" class="text-blue-700 no-underline hover:underline">Supplier Contract · @Model.SourceReference</a> } else if (Model.SourceType == ExpenseSourceType.Request && Model.CanOpenSource) { <a asp-controller="RequestQueue" asp-action="Review" asp-route-id="@Model.SourceId" class="text-blue-700">Request · @Model.SourceReference</a> } else { <span class="text-slate-700">@(Model.SourceType == ExpenseSourceType.SupplierContract ? "Supplier Contract" : "Request") · @Model.SourceReference</span> }</dd></div>
+        <div><dt class="text-slate-400">Expense Date</dt><dd class="mt-1 font-semibold text-slate-700">@Model.Date.ToString("dd MMM yyyy")</dd></div>
+    </dl>
+</section>

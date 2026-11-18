@@ -1,172 +1,176 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using HossamFullAuth.Data;
-using HossamFullAuth.Repositories;
+using System.Data;
+using HossamFullAuth.Models.Entities;
 using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.ViewModels.Supplier;
 
-namespace HossamFullAuth.Services.Supplier
+namespace HossamFullAuth.Services.Supplier;
+
+public sealed class SupplierManagerServices(
+    IUnitOfWork unitOfWork,
+    ISupplierQueryService queries,
+    ILogger<SupplierManagerServices> logger) : ISupplierManagerServices
 {
-    public class SupplierManagerServices : ISupplierManagerServices
+    public Task<SupplierIndexViewModel> GetIndexAsync(string? search, int? serviceTypeId, CancellationToken cancellationToken = default) =>
+        queries.GetIndexAsync(search, serviceTypeId, cancellationToken);
+
+    public Task<SupplierDetailsViewModel?> GetDetailsAsync(int supplierId, CancellationToken cancellationToken = default) =>
+        queries.GetDetailsAsync(supplierId, cancellationToken);
+
+    public Task<SupplierDetailsViewModel?> GetDetailsAsync(
+        int supplierId,
+        DateTime? fromDate,
+        DateTime? toDate,
+        CancellationToken cancellationToken = default) =>
+        queries.GetDetailsAsync(supplierId, fromDate, toDate, cancellationToken);
+
+    public Task<EditSupplierViewModel?> GetEditAsync(int supplierId, CancellationToken cancellationToken = default) =>
+        queries.GetEditAsync(supplierId, cancellationToken);
+
+    public Task<IReadOnlyList<SupplierServiceOptionViewModel>> GetServiceOptionsAsync(CancellationToken cancellationToken = default) =>
+        queries.GetServiceOptionsAsync(cancellationToken);
+
+    public async Task<SupplierOperationResult> CreateAsync(CreateSupplierViewModel model, CancellationToken cancellationToken = default)
     {
-        private   readonly IUnitOfWork _unitOfWork;
-        public SupplierManagerServices(IUnitOfWork unitOfWork)
-        {
-            _unitOfWork = unitOfWork;
-        }
-        public Models.Entities.Supplier CreateNew(CreateSupplierViewModel newSupplier)
-        {
-            var supplier = new Models.Entities.Supplier
-            {
-                Id = newSupplier.Id,
-                AccNO = newSupplier.AccNO,
-                Email = newSupplier.Email,
-                Name = newSupplier.Name,
-                PhoneNumber = newSupplier.PhoneNumber,
-                PhoneNumber2 = newSupplier.PhoneNumber2,
-                Address = newSupplier.Address,
-                //TypeOfServiceId = newSupplier.TypeOfServiceId
+        var serviceIds = NormalizeServiceIds(model.SelectedServiceTypeIds);
+        if (!await queries.ServiceTypesExistAsync(serviceIds, cancellationToken))
+            return SupplierOperationResult.Failure("Select at least one valid service type.");
 
-            };
-            var retSupplier = _unitOfWork.SupplierRepository.Add(supplier);
-            _unitOfWork.CommitChanges();
-            return retSupplier;
-        }
-
-        public Models.Entities.Supplier CreateWithServices(CreateSupplierViewModel model)
+        using var transaction = unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
         {
-            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
-            var supplier = CreateNew(model);
-            foreach (var service in model.SupplierServices)
+            var supplier = unitOfWork.SupplierRepository.Add(new Models.Entities.Supplier
             {
-                _unitOfWork.SupplierServiceRepository.Add(new Models.Entities.SupplierServices
-                {
-                    SupplierId = supplier.Id,
-                    TypeOfServiceId = service.TypeOfServiceId
-                });
-            }
-            _unitOfWork.CommitChanges();
+                Name = model.Name.Trim(),
+                AccNO = model.AccNO?.Trim() ?? string.Empty,
+                PhoneNumber = model.PhoneNumber.Trim(),
+                PhoneNumber2 = model.PhoneNumber2?.Trim() ?? string.Empty,
+                Email = model.Email?.Trim() ?? string.Empty,
+                Address = model.Address?.Trim() ?? string.Empty,
+                BankName = model.BankName?.Trim() ?? string.Empty
+            });
+            unitOfWork.CommitChanges();
+            AddServiceLinks(supplier.Id, serviceIds);
+            unitOfWork.CommitChanges();
             transaction.Commit();
-            return supplier;
+            return SupplierOperationResult.Success(supplier.Id);
         }
-
-        public bool Delete(int id)
+        catch (Exception exception)
         {
-            var supplierContracts = _unitOfWork.SupplierContractRepository.GetAllForSupplier(id).ToList().Any();
-            var requests = _unitOfWork.RequestRepository.GetAllForSupplier(id).ToList().Any();
-
-            if ( requests || supplierContracts )
-            {
-                return false;
-            }
-            else
-            {
-                _unitOfWork.SupplierRepository.Remove(id);
-                _unitOfWork.CommitChanges();
-                return true;
-            }
-        }
-
-        public void Edit(EditSupplierViewModel supplier)
-        {
-            var currentSupplier = _unitOfWork.SupplierRepository.Get(supplier.Id);
-            currentSupplier.AccNO = supplier.AccNO;
-            currentSupplier.Email = supplier.Email;
-            currentSupplier.Name = supplier.Name;
-            currentSupplier.PhoneNumber = supplier.PhoneNumber;
-            currentSupplier.PhoneNumber2 = supplier.PhoneNumber2;
-            currentSupplier.Address = supplier.Address;
-            currentSupplier.BankName = supplier.BankName;
-            //currentSupplier.TypeOfServiceId = supplier.TypeOfServiceId;
-            _unitOfWork.CommitChanges();
-        }
-
-        public bool EditWithServices(EditSupplierViewModel supplier)
-        {
-            if (!_unitOfWork.SupplierRepository.IsExist(supplier.Id)) return false;
-            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
-            _unitOfWork.SupplierServiceRepository.DeleteListForSupplier(supplier.Id);
-            foreach (var service in supplier.SupplierServices)
-            {
-                _unitOfWork.SupplierServiceRepository.Add(new Models.Entities.SupplierServices
-                {
-                    SupplierId = supplier.Id,
-                    TypeOfServiceId = service.TypeOfServiceId
-                });
-            }
-            Edit(supplier);
-            transaction.Commit();
-            return true;
-        }
-
-        public bool DeleteWithServices(int id)
-        {
-            var inUse = _unitOfWork.SupplierContractRepository.GetAllForSupplier(id).Any()
-                        || _unitOfWork.RequestRepository.GetAllForSupplier(id).Any();
-            if (inUse || !_unitOfWork.SupplierRepository.IsExist(id)) return false;
-            _unitOfWork.SupplierServiceRepository.DeleteListForSupplier(id);
-            _unitOfWork.SupplierRepository.Remove(id);
-            _unitOfWork.CommitChanges();
-            return true;
-        }
-
-        public List<ViewModels.TypeOfService.ViewTypeOfServiceViewModel> GetServiceOptions()
-        {
-            return _unitOfWork.TypeOfService.GetAllNotDeleted()
-                .Select(service => new ViewModels.TypeOfService.ViewTypeOfServiceViewModel
-                {
-                    Id = service.Id,
-                    Name = service.Name
-                }).ToList();
-        }
-
-        public ViewSupplierViewModel Get(int id)
-        {
-            var supplier = _unitOfWork.SupplierRepository.GetSupplier(id);
-            var vmSupplier = new ViewSupplierViewModel();
-
-            foreach (var item in supplier.SupplierServices)
-            {
-                vmSupplier.SupplierServices.Add(new ViewModels.SupplierService.ViewSupplierServiceViewModel {
-                     SupplierId = item.SupplierId,
-                     TypeOfServiceId = item.TypeOfServiceId,
-                    TypeOfServiceName = _unitOfWork.TypeOfService.Get(item.TypeOfServiceId).Name
-                    //TypeOfService = new ViewModels.TypeOfService.ViewTypeOfServiceViewModel { Name = item.TypeOfService.Name }
-                });
-            }
-            vmSupplier.Name = supplier.Name;
-            vmSupplier.Id = supplier.Id;
-            vmSupplier.AccNO = supplier.AccNO;
-            vmSupplier.Email = supplier.Email;
-            vmSupplier.PhoneNumber = supplier.PhoneNumber;
-            vmSupplier.PhoneNumber2 = supplier.PhoneNumber2;
-            vmSupplier.Address = supplier.Address;
-            vmSupplier.BankName = supplier.BankName;
-
-            return vmSupplier;
-        }
-
-        public List<ViewSupplierViewModel> GetAllSuppliers()
-        {
-            var suppliers = _unitOfWork.SupplierRepository.GetAllNotDeleted();
-            List<ViewSupplierViewModel> suppliersViewModel = new List<ViewSupplierViewModel>();
-            foreach (var item in suppliers)
-            {
-                suppliersViewModel.Add(new ViewSupplierViewModel
-                {
-                    Id = item.Id,
-                    AccNO = item.AccNO,
-                    //Service = item.TypeOfService.Name,
-                    Email = item.Email,
-                    Name = item.Name,
-                    BankName = item.BankName,
-                    PhoneNumber = item.PhoneNumber,
-                    PhoneNumber2 = item.PhoneNumber2,
-                    Address = item.Address,
-                });
-
-            }
-            return suppliersViewModel;
+            transaction.Rollback();
+            logger.LogError(exception, "Supplier creation rolled back for {SupplierName}", model.Name);
+            throw;
         }
     }
+
+    public async Task<SupplierOperationResult> EditAsync(EditSupplierViewModel model, CancellationToken cancellationToken = default)
+    {
+        var supplier = unitOfWork.SupplierRepository.Get(model.Id);
+        if (supplier is null || supplier.IsDeleted)
+            return SupplierOperationResult.Failure("Supplier was not found.");
+
+        var serviceIds = NormalizeServiceIds(model.SelectedServiceTypeIds);
+        if (!await queries.ServiceTypesExistAsync(serviceIds, cancellationToken))
+            return SupplierOperationResult.Failure("Select at least one valid service type.");
+
+        using var transaction = unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            supplier.Name = model.Name.Trim();
+            supplier.AccNO = model.AccNO?.Trim() ?? string.Empty;
+            supplier.PhoneNumber = model.PhoneNumber.Trim();
+            supplier.PhoneNumber2 = model.PhoneNumber2?.Trim() ?? string.Empty;
+            supplier.Email = model.Email?.Trim() ?? string.Empty;
+            supplier.Address = model.Address?.Trim() ?? string.Empty;
+            supplier.BankName = model.BankName?.Trim() ?? string.Empty;
+
+            SynchronizeServiceLinks(model.Id, serviceIds);
+            unitOfWork.CommitChanges();
+            transaction.Commit();
+            return SupplierOperationResult.Success(model.Id);
+        }
+        catch (Exception exception)
+        {
+            transaction.Rollback();
+            logger.LogError(exception, "Supplier update rolled back for supplier {SupplierId}", model.Id);
+            throw;
+        }
+    }
+
+    public SupplierOperationResult Delete(int supplierId)
+    {
+        var supplier = unitOfWork.SupplierRepository.Get(supplierId);
+        if (supplier is null || supplier.IsDeleted)
+            return SupplierOperationResult.Failure("Supplier was not found or is already deleted.");
+
+        if (unitOfWork.SupplierContractRepository.HasActiveForSupplier(supplierId)
+            || unitOfWork.RequestRepository.HasActiveForSupplier(supplierId))
+        {
+            return SupplierOperationResult.Failure("This supplier has active contracts or requests and cannot be deleted.");
+        }
+
+        using var transaction = unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            foreach (var link in unitOfWork.SupplierServiceRepository.GetServicesForSupplier(supplierId))
+                unitOfWork.SupplierServiceRepository.SoftDelete(link.Id);
+
+            if (!unitOfWork.SupplierRepository.SoftDelete(supplierId))
+                return SupplierOperationResult.Failure("Supplier could not be deleted.");
+
+            unitOfWork.CommitChanges();
+            transaction.Commit();
+            return SupplierOperationResult.Success(supplierId);
+        }
+        catch (Exception exception)
+        {
+            transaction.Rollback();
+            logger.LogError(exception, "Supplier deletion rolled back for supplier {SupplierId}", supplierId);
+            throw;
+        }
+    }
+
+    private void AddServiceLinks(int supplierId, IEnumerable<int> serviceTypeIds)
+    {
+        foreach (var serviceTypeId in serviceTypeIds)
+        {
+            unitOfWork.SupplierServiceRepository.Add(new SupplierServices
+            {
+                SupplierId = supplierId,
+                TypeOfServiceId = serviceTypeId
+            });
+        }
+    }
+
+    private void SynchronizeServiceLinks(int supplierId, IReadOnlySet<int> selectedServiceTypeIds)
+    {
+        var linksByService = unitOfWork.SupplierServiceRepository
+            .FindIncludingDeleted(link => link.SupplierId == supplierId)
+            .GroupBy(link => link.TypeOfServiceId)
+            .ToDictionary(group => group.Key, group => group.OrderBy(link => link.Id).ToList());
+
+        foreach (var (serviceTypeId, links) in linksByService)
+        {
+            if (!selectedServiceTypeIds.Contains(serviceTypeId))
+            {
+                foreach (var activeLink in links.Where(link => !link.IsDeleted))
+                    unitOfWork.SupplierServiceRepository.SoftDelete(activeLink.Id);
+
+                continue;
+            }
+
+            var retainedLink = links.FirstOrDefault(link => !link.IsDeleted) ?? links[0];
+            if (retainedLink.IsDeleted)
+                unitOfWork.SupplierServiceRepository.Restore(retainedLink.Id);
+
+            foreach (var duplicate in links.Where(link => link.Id != retainedLink.Id && !link.IsDeleted))
+                unitOfWork.SupplierServiceRepository.SoftDelete(duplicate.Id);
+        }
+
+        AddServiceLinks(
+            supplierId,
+            selectedServiceTypeIds.Where(serviceTypeId => !linksByService.ContainsKey(serviceTypeId)));
+    }
+
+    private static HashSet<int> NormalizeServiceIds(IEnumerable<int>? ids) =>
+        ids?.Where(id => id > 0).ToHashSet() ?? [];
 }

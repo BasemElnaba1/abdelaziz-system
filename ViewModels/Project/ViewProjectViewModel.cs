@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using HossamFullAuth.ViewModels.Owner;
 using HossamFullAuth.ViewModels.Unit;
 using System.Collections.Generic;
@@ -11,6 +11,10 @@ namespace HossamFullAuth.ViewModels.Project
     public class ViewProjectViewModel : IValidatableObject
     {
         public int Id { get; set; }
+        [Display(Name = "Property image")]
+        public IFormFile? ImageUpload { get; set; }
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever, ValidateNever]
+        public string? ImagePath { get; set; }
         //
         [Display(Name = "Name")]
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
@@ -26,12 +30,12 @@ namespace HossamFullAuth.ViewModels.Project
         //
         [Display(Name = "PRP No")]
         // ReSharper disable once InconsistentNaming
-        public string PRPNo { get; set; }
+        public string? PRPNo { get; set; }
         //
         [Display(Name = "Plot No")]
-        public string PlotNo { get; set; }
+        public string? PlotNo { get; set; }
         [Display(Name = "Land No")]
-        public string LandNo { get; set; }
+        public string? LandNo { get; set; }
         //
         [Display(Name = "Electricity & Water Accounts")]
         public List<string> ElectricityAndWaterAccounts { get; set; } = [string.Empty];
@@ -78,6 +82,7 @@ namespace HossamFullAuth.ViewModels.Project
         public decimal RemainingOwnershipPercentage { get; set; }
         //
         [Display(Name = "Bank Account")]
+        [Required(ErrorMessage = "Select a bank account.")]
         public int? BankAccountId { get; set; }
         //
         [Display(Name = "Bank Account")]

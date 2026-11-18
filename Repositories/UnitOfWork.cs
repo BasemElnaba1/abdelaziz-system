@@ -4,10 +4,13 @@ using HossamFullAuth.Repositories.EmailContractHistory.Repository;
 using HossamFullAuth.Repositories.SupplierServices;
 using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.Repositories.BankAccounts.Interfaces;
+using HossamFullAuth.Repositories.BankAccountTransactions.Interfaces;
 using HossamFullAuth.Repositories.BankTransfer.Interfaces;
 using HossamFullAuth.Repositories.CaseContract.Interfaces;
 using HossamFullAuth.Repositories.Cash.Interfaces;
 using HossamFullAuth.Repositories.Cheque.Interfaces;
+using HossamFullAuth.Repositories.ChequeBankBatch.Interfaces;
+using HossamFullAuth.Repositories.ChequeSettlementJournal.Interfaces;
 using HossamFullAuth.Repositories.ChequeWithOutDate.Interfaces;
 using HossamFullAuth.Repositories.CloseContract.Interfaces;
 using HossamFullAuth.Repositories.Contract.Interfaces;
@@ -59,6 +62,9 @@ namespace HossamFullAuth.Repositories
                 new ChequeWithOutDate.Repository.ChequeWithOutDateRepository(_context);
             BankTransferRepository = new BankTransfer.Repository.BankTransferRepository(_context);
             ChequeRepository = new Cheque.Repository.ChequeRepository(_context);
+            ChequeBankBatchRepository = new ChequeBankBatch.Repository.ChequeBankBatchRepository(_context);
+            ChequeSettlementJournalRepository =
+                new ChequeSettlementJournal.Repository.ChequeSettlementJournalRepository(_context);
             TypeOfService = new TypeOfService.Repository.TypeOfServiceRepository(_context);
             SupplierContractRepository = new SupplierContract.Repository.SupplierContractRepository(_context);
             ExpensesRepository = new Expenses.Repository.ExpensesRepository(_context);
@@ -72,6 +78,8 @@ namespace HossamFullAuth.Repositories
             TaxSettingsRepository = new TaxSetting.Repository.TaxSettingsRepository(_context);
             TaxesPaymentsRepository = new TaxPayment.Repository.TaxPaymentRepository(_context);
             BankAccountRepository = new BankAccounts.Repository.BankAccountRepository(_context);
+            BankAccountTransactionRepository =
+                new BankAccountTransactions.Repository.BankAccountTransactionRepository(_context);
             InvestmentRepository = new Investment.Repository.InvestmentRepository(_context);
             InstallmentRepository = new Installment.Repository.InstallmentRepository(_context);
             MultiUnitRepository = new MultiUnit.Repository.MultiUnitRepository(_context);
@@ -101,6 +109,8 @@ namespace HossamFullAuth.Repositories
         public IPaymentRepository PaymentRepository { get; private set; }
         public ICashRepository CashRepository { get; private set; }
         public IChequeRepository ChequeRepository { get; private set; }
+        public IChequeBankBatchRepository ChequeBankBatchRepository { get; private set; }
+        public IChequeSettlementJournalRepository ChequeSettlementJournalRepository { get; private set; }
         public IChequeWithOutDateRepository ChequeWithOutDateRepository { get; private set; }
         public ITerminationRepository TerminationRepository { get; private set; }
         public ICloseContractRepository CloseContractRepository { get; private set; }
@@ -111,6 +121,7 @@ namespace HossamFullAuth.Repositories
         public ISalaryRepository SalaryRepository { get; private set; }
 
         public IBankAccountRepository BankAccountRepository { get; private set; }
+        public IBankAccountTransactionRepository BankAccountTransactionRepository { get; private set; }
         public IInvestmentRepository InvestmentRepository { get; private set; }
         public IInstallmentRepository InstallmentRepository { get; private set; }
         public IMultiUnitRepository MultiUnitRepository { get; private set; }

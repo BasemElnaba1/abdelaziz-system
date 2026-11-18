@@ -5,8 +5,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace HossamFullAuth.Models.Entities
 {
     [Table("Deposit")]
-    public class Deposit:BaseModel
+    public class Deposit:BaseModel, IConcurrencyTracked
     {
+        public Guid Version { get; set; } = Guid.NewGuid();
         public DepositType DepositType { get; set; }
 
         //******************

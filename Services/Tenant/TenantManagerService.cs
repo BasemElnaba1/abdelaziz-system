@@ -3,31 +3,41 @@ using HossamFullAuth.Data;
 using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.Services.Core;
+using HossamFullAuth.Services.FileStorage;
 using HossamFullAuth.ViewModels.Tenant;
 using HossamFullAuth.ViewModels.TenantIdentification;
-using System.IO;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.Services.Tenant
 {
     public class TenantManagerService : ITenantManagerService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IFileStorageService _fileStorageService;
+        private readonly ICurrentUser _currentUser;
 
-        public TenantManagerService(IUnitOfWork unitOfWork)
+        public TenantManagerService(
+            IUnitOfWork unitOfWork,
+            IFileStorageService fileStorageService,
+            ICurrentUser currentUser)
         {
             _unitOfWork = unitOfWork;
+            _fileStorageService = fileStorageService;
+            _currentUser = currentUser;
         }
 
-        public TenantOperationResult CreateNew(CreateTenantViewModel newTenant, string serverPath)
+        public TenantOperationResult CreateNew(CreateTenantViewModel newTenant)
         {
+            var userId = _currentUser.UserId ?? string.Empty;
             var validation = ValidateIdentificationNumbers(newTenant);
             if (!validation.Succeeded)
             {
                 return validation;
             }
 
-            var currentUser = ApplicationUserService.GetUser();
-            Directory.CreateDirectory(serverPath);
+            var savedFiles = new List<string>();
+            try
+            {
 
             //HossamFullAuth
             if (newTenant.Type == Models.Enums.Type.HossamFullAuth)
@@ -36,9 +46,7 @@ namespace HossamFullAuth.Services.Tenant
                 {
                     new ViewTenantIdentificationViewModel()
                     {
-                        AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.TrnNoAtt)
-                            ? AttachmentService.SaveImg(newTenant.TrnNoAtt, serverPath, "Tenant")
-                            : string.Empty,
+                        AttachmentDocument = SaveOptional(newTenant.TrnNoAtt, string.Empty, savedFiles),
                         Identification = Models.Enums.Identification.TrnNo,
                         Number = newTenant.TrnNo,
                         TenantId = newTenant.Id,
@@ -46,9 +54,7 @@ namespace HossamFullAuth.Services.Tenant
                     },
                     new ViewTenantIdentificationViewModel()
                     {
-                        AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.LicinseNoAtt)
-                            ? AttachmentService.SaveImg(newTenant.LicinseNoAtt, serverPath, "Tenant")
-                            : string.Empty,
+                        AttachmentDocument = SaveOptional(newTenant.LicinseNoAtt, string.Empty, savedFiles),
                         Identification = Models.Enums.Identification.LicinseNo,
                         Number = newTenant.LicinseNo,
                         TenantId = newTenant.Id,
@@ -63,9 +69,7 @@ namespace HossamFullAuth.Services.Tenant
                 {
                     new ViewTenantIdentificationViewModel()
                     {
-                        AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.PassportNoAtt)
-                            ? AttachmentService.SaveImg(newTenant.PassportNoAtt, serverPath, "Tenant")
-                            : string.Empty,
+                        AttachmentDocument = SaveOptional(newTenant.PassportNoAtt, string.Empty, savedFiles),
                         Identification = Models.Enums.Identification.PassportNo,
                         Number = newTenant.PassportNo,
                         TenantId = newTenant.Id,
@@ -73,9 +77,7 @@ namespace HossamFullAuth.Services.Tenant
                     },
                     new ViewTenantIdentificationViewModel()
                     {
-                        AttachmentDocument = AttachmentService.CheckFileAbleToSave(newTenant.IdNoAtt)
-                            ? AttachmentService.SaveImg(newTenant.IdNoAtt, serverPath, "Tenant")
-                            : string.Empty,
+                        AttachmentDocument = SaveOptional(newTenant.IdNoAtt, string.Empty, savedFiles),
                         Identification = Models.Enums.Identification.IdNo,
                         Number = newTenant.IdNo,
                         TenantId = newTenant.Id,
@@ -86,17 +88,28 @@ namespace HossamFullAuth.Services.Tenant
             }
 
             var tenant = newTenant.TenantViewModelToModel();
-            tenant.CreatedByUser = currentUser?.Id;
-            tenant.UpdatedByUser = currentUser?.Id;
+            tenant.CreatedByUser = userId;
+            tenant.UpdatedByUser = userId;
             foreach (var identification in tenant.TenantIdentifications)
             {
-                identification.CreatedByUser = currentUser?.Id;
-                identification.UpdatedByUser = currentUser?.Id;
+                identification.CreatedByUser = userId;
+                identification.UpdatedByUser = userId;
             }
 
             _unitOfWork.TenantRepository.Add(tenant);
             _unitOfWork.CommitChanges();
-            return TenantOperationResult.Success();
+            return TenantOperationResult.Success(tenant.Id);
+            }
+            catch (FileValidationException exception)
+            {
+                Cleanup(savedFiles);
+                return TenantOperationResult.Failure(string.Empty, exception.Message);
+            }
+            catch
+            {
+                Cleanup(savedFiles);
+                throw;
+            }
         }
 
         public bool Delete(int id)
@@ -104,62 +117,56 @@ namespace HossamFullAuth.Services.Tenant
             bool resutl = false;
             if (!_unitOfWork.TenantRepository.InRelations(id))
             {
-                resutl = _unitOfWork.TenantRepository.Remove(id);
+                resutl = _unitOfWork.TenantRepository.SoftDelete(id);
                 _unitOfWork.CommitChanges();
             }
 
             return resutl;
         }
 
-        public TenantOperationResult Edit(EditTenantViewModel tenant, string serverPath)
+        public TenantOperationResult Edit(EditTenantViewModel tenant)
         {
+            var userId = _currentUser.UserId ?? string.Empty;
             var currentTenant = _unitOfWork.TenantRepository.GetIncludeIdeIdentificationsAndContracts(tenant.Id);
             if (currentTenant == null || currentTenant.IsDeleted)
             {
                 return TenantOperationResult.Failure(string.Empty, "This tenant no longer exists.");
             }
-            var currentUser = ApplicationUserService.GetUser();
-            Directory.CreateDirectory(serverPath);
+            var savedFiles = new List<string>();
+            try
+            {
             currentTenant.Email = tenant.Email;
             currentTenant.FirstName = tenant.FirstName;
             currentTenant.LastName = tenant.LastName;
             currentTenant.PhoneNo = tenant.PhoneNo;
             currentTenant.OfficeNumber = tenant.OfficeNumber;
             currentTenant.UpdatedDate = System.DateTime.Now;
-            currentTenant.UpdatedByUser = currentUser?.Id;
+            currentTenant.UpdatedByUser = userId;
             foreach (var item in currentTenant.TenantIdentifications)
             {
                 item.UpdatedDate = System.DateTime.Now;
-                item.UpdatedByUser = currentUser?.Id;
+                item.UpdatedByUser = userId;
                 item.TenantId = tenant.Id;
                 item.Tenant = _unitOfWork.TenantRepository.Get(tenant.Id);
                 switch (item.Identification)
                 {
                     case Models.Enums.Identification.LicinseNo:
                         item.Number = tenant.LicinseNo;
-                        item.AttachmentDocument = AttachmentService.CheckFileAbleToSave(tenant.LicinseNoAtt)
-                            ? AttachmentService.SaveImg(tenant.LicinseNoAtt, serverPath, "Tenant")
-                            : item.AttachmentDocument;
+                        item.AttachmentDocument = SaveOptional(tenant.LicinseNoAtt, item.AttachmentDocument, savedFiles);
 
                         break;
                     case Models.Enums.Identification.TrnNo:
                         item.Number = tenant.TrnNo;
-                        item.AttachmentDocument = AttachmentService.CheckFileAbleToSave(tenant.TrnNoAtt)
-                            ? AttachmentService.SaveImg(tenant.TrnNoAtt, serverPath, "Tenant")
-                            : item.AttachmentDocument;
+                        item.AttachmentDocument = SaveOptional(tenant.TrnNoAtt, item.AttachmentDocument, savedFiles);
 
                         break;
                     case Models.Enums.Identification.PassportNo:
-                        item.AttachmentDocument = AttachmentService.CheckFileAbleToSave(tenant.PassportNoAtt)
-                            ? AttachmentService.SaveImg(tenant.PassportNoAtt, serverPath, "Tenant")
-                            : item.AttachmentDocument;
+                        item.AttachmentDocument = SaveOptional(tenant.PassportNoAtt, item.AttachmentDocument, savedFiles);
                         item.Number = tenant.PassportNo;
 
                         break;
                     case Models.Enums.Identification.IdNo:
-                        item.AttachmentDocument = AttachmentService.CheckFileAbleToSave(tenant.IdNoAtt)
-                            ? AttachmentService.SaveImg(tenant.IdNoAtt, serverPath, "Tenant")
-                            : item.AttachmentDocument;
+                        item.AttachmentDocument = SaveOptional(tenant.IdNoAtt, item.AttachmentDocument, savedFiles);
                         item.Number = tenant.IdNo;
                         break;
                 }
@@ -168,6 +175,40 @@ namespace HossamFullAuth.Services.Tenant
             _unitOfWork.TenantRepository.Edit(currentTenant);
             _unitOfWork.CommitChanges();
             return TenantOperationResult.Success();
+            }
+            catch (FileValidationException exception)
+            {
+                Cleanup(savedFiles);
+                return TenantOperationResult.Failure(string.Empty, exception.Message);
+            }
+            catch
+            {
+                Cleanup(savedFiles);
+                throw;
+            }
+        }
+
+        private string SaveOptional(
+            IFormFile? file,
+            string? existingStorageKey,
+            ICollection<string> savedFiles)
+        {
+            if (file == null)
+            {
+                return existingStorageKey ?? string.Empty;
+            }
+
+            var storageKey = _fileStorageService.Save(file, "tenants");
+            savedFiles.Add(storageKey);
+            return storageKey;
+        }
+
+        private void Cleanup(IEnumerable<string> storageKeys)
+        {
+            foreach (var storageKey in storageKeys)
+            {
+                _fileStorageService.Delete(storageKey);
+            }
         }
 
         public ViewTenantViewModel? Get(int id)

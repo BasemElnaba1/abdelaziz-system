@@ -1,0 +1,69 @@
+@model HossamFullAuth.ViewModels.SupplierPortal.SupplierPortalJob
+@using HossamFullAuth.Models.Enums
+@{ ViewData["Title"] = $"Job #{Model.Id} · {Model.Issue}"; }
+<main class="min-h-full bg-slate-50">
+<div class="app-container space-y-5 py-6">
+    <a asp-action="Jobs" class="inline-block text-sm font-semibold text-navy-700">← Back to jobs</a>
+    <header class="rounded-2xl bg-navy-900 px-6 py-6 text-white">
+        <div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold uppercase tracking-wider text-sky-300">Maintenance work order</span>
+        @if (Model.Priority == RequestPriority.Urgent) { <span class="badge badge-red">Urgent</span> }
+        else { <span class="text-xs text-slate-300">Normal priority</span> }</div>
+        <h1 class="mt-2 text-2xl font-bold sm:text-3xl">Job #@Model.Id · @Model.Issue</h1>
+        <p class="mt-2 text-slate-200">@Model.Building · @Model.Unit</p>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+            @await Html.PartialAsync("Components/_RequestStatusBadge", new HossamFullAuth.Services.Request.RequestStatusView(Model.Lifecycle, Model.DisplayStatus, Model.BadgeClass))
+            <span class="text-sm text-slate-300">Submitted @Model.SubmittedAt.ToString("dd MMM yyyy")</span>
+        </div>
+    </header>
+    @if (TempData["SuccessMessage"] is string success) { <p class="rounded-xl bg-emerald-50 p-4 text-emerald-800" role="status">@success</p> }
+    @await Html.PartialAsync("Components/_RequestTimeline", Model.Timeline)
+    <div class="grid items-start gap-5 lg:grid-cols-3">
+        <div class="min-w-0 space-y-5 lg:col-span-2">
+            <section class="card p-5 sm:p-6">
+                <h2 class="text-lg font-bold text-navy-900">Request Details</h2>
+                @await Html.PartialAsync("Components/_RequiredGoods", Model.RequiredGoods)
+                <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+                    <div><dt class="text-slate-500">Building</dt><dd class="mt-1 font-semibold text-navy-900">@Model.Building</dd></div>
+                    <div><dt class="text-slate-500">Unit</dt><dd class="mt-1 font-semibold text-navy-900">@Model.Unit</dd></div>
+                    <div><dt class="text-slate-500">Tenant</dt><dd class="mt-1 font-semibold text-navy-900">@Model.TenantName</dd></div>
+                </dl>
+                <h3 class="mt-5 text-sm font-semibold text-navy-900">Description</h3><p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">@Model.Description</p>
+                @if (Model.HasPhoto || Model.PhotoCount > 0)
+                {
+                    <h3 class="mt-5 text-sm font-semibold text-navy-900">Request Photos</h3>
+                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        @if (Model.HasPhoto)
+                        {
+                            <a href="@Url.Action("Attachment", new { id = Model.Id })" target="_blank" rel="noopener"><img src="@Url.Action("Attachment", new { id = Model.Id })" alt="Original complaint photo" class="h-36 w-full rounded-xl bg-slate-100 object-cover" loading="lazy" /></a>
+                        }
+                        @for (var index = 0; index < Model.PhotoCount; index++)
+                        {
+                            <a asp-action="Photo" asp-route-id="@Model.Id" asp-route-index="@index" target="_blank" rel="noopener"><img src="@Url.Action("Photo", new { id = Model.Id, index })" alt="Request photo @(index + 1)" class="h-36 w-full rounded-xl bg-slate-100 object-cover" loading="lazy" /></a>
+                        }
+                    </div>
+                }
+            </section>
+            @if (Model.History.Any(e => e.Completed || e.IsVerificationSubmission))
+            {
+                <section class="card p-5 sm:p-6">
+                    <h2 class="text-lg font-bold text-navy-900">Completed work</h2>
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    @foreach (var entry in Model.History.Where(e => e.Completed || e.IsVerificationSubmission))
+                    {
+                        <article class="min-w-0 rounded-xl bg-slate-50 p-4">
+                            <p class="text-xs text-slate-500">@(entry.Completed ? "Completed" : "Submitted for verification") @entry.RecordedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</p>
+                            <p class="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">@entry.ActionsTaken</p>
+                            @if (entry.HasPhoto) { <a href="@Url.Action("Attachment", new { id = Model.Id, entryId = entry.Id })" target="_blank" rel="noopener"><img src="@Url.Action("Attachment", new { id = Model.Id, entryId = entry.Id })" alt="Maintenance work photo" class="mt-3 h-44 w-full rounded-lg object-cover" loading="lazy" /></a> }
+                            @if (entry.HasInvoice) { <a href="@Url.Action("Attachment", new { id = Model.Id, entryId = entry.Id, invoice = true })" target="_blank" rel="noopener" class="mt-3 inline-block text-sm font-semibold text-navy-700">View invoice</a> }
+                        </article>
+                    }
+                    </div>
+                </section>
+            }
+        </div>
+        <aside class="min-w-0 lg:sticky lg:top-6">@await Html.PartialAsync("Components/_ContractorAction", Model)</aside>
+    </div>
+</div>
+</main>
+
+@section Scripts { <script src="~/js/supplier-goods.js" asp-append-version="true"></script> }

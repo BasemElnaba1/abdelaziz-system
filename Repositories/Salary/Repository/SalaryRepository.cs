@@ -102,6 +102,57 @@ using Salaries = HossamFullAuth.Models.Entities.Salaries;
                 .Where(stateFilter).ToList();
             return list;
         }
+
+        public IReadOnlyList<decimal> GetClearedAmountsForProject(
+            int projectId,
+            DateTime fromDate,
+            DateTime toDate) => entities.AsNoTracking()
+            .Where(salary => !salary.IsDeleted
+                             && salary.State == "Clear"
+                             && salary.Date >= fromDate
+                             && salary.Date <= toDate
+                             && _context.Set<Models.Entities.Project>().Any(project =>
+                                 !project.IsDeleted
+                                 && project.Id == projectId
+                                 && project.BankAccountsId == salary.BankAccountsId))
+            .Select(salary => salary.Ammount)
+            .ToList();
+
+        public IReadOnlyList<ViewExpensesReportViewModel> GetClearedExpensesForProject(
+            CreateProjectExpensesReportViewModel model)
+        {
+            var query =
+                from salary in entities.AsNoTracking()
+                join employee in _context.Set<Employee>().AsNoTracking()
+                    on salary.EmployeeId equals employee.Id
+                join project in _context.Set<Models.Entities.Project>().AsNoTracking()
+                    on salary.BankAccountsId equals project.BankAccountsId
+                join account in _context.Set<BankAccounts>().AsNoTracking()
+                    on project.BankAccountsId equals account.Id
+                where !salary.IsDeleted
+                      && !employee.IsDeleted
+                      && !project.IsDeleted
+                      && !account.IsDeleted
+                      && salary.State == "Clear"
+                      && salary.Date >= model.FromDate
+                      && salary.Date <= model.ToDate
+                      && project.Id == model.ProjectId
+                select new ViewExpensesReportViewModel
+                {
+                    Amount = salary.Ammount,
+                    AccountName = account.AccountName,
+                    State = "Clear",
+                    Date = salary.Date,
+                    SupplierName = "Salary",
+                    RequestDetails = "_",
+                    SupplierContractDetails = "_",
+                    ProjectName = project.Name,
+                    UnitName = "_",
+                    Employee = employee.Name
+                };
+
+            return query.ToList();
+        }
     }
 }
 

@@ -4,10 +4,13 @@ using Microsoft.EntityFrameworkCore.Storage;
 using HossamFullAuth.Repositories.ApplicationLog.Interfaces;
 using HossamFullAuth.Repositories.SupplierServices;
 using HossamFullAuth.Repositories.BankAccounts.Interfaces;
+using HossamFullAuth.Repositories.BankAccountTransactions.Interfaces;
 using HossamFullAuth.Repositories.BankTransfer.Interfaces;
 using HossamFullAuth.Repositories.CaseContract.Interfaces;
 using HossamFullAuth.Repositories.Cash.Interfaces;
 using HossamFullAuth.Repositories.Cheque.Interfaces;
+using HossamFullAuth.Repositories.ChequeBankBatch.Interfaces;
+using HossamFullAuth.Repositories.ChequeSettlementJournal.Interfaces;
 using HossamFullAuth.Repositories.ChequeWithOutDate.Interfaces;
 using HossamFullAuth.Repositories.CloseContract.Interfaces;
 using HossamFullAuth.Repositories.Contract.Interfaces;
@@ -78,6 +81,8 @@ using UnitHistory = HossamFullAuth.Models.Entities.UnitHistory;
         ITerminationRepository TerminationRepository { get; }
         ICloseContractRepository CloseContractRepository { get; }
         IChequeRepository ChequeRepository { get; }
+        IChequeBankBatchRepository ChequeBankBatchRepository { get; }
+        IChequeSettlementJournalRepository ChequeSettlementJournalRepository { get; }
         IBankTransferRepository BankTransferRepository { get; }
         ITypeOfServiceRepository TypeOfService { get; }
         ISupplierContractRepository SupplierContractRepository { get; }
@@ -92,6 +97,7 @@ using UnitHistory = HossamFullAuth.Models.Entities.UnitHistory;
 
         ISalaryRepository SalaryRepository { get; }
         IBankAccountRepository BankAccountRepository { get; }
+        IBankAccountTransactionRepository BankAccountTransactionRepository { get; }
         IInvestmentRepository InvestmentRepository { get; }
         IInstallmentRepository InstallmentRepository { get; }
         IMultiUnitRepository MultiUnitRepository { get; }

@@ -24,11 +24,10 @@ namespace HossamFullAuth.Services.Payment
         IEnumerable<ViewUnitViewModel> GetAllOccupiesUnit(int id);
         IEnumerable<CustomizeViewContractViewModel> Search(int project, int unit, DateTime form, DateTime to);
         void Terminate(int contractId);
-        void Pay(ViewPaymentViewModel pay,string serverPath);
         void EditPayments(EditContractViewModel contract,string serverPath);
         int ChangeToBouncePayment(int paymnetId);
         ViewPaymentViewModel GetBill(int id);
-        void EditPayment(EditPaymentViewModel bill, string serverPath);
+        PaymentOperationResult EditPayment(EditPaymentViewModel bill);
         ViewDepositViewModel GetDeposit(int id);
         int EditDeposit(EditDepositViewModel deposit);
         List<CustomizeViewPaymentViewModel> GetAllPendingAndBouncePaymnets();
@@ -45,15 +44,30 @@ namespace HossamFullAuth.Services.Payment
         void EditPaymentNotes(EditPaymentNotesViewModel model);
         IEnumerable<CustomizeViewPaymentViewModel> GetAllPendingToToday();
         IReadOnlyList<CustomizeViewPaymentViewModel> GetPaymentIndex();
-        PaymentIndexViewModel GetPaymentIndexPage(DateTime asOfDate);
-        IReadOnlyList<CustomizeViewPaymentViewModel> GetOutstandingPayments(int? contractId);
-        ViewPaymentViewModel? GetPayablePayment(int id);
+        Task<PaymentIndexViewModel> GetPaymentIndexPageAsync(
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<CustomizeViewPaymentViewModel>> GetOutstandingPaymentsAsync(
+            int? contractId,
+            CancellationToken cancellationToken = default);
+        Task<ViewPaymentViewModel?> GetPayablePaymentAsync(
+            int id,
+            CancellationToken cancellationToken = default);
+        Task<ViewContractViewModel?> GetContractPageAsync(
+            int id,
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default);
+        Task<ViewPaymentViewModel?> GetPaymentDetailsAsync(
+            int id,
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default);
         ViewPaymentViewModel? GetActiveContractPayment(int id);
         PaymentOperationResult UpdatePaymentSchedule(
             EditContractViewModel contract,
             ContractPaymentScheduleSubmission schedule,
             string serverPath);
-        PaymentOperationResult RecordPayment(ViewPaymentViewModel payment, string serverPath);
+        PaymentOperationResult RecordPayment(ViewPaymentViewModel payment);
+        PaymentOperationResult RecordSelectedCheques(BulkChequeReceiptViewModel receipt);
         bool PreparePaymentForRetry(ViewPaymentViewModel payment);
         PaymentOperationResult BouncePayment(
             int paymentId,

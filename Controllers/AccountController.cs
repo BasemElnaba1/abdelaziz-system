@@ -1,5 +1,6 @@
-﻿using HossamFullAuth.Models;
+using HossamFullAuth.Models;
 using HossamFullAuth.Services.Accounts;
+using HossamFullAuth.Services.Tenant;
 using HossamFullAuth.Security;
 using HossamFullAuth.ViewModels;
 using HossamFullAuth.ViewModels.Owner;
@@ -17,26 +18,34 @@ namespace HossamFullAuth.Controllers
         private readonly UserManager<Users> userManager;
         private readonly RoleManager<IdentityRole> roleManager;
         private readonly IOwnerAccountActivationService ownerAccountActivationService;
+        private readonly ITenantIdentityLinkService tenantIdentityLinkService;
+        private readonly HossamFullAuth.Services.Supplier.SupplierPortalService supplierPortalService;
 
         public AccountController(
             SignInManager<Users> signInManager,
             UserManager<Users> userManager,
             RoleManager<IdentityRole> roleManager,
-            IOwnerAccountActivationService ownerAccountActivationService)
+            IOwnerAccountActivationService ownerAccountActivationService,
+            ITenantIdentityLinkService tenantIdentityLinkService,
+            HossamFullAuth.Services.Supplier.SupplierPortalService supplierPortalService)
         {
             this.signInManager = signInManager;
             this.userManager = userManager;
             this.roleManager = roleManager;
             this.ownerAccountActivationService = ownerAccountActivationService;
+            this.tenantIdentityLinkService = tenantIdentityLinkService;
+            this.supplierPortalService = supplierPortalService;
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult Login()
         {
             return View();
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
@@ -53,11 +62,38 @@ namespace HossamFullAuth.Controllers
 
                 if (result.Succeeded)
                 {
-                    await signInManager.SignInAsync(user, model.RememberMe);
-
                     var isAdmin = await userManager.IsInRoleAsync(user, ApplicationRoles.Admin);
                     var isEmployee = await userManager.IsInRoleAsync(user, ApplicationRoles.Employee);
                     var isOwner = await userManager.IsInRoleAsync(user, ApplicationRoles.Owner);
+                    var isSupplier = await userManager.IsInRoleAsync(user, ApplicationRoles.Supplier);
+                    if ((isSupplier || user.IsSupplierAccount) && !await supplierPortalService.IsApprovedAsync(user.Id))
+                    {
+                        ModelState.AddModelError(string.Empty, "Your supplier portal access is pending approval or has been rejected.");
+                        return View(model);
+                    }
+                    var isNormalUser = await userManager.IsInRoleAsync(user, ApplicationRoles.User);
+
+                    if (isNormalUser
+                        && !isAdmin
+                        && !isEmployee
+                        && !isOwner
+                        && !await tenantIdentityLinkService.IsPortalAccessApprovedAsync(
+                            user.Id,
+                            HttpContext.RequestAborted))
+                    {
+                        ModelState.AddModelError(string.Empty,
+                            "Your portal access is pending administrator approval or has been rejected.");
+                        return View(model);
+                    }
+
+                    if (!isAdmin && !isEmployee && !isOwner && !isNormalUser && !isSupplier)
+                    {
+                        ModelState.AddModelError(string.Empty,
+                            "Your portal access is pending administrator approval or has been rejected.");
+                        return View(model);
+                    }
+
+                    await signInManager.SignInAsync(user, model.RememberMe);
 
                     if (isAdmin || isEmployee)
                     {
@@ -69,6 +105,13 @@ namespace HossamFullAuth.Controllers
                         return RedirectToAction("Index", "OwnerDashboard");
                     }
 
+                    if (isSupplier) return RedirectToAction("Index", "SupplierPortal");
+
+                    if (isNormalUser)
+                    {
+                        return RedirectToAction("Index", "TenantPortal");
+                    }
+
                     return RedirectToAction("Index", "Home");
                 }
             }
@@ -78,12 +121,14 @@ namespace HossamFullAuth.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult Register()
         {
             return View();
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(RegisterViewModel model)
         {
@@ -94,28 +139,30 @@ namespace HossamFullAuth.Controllers
 
             var user = new Users
             {
+                IsSupplierAccount = model.IsSupplierAccount,
                 FullName = model.FullName,
                 UserName = model.Email,
                 NormalizedUserName = model.Email.ToUpper(),
                 Email = model.Email,
-                NormalizedEmail = model.Email.ToUpper()
+                NormalizedEmail = model.Email.ToUpper(),
+                PortalAccessRequestedAt = DateTime.UtcNow
             };
 
             var result = await userManager.CreateAsync(user, model.Password);
 
             if (result.Succeeded)
             {
-                var roleExist = await roleManager.RoleExistsAsync(global::HossamFullAuth.Security.ApplicationRoles.User);
-
-                if (!roleExist)
+                var portalRole = model.IsSupplierAccount ? ApplicationRoles.Supplier : ApplicationRoles.User;
+                if (!await roleManager.RoleExistsAsync(portalRole))
+                    await roleManager.CreateAsync(new IdentityRole(portalRole));
+                var roleResult = await userManager.AddToRoleAsync(user, portalRole);
+                if (!roleResult.Succeeded)
                 {
-                    var role = new IdentityRole(global::HossamFullAuth.Security.ApplicationRoles.User);
-                    await roleManager.CreateAsync(role);
+                    await userManager.DeleteAsync(user);
+                    foreach (var error in roleResult.Errors) ModelState.AddModelError(string.Empty, error.Description);
+                    return View(model);
                 }
-
-                await userManager.AddToRoleAsync(user, global::HossamFullAuth.Security.ApplicationRoles.User);
-
-                await signInManager.SignInAsync(user, isPersistent: false);
+                TempData["SuccessMessage"] = "Your account was created and is Pending. Management must approve and link your profile before portal access is available.";
                 return RedirectToAction("Login", "Account");
             }
 
@@ -128,12 +175,14 @@ namespace HossamFullAuth.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult VerifyEmail()
         {
             return View();
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public IActionResult VerifyEmail(VerifyEmailViewModel model)
         {
@@ -225,6 +274,7 @@ namespace HossamFullAuth.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> ActivateOwnerAccount(string? userId, string? code)
         {
             if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(code))
@@ -246,6 +296,7 @@ namespace HossamFullAuth.Controllers
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ActivateOwnerAccount(ActivateOwnerAccountViewModel model)
         {
@@ -282,6 +333,7 @@ namespace HossamFullAuth.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult AccessDenied()
         {
             return View();

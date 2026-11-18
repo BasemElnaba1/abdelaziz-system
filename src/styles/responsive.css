@@ -1,0 +1,75 @@
+/* Shared containment applies to both staff and portal pages. No body overflow
+   clipping: wide data remains reachable inside its own scroll region. */
+@layer base {
+  :where(.grid, .flex) > * { min-width: 0; }
+  :where(input, select, textarea) { max-width: 100%; }
+  :where(img, video, canvas, iframe) { max-width: 100%; }
+}
+@layer components {
+  .overflow-x-auto { max-width: 100%; overscroll-behavior-x: contain; }
+  .table-scroll { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  .table-scroll:focus-visible { outline-offset: -2px; }
+  .modal-panel { margin-inline: auto; }
+  .dropdown-panel { max-width: calc(100vw - 2rem); }
+}
+@media (max-width: 1023px) {
+  .app-navbar-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; height: auto; min-height: 4rem; gap: .5rem; padding-block: .5rem; }
+  .app-navbar-top > a { min-width: 0; }
+  .app-mobile-toggle { width: 44px; min-height: 44px; padding: .5rem; }
+  .app-navbar-actions { display: contents; }
+  .app-navbar-actions > :last-child { grid-column: 3; grid-row: 1; }
+  .app-navbar-actions > :not(:last-child) { display: none; grid-column: 1 / -1; }
+  [data-app-shell-navbar]:has([data-app-mobile-panel]:not(.hidden)) .app-navbar-actions > * { display: flex; }
+  .app-main-navigation { height: auto; max-height: 60dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; padding-block: .5rem; }
+  .app-main-navigation > a { min-height: 44px; padding-block: .75rem; white-space: normal; }
+  .app-navbar-actions .dropdown-panel { right: 0; }
+  .btn, .navbar-icon-button, .modal-close, .dropdown-item { min-height: 44px; }
+  .btn-icon, .modal-close, .navbar-icon-button { min-width: 44px; }
+  .btn { height: auto; }
+  .input, .select, .textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea { font-size: 16px; min-height: 44px; }
+  .modal-header, .modal-body, .modal-footer { padding-inline: 1rem; }
+  .modal-header { align-items: flex-start; }
+  .modal-close { flex-shrink: 0; }
+  .auth-content { scroll-margin-block: 1rem; }
+  .auth-content input { scroll-margin-block: 5rem; }
+  .auth-content [data-valmsg-for], .auth-content [role="alert"] { overflow-wrap: anywhere; }
+  .app-shell-main nav:not([aria-label="Main navigation"]) { flex-wrap: wrap; }
+  dialog { max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  .app-shell-main button, .app-shell-main [role="tab"] { min-height: 44px; }
+}
+@media (max-width: 639px) {
+  .card-header, .card-body, .card-footer { padding-inline: 1rem; }
+  .modal-footer > .btn { flex: 1 1 100%; }
+  .dashboard-stat { padding: .75rem; overflow-wrap: anywhere; }
+  .dashboard-stat-heading { gap: .5rem; flex-wrap: wrap; }
+  .dashboard-stat-icon { flex-shrink: 0; }
+  .dashboard-stat-label { margin-top: .75rem; }
+  .dashboard-stat-value { margin-top: .25rem; flex-wrap: wrap; }
+  .dashboard-stat-value > p { font-size: 1.25rem; line-height: 1.25; }
+  .dashboard-stat-trend { max-width: 100%; }
+  /* Record lists retain a single set of actionable, filterable rows. */
+  .record-table { display: block; min-width: 0; width: 100%; }
+  .record-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .record-table tbody { display: grid; gap: .75rem; padding: .75rem; }
+  .record-table tbody tr:not(.hidden):not([hidden]) { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--color-slate-200); border-radius: .75rem; }
+  .record-table td { display: block; min-width: 0; padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .record-table td::before { content: attr(data-label); display: block; margin-bottom: .25rem; font-size: .75rem; font-weight: 600; color: var(--color-slate-500); }
+  .record-table .truncate { white-space: normal; overflow: visible; max-width: none; }
+  .record-table td[data-label="Actions"] > div { justify-content: flex-start; flex-wrap: wrap; gap: .5rem; }
+  .record-table a:not(.btn) { display: inline-flex; min-height: 44px; align-items: center; max-width: 100%; }
+  .occupancy-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .occupancy-legend > div { padding-inline: 0; overflow-wrap: anywhere; }
+  .occupancy-legend p { white-space: normal; }
+  .dashboard-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; padding: .75rem; }
+  .dashboard-summary > * { margin: 0; }
+  .dashboard-summary > h3 { align-self: center; }
+  .dashboard-summary > p:first-of-type { font-size: 1.5rem; }
+  .dashboard-summary > span { align-self: end; }
+  .app-shell-main :where(h1, h2, h3, dd) { overflow-wrap: break-word; }
+  [data-pagination] { gap: .75rem; padding: .75rem; }
+
+}
+@media (min-width: 1024px) {
+  /* Keep the first link reachable if the desktop navigation overflows. */
+  .app-main-navigation { justify-content: safe center; }
+}

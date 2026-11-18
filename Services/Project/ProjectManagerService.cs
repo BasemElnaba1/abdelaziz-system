@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Repositories;
+using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.ViewModels.Owner;
 using HossamFullAuth.ViewModels.Project;
@@ -7,16 +7,27 @@ using System.Collections.Generic;
 using System.Linq;
 using HossamFullAuth.Data;
 using HossamFullAuth.Services.Core;
-using HossamFullAuth.ViewModels.Account;
+using HossamFullAuth.Services.Accounts;
+using HossamFullAuth.Services.FileStorage;
 
 namespace HossamFullAuth.Services.Project
 {
     public class ProjectManagerService : IProjectManagerService
     {
+        private readonly IFileStorageService? _fileStorage;
         private readonly IUnitOfWork _unitOfWork;
-        public ProjectManagerService(IUnitOfWork unitOfWork)
+        private readonly ICurrentUser _currentUser;
+        private readonly IBankAccountSelectionService _bankAccountSelectionService;
+        public ProjectManagerService(
+            IUnitOfWork unitOfWork,
+            ICurrentUser currentUser,
+            IBankAccountSelectionService bankAccountSelectionService,
+            IFileStorageService? fileStorage = null)
         {
+            _fileStorage = fileStorage;
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+            _bankAccountSelectionService = bankAccountSelectionService;
         }
 
         public ProjectOperationResult CreateNew(CreateProjectViewModel newProject)
@@ -39,19 +50,16 @@ namespace HossamFullAuth.Services.Project
 
             var project = newProject.ProjectViewModelToModel();
             project.ElectricityAndWaterAcoount = utilityAccounts;
-            var currentUser = ApplicationUserService.GetUser();
-            if (currentUser == null)
+            if (!_currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(_currentUser.UserId))
             {
                 return ProjectOperationResult.Failure(string.Empty,
                     "Your session has expired. Sign in and try again.");
             }
 
-            project.CreatedByUser = currentUser.Id;
-            project.UpdatedByUser = currentUser.Id;
+            project.CreatedByUser = _currentUser.UserId;
+            project.UpdatedByUser = _currentUser.UserId;
             project.OwnerId = ownerships.FirstOrDefault()?.OwnerId;
-            project.BankAccountsId = project.OwnerId.HasValue
-                ? newProject.BankAccountId
-                : null;
+            project.BankAccountsId = newProject.BankAccountId;
 
             foreach (var ownership in ownerships)
             {
@@ -62,8 +70,19 @@ namespace HossamFullAuth.Services.Project
                 });
             }
 
-            _unitOfWork.ProjectRepository.Add(project);
-            _unitOfWork.CommitChanges();
+            try { project.ImagePath = SaveImage(newProject.ImageUpload); }
+            catch (Exception error) when (error is FileValidationException or IOException)
+            { return ProjectOperationResult.Failure(nameof(newProject.ImageUpload), error.Message); }
+            try
+            {
+                _unitOfWork.ProjectRepository.Add(project);
+                _unitOfWork.CommitChanges();
+            }
+            catch
+            {
+                DeleteImage(project.ImagePath);
+                throw;
+            }
             return ProjectOperationResult.Success();
         }
 
@@ -72,16 +91,11 @@ namespace HossamFullAuth.Services.Project
             bool resutl = false;
             if (!_unitOfWork.ProjectRepository.InRelations(id))
             {
-                resutl = _unitOfWork.ProjectRepository.Remove(id);
+                resutl = _unitOfWork.ProjectRepository.SoftDelete(id);
                 _unitOfWork.CommitChanges();
             }
 
             return resutl;
-        }
-
-        public IEnumerable<ViewAccountViewModel> GetBankAccountsByOwnersId(int id)
-        {
-            return _unitOfWork.BankAccountRepository.GetAllByOwnerId(id).Select(l => l.BankAccountModelToViewModel());
         }
 
         public ProjectOperationResult Edit(EditProjectViewModel project)
@@ -114,22 +128,53 @@ namespace HossamFullAuth.Services.Project
                     "Enter at least one valid electricity and water account.");
             }
 
+            string? newImage;
+            try { newImage = SaveImage(project.ImageUpload); }
+            catch (Exception error) when (error is FileValidationException or IOException)
+            { return ProjectOperationResult.Failure(nameof(project.ImageUpload), error.Message); }
+            var oldImage = currentProject.ImagePath;
+            currentProject.ImagePath = newImage ?? oldImage;
             currentProject.Name = project.Name;
             currentProject.Address = project.Address;
             currentProject.ElectricityAndWaterAcoount = utilityAccounts;
             currentProject.Emirates = project.Emirates;
             currentProject.UpdatedDate = DateTime.Now;
             currentProject.NoofUnits = project.NoofUnits;
-            currentProject.PlotNo = project.PlotNo;
-            currentProject.PrpNo = project.PRPNo;
-            currentProject.LandNo = project.LandNo;
+            currentProject.PlotNo = project.PlotNo?.Trim() ?? string.Empty;
+            currentProject.PrpNo = project.PRPNo?.Trim() ?? string.Empty;
+            currentProject.LandNo = project.LandNo?.Trim() ?? string.Empty;
             currentProject.TypeOfProject = project.TypeOfProject;
-            currentProject.BankAccountsId = currentProject.OwnerId.HasValue
-                ? project.BankAccountId
-                : null;
-            _unitOfWork.ProjectRepository.Edit(currentProject);
-            _unitOfWork.CommitChanges();
+            currentProject.BankAccountsId = project.BankAccountId;
+            try
+            {
+                _unitOfWork.ProjectRepository.Edit(currentProject);
+                _unitOfWork.CommitChanges();
+            }
+            catch
+            {
+                currentProject.ImagePath = oldImage;
+                DeleteImage(newImage);
+                throw;
+            }
+            if (newImage != null) DeleteImage(oldImage);
             return ProjectOperationResult.Success();
+        }
+
+        private string? SaveImage(IFormFile? file)
+        {
+            if (file == null) return null;
+            if (file.Length <= 0 || file.Length > 5 * 1024 * 1024)
+                throw new FileValidationException("Choose an image between 1 byte and 5 MB.");
+            if (!new[] { ".jpg", ".jpeg", ".png", ".webp" }.Contains(Path.GetExtension(file.FileName), StringComparer.OrdinalIgnoreCase))
+                throw new FileValidationException("Choose a JPG, JPEG, PNG or WebP image.");
+            return (_fileStorage ?? throw new IOException("Image storage is unavailable. Please try again.")).Save(file, "property-images");
+        }
+
+        private void DeleteImage(string? key)
+        {
+            // Only generated property images are owned by this module; retain legacy/shared attachments.
+            if (key?.StartsWith("property-images/", StringComparison.Ordinal) == true)
+                _fileStorage?.Delete(key);
         }
 
         private bool SynchronizeProjectOwnerships(
@@ -150,8 +195,6 @@ namespace HossamFullAuth.Services.Project
                     {
                         project.OwnerId = null;
                         project.Owner = null;
-                        project.BankAccountsId = null;
-                        project.BankAccounts = null;
                     }
 
                     _unitOfWork.ProjectRepository.RemoveOwnership(existing);
@@ -232,6 +275,7 @@ namespace HossamFullAuth.Services.Project
             return new EditProjectViewModel
             {
                 Id = project.Id,
+                ImagePath = project.ImagePath,
                 Name = project.Name,
                 Address = project.Address,
                 Emirates = project.Emirates,
@@ -342,6 +386,7 @@ namespace HossamFullAuth.Services.Project
 
         public void PrepareEditViewModel(EditProjectViewModel project)
         {
+            project.ImagePath = _unitOfWork.ProjectRepository.GetProjectIncludeOwner(project.Id)?.ImagePath;
             var owners = GetAllOwners();
             PrepareFormOptions(project, owners);
 
@@ -381,9 +426,14 @@ namespace HossamFullAuth.Services.Project
                     Name = owner.Name
                 })
                 .ToList();
-            project.BankAccountOptions = project.OwnerId.HasValue
-                ? GetBankAccountsByOwnersId(project.OwnerId.Value).ToList()
-                : [];
+            project.BankAccountOptions = _bankAccountSelectionService.GetAll()
+                .Select(account => new ViewModels.Account.ViewAccountViewModel
+                {
+                    Id = account.Id,
+                    AccountName = account.AccountName,
+                    AccountValue = account.CurrentBalance
+                })
+                .ToList();
         }
 
         private ProjectOperationResult ValidateProject(
@@ -449,14 +499,12 @@ namespace HossamFullAuth.Services.Project
                     ?.OwnerId;
             }
 
-            if (project.BankAccountId.HasValue
-                && (!project.OwnerId.HasValue
-                    || !_unitOfWork.BankAccountRepository.BelongsToOwner(
-                        project.BankAccountId.Value,
-                        project.OwnerId.Value)))
+            if (!project.BankAccountId.HasValue
+                || !_bankAccountSelectionService.GetAll()
+                    .Any(account => account.Id == project.BankAccountId.Value))
             {
                 errors.Add(new ProjectOperationError(nameof(project.BankAccountId),
-                    "Select a valid bank account for the project's primary owner."));
+                    "Select a valid bank account."));
             }
 
             return errors.Count == 0

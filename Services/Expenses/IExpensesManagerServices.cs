@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Web;
 
 namespace HossamFullAuth.Services.Expenses
 {
@@ -15,7 +14,10 @@ namespace HossamFullAuth.Services.Expenses
         List<ViewExpensesViewModel> GetExpensesForRequest(int? id);
         ExpenseLinesViewModel GetExpenseLines(int? id, string type);
         ExpenseLookupOptions GetReportLookupOptions();
-        bool ChangePaymentCount(int? id, string type, int numberOfPayments);
+        ExpenseScheduleOperationResult ChangePaymentCount(
+            int? id,
+            ExpenseSourceType sourceType,
+            int numberOfPayments);
         List<ViewExpensesToCloseViewModel> GetExpensesToPay(DateTime Now, DateTime AddMonths);
         EditExpensesViewModel GetEditViewModel(int? id, string type);
         bool CreateExpensesForContract(int? supplierContractId);
@@ -23,30 +25,10 @@ namespace HossamFullAuth.Services.Expenses
 
         void CreateExpensesForRequest(CreateRequestViewModel request);
 
-        void DeleteAllExpensesForContract(int? id);
-        void DeleteAllExpensesForRequest(int? id);
-
         decimal GetExpencesValueForUnit(CreateProjectExpensesReportViewModel model);
 
 
-        #region ClearExpenses
-
-        //-----------------Clear Expenses----------
         ClearExpensesViewModel GetExpensesToClear(int id);
-        ClearExpensesViewModel ClearExpenses(ClearExpensesViewModel model , string path);
-        ClearExpensesWorkflowResult ClearExpensesAndResolveDestination(
-            ClearExpensesViewModel model,
-            string path);
-        ViewExpensesViewModel UnClearExpenses(int id);
-        bool UploadAttachment(ClearExpensesViewModel model, string serverPath);
-        #endregion
-
-
-
-        void EditExpenses(ViewExpensesViewModel expenses, string serverPath);
-        void ChangeDeleteSatatforExpensesByContract(int? id);
-        void ChangeDeleteSatatforExpensesByRequest(int? id);
-
         ViewExpensesViewModel get(int id);
         List<ExpensesExelViewModel> ChangeToExpensesExelViewMOdel(List<ViewExpensesReportViewModel> ExpesnsesReportVM);
         List<ViewExpensesReportViewModel> RBySupplier(ViewModels.Expenses.CreateExpensesReportViewModel model);

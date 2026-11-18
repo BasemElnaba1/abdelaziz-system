@@ -8,6 +8,8 @@ using HossamFullAuth .ViewModels.Investment;
 
 namespace HossamFullAuth .Controllers.Investment
 {
+    // Requires the later legacy upload/view migration before it can be safely exposed.
+    [NonController]
     [Authorize]
     public class InvestmentController : Controller
     {

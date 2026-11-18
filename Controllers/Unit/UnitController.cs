@@ -19,10 +19,10 @@ namespace HossamFullAuth .Controllers.Unit
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Index(int? propertyId)
+        public async Task<ActionResult> Index(int? propertyId, [FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists)
         {
-            var model = _unitManagerService.BuildIndexViewModel(propertyId);
-            return model == null ? RedirectToAction("Index") : View(model);
+            var model = await lists.UnitsAsync(propertyId, HttpContext.RequestAborted);
+            return model == null ? NotFound() : View(model);
         }
 
         [HttpGet]
@@ -70,7 +70,7 @@ namespace HossamFullAuth .Controllers.Unit
                 return View(unit);
             }
 
-            return RedirectToAction("Create");
+            return NotFound();
 
 
         }
@@ -109,7 +109,7 @@ namespace HossamFullAuth .Controllers.Unit
                 return View(unit);
             }
 
-            return RedirectToAction("Create");
+            return NotFound();
         }
 
         [HttpGet]
@@ -122,7 +122,7 @@ namespace HossamFullAuth .Controllers.Unit
                 return View(unit);
             }
 
-            return RedirectToAction("Index", "Project");
+            return NotFound();
         }
 
         [HttpPost]
@@ -156,14 +156,20 @@ namespace HossamFullAuth .Controllers.Unit
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         [Compress]
-        public ActionResult GetAll()
+        public async Task<JsonResult> GetAll(
+            [FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists,
+            [FromServices] HossamFullAuth.Services.Pagination.ListPagination pagination,
+            CancellationToken cancellationToken)
         {
-            return Json(_unitManagerService.GetAllUnits());
+            var result = await lists.UnitsAsync(null, cancellationToken);
+            return Json(new { Items = result?.Units, pagination.Model!.CurrentPage,
+                pagination.Model.PageSize, pagination.Model.TotalRecords, pagination.Model.TotalPages });
         }
         #endregion
 
         #region Return PartialView
 
+        [NonAction]
         [HttpGet]
         public ActionResult UnitHistory(int id)
         {
@@ -175,6 +181,7 @@ namespace HossamFullAuth .Controllers.Unit
 
             return NotFound();
         }
+        [NonAction]
         [HttpGet]
         public ActionResult GetProjectDetails()
         {
@@ -185,6 +192,7 @@ namespace HossamFullAuth .Controllers.Unit
             return PartialView("_ProjectDetailsPartialView");
         }
 
+        [NonAction]
         [HttpGet]
         public ActionResult GetUnitDetails()
         {

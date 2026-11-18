@@ -1,0 +1,5 @@
+@using HossamFullAuth.ViewModels.Cheque
+@model ChequeWorkflowViewModel
+@{ ViewData["Title"] = "Mark Cheque as Returned"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_ChequePageHeader")
+<main class="min-h-full bg-slate-50"><div class="app-container-narrow py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index">Cheques</a><span>/</span><a asp-action="Details" asp-route-id="@Model.Id">#@Model.ChequeNo</a><span>/</span><span class="font-medium text-slate-700">Returned</span></nav><div class="mb-6"><h1 class="text-3xl font-bold text-navy-900">Mark as Returned</h1><p class="mt-2 text-sm text-slate-500">Record the bank rejection date and reason.</p></div>@await Html.PartialAsync("Components/_ChequeWorkflowForm", Model)</div></main>

@@ -1,0 +1,65 @@
+@using HossamFullAuth.ViewModels.Cheque
+@using HossamFullAuth.ViewModels.UI
+@model ChequeWorkflowViewModel
+@{
+    var action = Model.Operation switch
+    {
+        ChequeWorkflowOperation.SendToBank => "SendToBank",
+        ChequeWorkflowOperation.Withdraw => "MarkWithdrawn",
+        ChequeWorkflowOperation.Return => "MarkReturned",
+        _ => "Details"
+    };
+    var buttonLabel = Model.Operation switch
+    {
+        ChequeWorkflowOperation.SendToBank => "Send Cheque To Bank",
+        ChequeWorkflowOperation.Withdraw => "Record Bank Clearance",
+        ChequeWorkflowOperation.Return => "Mark as Returned",
+        _ => "Save"
+    };
+    var dateLabel = Model.Operation switch
+    {
+        ChequeWorkflowOperation.SendToBank => "Sent to Bank Date",
+        ChequeWorkflowOperation.Withdraw => "Cleared Date",
+        ChequeWorkflowOperation.Return => "Returned Date",
+        _ => "Processing Date"
+    };
+}
+
+<form asp-action="@action" method="post" enctype="multipart/form-data" class="overflow-hidden card">
+    @Html.AntiForgeryToken()
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="Version" type="hidden" />
+    <input asp-for="LinkedPaymentVersion" type="hidden" />
+    <input asp-for="BankAccountVersion" type="hidden" />
+    <input asp-for="Operation" type="hidden" />
+    <div class="p-5 sm:p-7">
+        <div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden"></div>
+        <div class="rounded-2xl bg-slate-50 p-5">
+            <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Cheque</p>
+            <div class="mt-2 flex flex-wrap items-end justify-between gap-3">
+                <p class="text-xl font-bold text-navy-900">#@Model.ChequeNo</p>
+                <p class="text-xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Amount)</p>
+            </div>
+        </div>
+        <div class="mt-6"><div class="form-field"><label asp-for="ProofAttachment" class="form-label">@(Model.Operation == ChequeWorkflowOperation.Return ? "Returned-Cheque Proof" : Model.Operation == ChequeWorkflowOperation.Withdraw ? "Clearance Proof" : "Bank Submission Proof") <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="ProofAttachment" type="file" accept="image/jpeg,image/png,application/pdf" class="input min-h-11 py-2" /><p class="mt-1 text-xs text-slate-500">JPG, PNG, or PDF up to 10 MB.</p><span asp-validation-for="ProofAttachment" class="text-xs text-red-600"></span></div></div>
+        <div class="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div class="form-field"><label asp-for="OperationDate" class="form-label">@dateLabel <span class="form-required">*</span></label><input asp-for="OperationDate" type="date" class="input" /><span asp-validation-for="OperationDate" class="form-error"></span></div>
+            @if (Model.Operation == ChequeWorkflowOperation.SendToBank)
+            {
+                <div class="form-field"><label asp-for="BankAccountId" class="form-label">Bank Account <span class="form-required">*</span></label><select asp-for="BankAccountId" class="select"><option value="">Select bank account</option>@foreach (var account in Model.BankAccounts) { <option value="@account.Id">@account.DisplayName</option> }</select><span asp-validation-for="BankAccountId" class="form-error"></span></div>
+            }
+            else
+            {
+                <div class="form-field"><span class="form-label">Project Bank Account</span><div class="input flex items-center bg-slate-50 font-semibold text-slate-700">@Model.BankAccountName</div><p class="mt-1 text-xs text-slate-500">Assigned automatically from the cheque submission.</p></div>
+            }
+            @if (Model.Operation == ChequeWorkflowOperation.Return)
+            {
+                <div class="form-field md:col-span-2"><label asp-for="ReturnReason" class="form-label">Return Reason / Notes <span class="form-required">*</span></label><textarea asp-for="ReturnReason" class="textarea min-h-28" placeholder="Enter the reason reported by the bank" required></textarea><span asp-validation-for="ReturnReason" class="form-error"></span></div>
+            }
+        </div>
+    </div>
+    <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Cancel</a>
+        <button type="submit" class="btn @(Model.Operation == ChequeWorkflowOperation.Return ? "border-red-600 bg-red-600 text-white hover:bg-red-700" : "btn-primary")">@buttonLabel</button>
+    </div>
+</form>

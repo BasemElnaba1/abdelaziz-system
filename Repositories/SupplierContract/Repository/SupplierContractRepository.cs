@@ -18,6 +18,11 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
         {
         }
 
+        public void RemoveService(SupplierContractService service) => _context.Set<SupplierContractService>().Remove(service);
+
+        public SupplierContract? GetWithServices(int id) =>
+            entities.Include(contract => contract.Services).SingleOrDefault(contract => contract.Id == id);
+
         public void EditNoOfPayment(int? id, int noOfPayment)
         {
             var contract = entities.FirstOrDefault(n => n.Id == id);
@@ -32,15 +37,18 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
             return entities.Include(n =>n.Supplier).Include(n => n.Project).Include(n => n.Expensess).Where(n => n.SupplierId == id && n.IsDeleted == false);
         }
 
-        public bool RemoveSupplierContract(int id)
+        public bool HasActiveForSupplier(int supplierId) =>
+            entities.Any(contract => !contract.IsDeleted && contract.SupplierId == supplierId);
+
+        public bool SoftDeleteSupplierContract(int id)
         {
-            var entity = entities.FirstOrDefault(n => n.Id == id);
+            var entity = entities.FirstOrDefault(n => n.Id == id && !n.IsDeleted);
             if (entity == null)
             {
                 return false;
             }
 
-            entity.IsDeleted = !entity.IsDeleted;
+            entity.IsDeleted = true;
             entity.UpdatedDate = DateTime.Now;
             return true;
         }
@@ -52,7 +60,7 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
 
         public bool CloseContract(int id)
         {
-            var entity = entities.FirstOrDefault(n => n.Id == id);
+            var entity = entities.FirstOrDefault(n => n.Id == id && !n.IsDeleted);
             if (entity == null)
             {
                 return false;

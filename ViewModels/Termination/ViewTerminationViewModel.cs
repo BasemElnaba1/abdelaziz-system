@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using HossamFullAuth.ViewModels.Refunds;
 
 namespace HossamFullAuth.ViewModels.Termination
@@ -17,13 +17,13 @@ namespace HossamFullAuth.ViewModels.Termination
 
         //
         [Display(Name = "Tawtheeq Attachment")]
-        public HttpPostedFileBase? TawtheeqAttachment { get; set; }
+        public IFormFile? TawtheeqAttachment { get; set; }
 
         //
         [Display(Name = "Letter Attachment")] public string? Letter { get; set; }
 
         //
-        [Display(Name = "Letter Attachment")] public HttpPostedFileBase? LetterAttachment { get; set; }
+        [Display(Name = "Letter Attachment")] public IFormFile? LetterAttachment { get; set; }
 
         //
         [Display(Name = "ADDC Attachment")]
@@ -35,7 +35,7 @@ namespace HossamFullAuth.ViewModels.Termination
         [Display(Name = "ADDC Attachment")]
         // ReSharper disable once IdentifierTypo
         // ReSharper disable once InconsistentNaming
-        public HttpPostedFileBase? ADDCAttachment { get; set; }
+        public IFormFile? ADDCAttachment { get; set; }
 
         //
         [Display(Name = "Payment Approval Attachment")]
@@ -43,7 +43,7 @@ namespace HossamFullAuth.ViewModels.Termination
 
         //
         [Display(Name = "Payment Approval Attachment")]
-        public HttpPostedFileBase? PaymentApprovalAttachment { get; set; }
+        public IFormFile? PaymentApprovalAttachment { get; set; }
 
         //
         [Display(Name = "Termination Details")]

@@ -5,12 +5,15 @@ using System.ComponentModel.DataAnnotations;
 using HossamFullAuth.ViewModels.Cash;
 using HossamFullAuth.ViewModels.Cheque;
 using HossamFullAuth.ViewModels.Transfer;
+using HossamFullAuth.ViewModels.UI;
 
 namespace HossamFullAuth.ViewModels.Payment
 {
     public class CustomizeViewPaymentViewModel: CustomizeViewContractViewModel
     {
         public int PaymnetId { get; set; }
+        public Guid Version { get; set; }
+        public string ProjectBankAccountName { get; set; } = string.Empty;
         //
         [Display(Name = "Date")]
         [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}")]
@@ -36,8 +39,19 @@ namespace HossamFullAuth.ViewModels.Payment
         //
         [Display(Name = "State")]
         public State State { get; set; }
-        public PaymentStatusBadgeModel StatusBadge { get; set; } =
-            new("Pending", "bg-amber-100 text-amber-700");
+        public FinancialStatusBadgeModel StatusBadge { get; set; } =
+            new("Pending", FinancialStatusTone.Warning);
+        public PaymentPresentationModel Presentation { get; set; } =
+            PaymentPresentationModel.Create(
+                HossamFullAuth.Models.Enums.State.PendingPayment,
+                HossamFullAuth.Models.Enums.TypeOfPayment.Cash,
+                DateTime.Today,
+                DateTime.Today,
+                false);
+        public FinancialCollectionStatus FinancialCollectionStatus { get; set; } =
+            FinancialCollectionStatus.ReviewRequired;
+        public DateTime? FinancialCollectionDate { get; set; }
+        public bool HasReliableChequeWorkflow { get; set; }
         //
         [Display(Name = "State")]
         public string StateStr => State.ToString();

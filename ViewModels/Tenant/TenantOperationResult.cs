@@ -3,9 +3,11 @@ namespace HossamFullAuth.ViewModels.Tenant;
 public sealed class TenantOperationResult
 {
     public bool Succeeded { get; init; }
+    public int? TenantId { get; init; }
     public IReadOnlyList<TenantOperationError> Errors { get; init; } = [];
 
-    public static TenantOperationResult Success() => new() { Succeeded = true };
+    public static TenantOperationResult Success(int? tenantId = null) =>
+        new() { Succeeded = true, TenantId = tenantId };
 
     public static TenantOperationResult Failure(IEnumerable<TenantOperationError> errors) =>
         new() { Errors = errors.ToList() };

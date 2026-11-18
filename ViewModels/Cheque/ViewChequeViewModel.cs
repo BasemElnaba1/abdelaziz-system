@@ -1,24 +1,23 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using HossamFullAuth.Models.Enums;
 
 namespace HossamFullAuth.ViewModels.Cheque
 {
     public class ViewChequeViewModel
     {
+        public string ReturnProofAtt { get; set; } = string.Empty;
         public int Id { get; set; }
+        public Guid Version { get; set; }
 
         //
-        [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource),
-            ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Bank Name")]
-        public string BankName { get; set; } = string.Empty;
+        public string? BankName { get; set; }
 
         //
-        [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource),
-            ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Cheque No")]
-        public string ChequeNo { get; set; } = string.Empty;
+        public string? ChequeNo { get; set; }
 
         //
         [DataType(DataType.Date)]
@@ -39,6 +38,21 @@ namespace HossamFullAuth.ViewModels.Cheque
         [DataType(DataType.Date)]
         [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}")]
         public DateTime? DateOfCollect { get; set; }
+
+        public ChequeStatus Status { get; set; }
+        public DateTime? ReturnedDate { get; set; }
+        public string ReturnReason { get; set; } = string.Empty;
+        public int? BankAccountsId { get; set; }
+        public string BankAccountName { get; set; } = string.Empty;
+        public int? ChequeBankBatchId { get; set; }
+        public string BatchNumber { get; set; } = string.Empty;
+        public DateTime? DueDate { get; set; }
+        public string PayerName { get; set; } = string.Empty;
+        public bool IsReadyForBank { get; set; }
+        public bool CanEditOriginalDetails => Status == ChequeStatus.Received;
+        public bool CanSubmitToBank => Status == ChequeStatus.Received && IsReadyForBank;
+        public bool CanRecordBankResult => Status == ChequeStatus.SentToBank;
+        public IReadOnlyList<ChequeRelatedRecordViewModel> RelatedRecords { get; set; } = [];
 
         //
         [Range(minimum: 1, maximum: double.MaxValue, ErrorMessageResourceName = "RangeValidation",
@@ -66,16 +80,16 @@ namespace HossamFullAuth.ViewModels.Cheque
         //
         [Display(Name = "Copy Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? CopyAttachment { get; set; }
+        public IFormFile? CopyAttachment { get; set; }
 
         //
         [Display(Name = "Date Of Collect Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? DateOfCollectAttachment { get; set; }
+        public IFormFile? DateOfCollectAttachment { get; set; }
 
         //
         [Display(Name = "Bank State Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? BankStateAttachment { get; set; }
+        public IFormFile? BankStateAttachment { get; set; }
     }
 }

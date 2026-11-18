@@ -15,6 +15,7 @@ namespace HossamFullAuth.Controllers
             _logger = logger;
         }
 
+        [HttpGet]
         [Authorize]
         public IActionResult Index()
         {
@@ -29,9 +30,18 @@ namespace HossamFullAuth.Controllers
                 return RedirectToAction("Index", "OwnerDashboard");
             }
 
+            if (HttpContext.User.IsInRole(ApplicationRoles.Supplier))
+                return RedirectToAction("Index", "SupplierPortal");
+
+            if (HttpContext.User.IsInRole(ApplicationRoles.User))
+            {
+                return RedirectToAction("Index", "TenantPortal");
+            }
+
             return View();
         }
 
+        [HttpGet]
         [Authorize]
 
         public IActionResult Privacy()
@@ -39,12 +49,14 @@ namespace HossamFullAuth.Controllers
             return View();
         }
 
+        [HttpGet]
         [Authorize(Policy = global::HossamFullAuth.Security.AuthorizationPolicies.AdministratorsOnly)]
         public IActionResult Admin()
         {
             return View();
         }
 
+        [HttpGet]
         [Authorize(Roles = global::HossamFullAuth.Security.ApplicationRoles.User)]
         public IActionResult User()
         {
@@ -53,6 +65,7 @@ namespace HossamFullAuth.Controllers
 
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        [AllowAnonymous]
         public IActionResult Error()
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });

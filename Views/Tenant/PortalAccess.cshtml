@@ -1,0 +1,118 @@
+@using HossamFullAuth.ViewModels.Tenant
+@model TenantPortalAccessIndexViewModel
+@{
+    ViewData["Title"] = "Portal Access Requests";
+}
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <section class="overflow-hidden rounded-[22px] bg-navy-900 px-6 py-7 text-white shadow-[0_16px_40px_rgba(11,37,69,0.16)] sm:px-8">
+            <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                <div><p class="text-xs font-bold uppercase tracking-[0.18em] text-sky-300">Staff workspace</p><h1 class="mt-2 text-3xl font-bold tracking-tight">Portal access requests</h1><p class="mt-2 max-w-2xl text-sm leading-6 text-slate-200">Verify the portal email, tenant profile, property, unit, and contract before granting access.</p></div>
+                <a asp-action="Index" class="btn border-white/25 bg-white/10 text-white no-underline hover:bg-white/20">Back to tenants</a>
+            </div>
+        </section>
+
+        <section class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Portal access totals">
+            <article class="rounded-2xl border border-amber-200 bg-white p-5"><p class="text-sm font-semibold text-amber-700">Pending</p><p id="portal-count-pending" class="mt-2 text-3xl font-bold text-navy-900">@Model.PendingCount</p></article>
+            <article class="rounded-2xl border border-emerald-200 bg-white p-5"><p class="text-sm font-semibold text-emerald-700">Approved</p><p id="portal-count-approved" class="mt-2 text-3xl font-bold text-navy-900">@Model.ApprovedCount</p></article>
+            <article class="rounded-2xl border border-red-200 bg-white p-5"><p class="text-sm font-semibold text-red-700">Rejected</p><p id="portal-count-rejected" class="mt-2 text-3xl font-bold text-navy-900">@Model.RejectedCount</p></article>
+        </section>
+
+        <div id="portal-access-feedback" class="mt-5 hidden rounded-xl border px-4 py-3 text-sm font-medium" role="status" aria-live="polite"></div>
+        @if (TempData["PortalAccessSuccess"] is string success) { <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">@success</div> }
+        @if (TempData["PortalAccessError"] is string error) { <div class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">@error</div> }
+
+        <section class="mt-5 overflow-hidden card">
+            <div class="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-4 sm:px-6" role="tablist" aria-label="Request status">
+                <button type="button" class="btn btn-primary btn-sm" data-portal-filter="pending" aria-selected="true">Pending</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-portal-filter="approved" aria-selected="false">Approved</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-portal-filter="rejected" aria-selected="false">Rejected</button>
+            </div>
+            @if (Model.Accounts.Count == 0)
+            {
+                <div class="px-6 py-12 text-center"><h2 class="text-lg font-bold text-navy-900">No portal requests</h2><p class="mt-2 text-sm text-slate-500">New user registrations will appear here for review.</p></div>
+            }
+            else
+            {
+                <div class="overflow-x-auto">
+                    <table class="app-table w-full min-w-[1040px] text-left">
+                        <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-4 sm:px-6">Account</th><th class="px-4 py-4">Requested</th><th class="px-4 py-4">Status</th><th class="px-4 py-4">Tenant profile</th><th class="px-5 py-4 text-right sm:px-6">Actions</th></tr></thead>
+                        <tbody id="portal-access-rows">
+                            @foreach (var account in Model.Accounts) { @await Html.PartialAsync("Components/_PortalAccessRow", account) }
+                        </tbody>
+                    </table>
+                    <div id="portal-filter-empty" class="hidden px-6 py-10 text-center text-sm text-slate-500">No requests with this status.</div>
+                </div>
+            }
+        </section>
+    </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>
+
+<div id="portal-access-review-modal" class="modal-overlay hidden flex" data-app-modal role="dialog" aria-modal="true" aria-labelledby="portal-access-review-title">
+    <div class="modal-panel max-w-3xl" data-portal-review-panel>
+        <div class="px-6 py-10 text-center text-sm text-slate-500">Loading request…</div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const feedback = document.getElementById('portal-access-feedback');
+    const modal = document.getElementById('portal-access-review-modal');
+    const modalPanel = modal.querySelector('[data-portal-review-panel]');
+    const activeFilter = new URL(window.location.href).searchParams.get('status') || 'pending';
+
+    const showFeedback = (message, succeeded) => {
+        feedback.textContent = message;
+        feedback.className = `mt-5 rounded-xl border px-4 py-3 text-sm font-medium ${succeeded ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`;
+    };
+    const loadReview = async url => {
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        modalPanel.innerHTML = '<div class="px-6 py-10 text-center text-sm text-slate-500">Loading request…</div>';
+        const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!response.ok) throw new Error('Request review could not be loaded.');
+        modalPanel.innerHTML = await response.text();
+    };
+    const replaceDecisionRow = async (form, response) => {
+        window.location.reload();
+    };
+
+    document.addEventListener('click', async event => {
+        const filter = event.target.closest('[data-portal-filter]');
+        if (filter) { const url = new URL(window.location.href); url.searchParams.set('status', filter.dataset.portalFilter); url.searchParams.set('page', '1'); window.location.assign(url); return; }
+        const review = event.target.closest('[data-portal-review]');
+        if (!review) return;
+        try { await loadReview(review.dataset.reviewUrl); }
+        catch (error) { modal.classList.add('hidden'); showFeedback(error.message, false); }
+    });
+    document.addEventListener('change', async event => {
+        const select = event.target.closest('[data-portal-review-tenant]');
+        if (!select) return;
+        const separator = select.dataset.reviewUrl.includes('?') ? '&' : '?';
+        try { await loadReview(`${select.dataset.reviewUrl}${separator}tenantId=${encodeURIComponent(select.value)}`); }
+        catch (error) { modal.classList.add('hidden'); showFeedback(error.message, false); }
+    });
+    document.addEventListener('submit', async event => {
+        const form = event.target.closest('[data-portal-access-form]');
+        if (!form) return;
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) { const payload = await response.json(); showFeedback(payload.message || 'Portal access could not be updated.', false); return; }
+            await replaceDecisionRow(form, response);
+        } catch { showFeedback('Portal access could not be updated. Check the connection and try again.', false); }
+        finally { if (button.isConnected) button.disabled = false; }
+    });
+    document.querySelectorAll('[data-portal-filter]').forEach(button => {
+        const selected = button.dataset.portalFilter === activeFilter;
+        button.className = selected ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+        button.setAttribute('aria-selected', String(selected));
+    });
+})();
+</script>
+}

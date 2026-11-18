@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Globalization;
-using System.Net.Mail;
-using System.Net.Mime;
 using HossamFullAuth.ViewModels.ApplicationLog;
 using HossamFullAuth.ViewModels.Contract;
 using HossamFullAuth.ViewModels.Payment;
@@ -11,104 +9,6 @@ namespace HossamFullAuth.Services.Core
 {
     public static class MailService
     {
-        public static bool SendMail(string to, string subject, string body)
-        {
-            bool result = true;
-            try
-            {
-
-                var client = new SmtpClient
-                {
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    EnableSsl = true,
-                    UseDefaultCredentials = false,
-                    Host = ApplicationService.ReadFromWebConfig("Host"),
-                    Port = int.Parse(ApplicationService.ReadFromWebConfig("Port"))
-                };
-
-                // setup Smtp authentication
-                var credentials =
-                    new System.Net.NetworkCredential(ApplicationService.ReadFromWebConfig("username"),
-                        ApplicationService.ReadFromWebConfig("password"));
-                client.EnableSsl = true;
-                client.UseDefaultCredentials = false;
-                client.Credentials = credentials;
-
-                var msg = new MailMessage
-                {
-                    From = new MailAddress(ApplicationService.ReadFromWebConfig("username")),
-                    Subject = subject,
-                    IsBodyHtml = true,
-                    Body = string.Format($"<!DOCTYPE html><html><head></head><body>{body}</body></html>")
-                };
-                msg.To.Add(new MailAddress(to));
-
-                client.Send(msg);
-            }
-            catch (Exception exception)
-            {
-                result = false;
-                ApplicationUserService.LogException(exception);
-            }
-
-            return result;
-        }
-
-        public static bool SendMailWithAttachments(string to, string subject, string serverPath, string body)
-        {
-            bool result = true;
-            try
-            {
-
-                var client = new SmtpClient
-                {
-                    DeliveryMethod = SmtpDeliveryMethod.Network,
-                    EnableSsl = true,
-                    Host = ApplicationService.ReadFromWebConfig("Host"),
-                    Port = int.Parse(ApplicationService.ReadFromWebConfig("Port"))
-                };
-
-                // setup Smtp authentication
-                var credentials =
-                    new System.Net.NetworkCredential(ApplicationService.ReadFromWebConfig("username"),
-                        ApplicationService.ReadFromWebConfig("password"));
-                client.UseDefaultCredentials = false;
-                client.Credentials = credentials;
-
-                var msg = new MailMessage
-                {
-                    From = new MailAddress(ApplicationService.ReadFromWebConfig("username")),
-                    Subject = subject,
-                    IsBodyHtml = true,
-                    Body = string.Format($"<!DOCTYPE html><html><head></head><body>{body}</body></html>")
-                };
-                LinkedResource inline = new LinkedResource($"{serverPath}/unnamed.jpg", MediaTypeNames.Image.Jpeg);
-                inline.ContentId = Guid.NewGuid().ToString();
-                LinkedResource inline2 = new LinkedResource($"{serverPath}/unnamed2.jpg", MediaTypeNames.Image.Jpeg);
-                inline2.ContentId = Guid.NewGuid().ToString();
-                Attachment attachment = new Attachment($"{serverPath}/unnamed.jpg");
-                attachment.ContentDisposition.Inline = true;
-
-                msg.Attachments.Add(attachment);
-                Attachment attachment2 = new Attachment($"{serverPath}/unnamed2.jpg");
-                attachment2.ContentDisposition.Inline = true;
-                msg.Attachments.Add(attachment2);
-                msg.To.Add(new MailAddress(to));
-
-                msg.Body = msg.Body.Replace("-img11-", $"cid:{attachment.ContentId}");
-                msg.Body = msg.Body.Replace("-img22-", $"cid:{attachment2.ContentId}");
-                /////
-                client.Send(msg);
-            }
-            catch (Exception exception)
-            {
-                result = false;
-                ApplicationUserService.LogException(exception);
-            }
-
-            return result;
-        }
-
         public static string HandleOne(string mail, ViewContractViewModel contract)
         {
             mail = mail.Replace("-tenant-", contract.Tenant.Name);

@@ -1,4 +1,5 @@
 @using HossamFullAuth.ViewModels.UI
+@using HossamFullAuth.ViewModels.Dashboard
 @{
     Layout = null;
 
@@ -8,14 +9,12 @@
 
     var navbarModel = ViewData["TopNavbarModel"] as TopNavbarModel
                       ?? new TopNavbarModel
-                      {
-                          BrandTitle = appName,
-                          BrandSubtitle = "Management",
-                          NavItems =
-                          [
-                              new NavLinkItem { Label = "Home", Controller = "Home", Action = "Index" },
-                              new NavLinkItem { Label = "Privacy", Controller = "Home", Action = "Privacy" },
-                          ],
+                   {
+                           BrandTitle = "Real State",
+                           BrandSubtitle = "Management",
+                           BrandController = "Dashboard",
+                           BrandAction = "Index",
+                           NavItems = DashboardNavigation.Create("Dashboard"),
                       };
 }
 <!DOCTYPE html>
@@ -32,12 +31,16 @@
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/HossamFullAuth.styles.css" asp-append-version="true" />
 
+    <meta name="app-page-styles-start" content="" />
     @await RenderSectionAsync("Styles", required: false)
+    <meta name="app-page-styles-end" content="" />
+
+    <script src="~/js/partial-navigation.js" asp-append-version="true"></script>
 </head>
 <body class="flex min-h-screen flex-col">
     @if (!hideTopNavbar)
     {
-        @await Html.PartialAsync("Components/Navigation/_TopNavbar", navbarModel)
+        @await Component.InvokeAsync("TopNavbar", new { navigation = navbarModel })
     }
 
     @RenderBody()
@@ -46,6 +49,8 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
+    <div id="app-page-scripts" hidden>
+        @await RenderSectionAsync("Scripts", required: false)
+    </div>
 </body>
 </html>

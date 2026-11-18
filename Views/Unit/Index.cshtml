@@ -8,11 +8,11 @@
     var remainingCapacity = Model.RemainingCapacity;
 }
 @await Html.PartialAsync("Components/_UnitPageHeader")
-<main class="min-h-full bg-[#F7F9FC]">
+<main class="min-h-full bg-slate-50">
     <div class="app-container py-7 sm:py-9 lg:py-10">
-        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">@if (isPropertyScoped) { <a asp-controller="Project" asp-action="Index" class="hover:text-[#0B2545]">Properties</a><span>/</span><a asp-controller="Project" asp-action="Get" asp-route-id="@Model.Property!.Id" class="max-w-48 truncate hover:text-[#0B2545]">@Model.Property.Name</a><span>/</span> }<span class="font-medium text-slate-700">Units</span></nav>
+        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">@if (isPropertyScoped) { <a asp-controller="Project" asp-action="Index" class="hover:text-navy-900">Properties</a><span>/</span><a asp-controller="Project" asp-action="Get" asp-route-id="@Model.Property!.Id" class="max-w-48 truncate hover:text-navy-900">@Model.Property.Name</a><span>/</span> }<span class="font-medium text-slate-700">Units</span></nav>
         <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div><p class="text-sm font-semibold text-blue-700">Property Operations</p><h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0B2545]">Units</h1><p class="mt-2 text-sm text-slate-500">@(isPropertyScoped ? $"Manage units for {Model.Property!.Name}." : "Manage units across all properties.")</p></div>
+            <div><p class="text-sm font-semibold text-blue-700">Property Operations</p><h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Units</h1><p class="mt-2 text-sm text-slate-500">@(isPropertyScoped ? $"Manage units for {Model.Property!.Name}." : "Manage units across all properties.")</p></div>
             @if (remainingCapacity > 0)
             {
                 <a asp-action="Create" asp-route-propertyId="@(Model.Property?.Id)" class="btn btn-primary h-11 px-5 no-underline"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>Add Unit</a>
@@ -25,45 +25,26 @@
         }
         else
         {
-            <div class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-blue-100 bg-blue-50/60 px-5 py-4"><div><p class="font-semibold text-[#0B2545]">All Properties</p><p class="mt-1 text-sm text-slate-500">Use the property filter to narrow the unit list.</p></div><a asp-controller="Project" asp-action="Index" class="btn btn-outline btn-sm shrink-0 no-underline">View Properties</a></div>
+            <div class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-blue-100 bg-blue-50/60 px-5 py-4"><div><p class="font-semibold text-navy-900">All Properties</p><p class="mt-1 text-sm text-slate-500">Use the property filter to narrow the unit list.</p></div><a asp-controller="Project" asp-action="Index" class="btn btn-outline btn-sm shrink-0 no-underline">View Properties</a></div>
         }
         <div class="mt-5">@await Html.PartialAsync("Components/_UnitStats", Model.Summary)</div>
 
-        @if (Model.Units.Count == 0)
-        {
-            <section class="mt-6 rounded-[20px] border border-[#E5EAF1] bg-white px-6 py-14 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
-                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0B2545]"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-7 w-7"><path stroke-linecap="round" d="M3.75 21h16.5M5.25 21V5.25A2.25 2.25 0 0 1 7.5 3h9A2.25 2.25 0 0 1 18.75 5.25V21M8.25 8.25h3m-3 3.75h3m-3 3.75h3" /></svg></span>
-                <h2 class="mt-5 text-lg font-bold text-[#0B2545]">No units found.</h2><p class="mt-2 text-sm text-slate-500">@(isPropertyScoped ? "This property does not have any units yet." : "No units have been added to the portfolio yet.")</p>
-                @if (remainingCapacity > 0) { <a asp-action="Create" asp-route-propertyId="@(Model.Property?.Id)" class="btn btn-primary mt-6 no-underline">Add Unit</a> }
-            </section>
-        }
-        else
-        {
-            <section class="mt-6 rounded-[20px] border border-[#E5EAF1] bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-5" aria-label="Unit filters">
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_repeat(4,minmax(130px,auto))_auto]">
-                    <label class="relative"><span class="sr-only">Search units</span><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400"><path stroke-linecap="round" d="m21 21-5.2-5.2m0 0A7.5 7.5 0 1 0 5.2 5.2a7.5 7.5 0 0 0 10.6 10.6Z" /></svg><input id="unitSearch" type="search" class="input h-11 pl-11" placeholder="Search units..." /></label>
-                    @if (!isPropertyScoped) { <select id="unitPropertyFilter" class="select h-11" aria-label="Filter by property"><option value="">All properties</option>@foreach (var property in Model.Properties) { <option value="@property.Id">@property.Name</option> }</select> }
-                    <select id="unitStatusFilter" class="select h-11" aria-label="Filter by status"><option value="">All statuses</option>@foreach (var state in Enum.GetValues<UnitState>()) { <option value="@state">@state</option> }</select>
-                    <select id="unitTypeFilter" class="select h-11" aria-label="Filter by unit type"><option value="">All unit types</option>@foreach (var type in Enum.GetValues<TypeOfUnit>()) { <option value="@type">@type</option> }</select>
-                    <select id="unitFloorFilter" class="select h-11" aria-label="Filter by floor"><option value="">All floors</option>@foreach (var floor in Model.Floors) { <option value="@floor.ToLowerInvariant()">Floor @floor</option> }</select>
-                    <button id="resetUnitFilters" type="button" class="btn btn-ghost h-11">Reset</button>
+
+            <section list-filter-panel aria-label="Unit filters">
+                <div list-filter-grid>
+                    <input list-filter-field="Search" id="unitSearch" data-list-filter="q" type="search" placeholder="Search units..." />
+                    @if (!isPropertyScoped) { <select list-filter-field="Property" id="unitPropertyFilter" data-list-filter="property" aria-label="Filter by property"><option value="">All properties</option>@foreach (var property in Model.Properties) { <option value="@property.Id">@property.Name</option> }</select> }
+                    <select list-filter-field="Status" id="unitStatusFilter" data-list-filter="status" aria-label="Filter by status"><option value="">All statuses</option>@foreach (var state in Enum.GetValues<UnitState>()) { <option value="@state">@state</option> }</select>
+                    <select list-filter-field="Type" id="unitTypeFilter" data-list-filter="type" aria-label="Filter by unit type"><option value="">All unit types</option>@foreach (var type in Enum.GetValues<TypeOfUnit>()) { <option value="@type">@type</option> }</select>
+                    <select list-filter-field="Floor" id="unitFloorFilter" data-list-filter="floor" aria-label="Filter by floor"><option value="">All floors</option>@foreach (var floor in Model.Floors) { <option value="@floor.ToLowerInvariant()">Floor @floor</option> }</select>
+                    <div list-filter-actions><button list-filter-button="clear" id="resetUnitFilters" data-reset-list-filters type="button">Clear Filters</button></div>
                 </div>
-                <p id="unitResultCount" class="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-500">@Model.Units.Count units</p>
+                <p id="unitResultCount" class="px-5 py-3 text-sm text-slate-500">@Model.Units.Count units</p>
             </section>
-            <section class="mt-6 overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-label="Units table">@await Html.PartialAsync("Components/_UnitTable", Model.Units)</section>
-            <div id="unitNoResults" class="mt-6 hidden rounded-[20px] border border-[#E5EAF1] bg-white px-6 py-12 text-center"><h2 class="font-bold text-[#0B2545]">No units found.</h2><p class="mt-2 text-sm text-slate-500">Try changing or resetting your filters.</p></div>
-        }
+            <section class="mt-6 overflow-hidden card" aria-label="Units table">@await Html.PartialAsync("Components/_UnitTable", Model.Units)</section>
+            <div id="unitNoResults" class="mt-6 @(Model.Units.Count > 0 ? "hidden" : "") card px-6 py-12 text-center"><h2 class="font-bold text-navy-900">No units found.</h2><p class="mt-2 text-sm text-slate-500">Try changing or resetting your filters.</p></div>
+
     </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
 </main>
-@if (Model.Units.Count > 0)
-{
-<script>
-    (function () {
-        var search = document.getElementById('unitSearch'), status = document.getElementById('unitStatusFilter'), type = document.getElementById('unitTypeFilter'), floor = document.getElementById('unitFloorFilter'), rows = document.querySelectorAll('.unit-row'), count = document.getElementById('unitResultCount'), empty = document.getElementById('unitNoResults');
-        var property = document.getElementById('unitPropertyFilter');
-        function filterUnits() { var visible = 0; rows.forEach(function (row) { var show = row.dataset.search.includes(search.value.trim().toLowerCase()) && (!property || !property.value || row.dataset.property === property.value) && (!status.value || row.dataset.status === status.value) && (!type.value || row.dataset.type === type.value) && (!floor.value || row.dataset.floor === floor.value); row.classList.toggle('hidden', !show); if (show) visible++; }); count.textContent = visible + (visible === 1 ? ' unit' : ' units'); empty.classList.toggle('hidden', visible !== 0); }
-        [search, property, status, type, floor].filter(Boolean).forEach(function (control) { control.addEventListener(control === search ? 'input' : 'change', filterUnits); });
-        document.getElementById('resetUnitFilters').addEventListener('click', function () { search.value = ''; if (property) property.value = ''; status.value = ''; type.value = ''; floor.value = ''; filterUnits(); });
-    }());
-</script>
-}
+<script src="~/js/server-list-filters.js" asp-append-version="true"></script>

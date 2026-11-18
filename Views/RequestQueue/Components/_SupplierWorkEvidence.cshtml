@@ -1,0 +1,18 @@
+@model HossamFullAuth.ViewModels.Request.StaffRequestReviewViewModel
+@if (Model.WorkHistory.Any(e => e.Completed || e.IsVerificationSubmission))
+{
+    <section class="mt-6 space-y-4 border-t border-slate-100 pt-5" aria-label="Supplier work evidence">
+        <h2 class="text-lg font-bold text-navy-900">Completed work</h2>
+        @foreach (var entry in Model.WorkHistory.Where(e => e.Completed || e.IsVerificationSubmission))
+        {
+            <article class="rounded-xl border border-slate-200 p-4">
+                <h3 class="font-semibold">Completed @entry.RecordedAt.ToString("dd MMM yyyy, h:mm tt")</h3>
+                <p class="mt-2 whitespace-pre-wrap break-words">@entry.ActionsTaken</p>
+                <div class="mt-3 flex flex-wrap gap-4">
+                    @if (entry.InvoiceKey != null) { <a asp-action="WorkAttachment" asp-route-id="@Model.RequestId" asp-route-entryId="@entry.Id" asp-route-invoice="true" target="_blank" rel="noopener"><span>Invoice</span><img src="@Url.Action("WorkAttachment", new { id = Model.RequestId, entryId = entry.Id, invoice = true })" alt="Supplier invoice" class="mt-2 h-40 max-w-full rounded-lg object-contain" loading="lazy" /></a> }
+                    @if (entry.PhotoKey != null) { <a asp-action="WorkAttachment" asp-route-id="@Model.RequestId" asp-route-entryId="@entry.Id" target="_blank" rel="noopener"><span>Work photo</span><img src="@Url.Action("WorkAttachment", new { id = Model.RequestId, entryId = entry.Id })" alt="Supplier work photo" class="mt-2 h-40 max-w-full rounded-lg object-contain" loading="lazy" /></a> }
+                </div>
+            </article>
+        }
+    </section>
+}

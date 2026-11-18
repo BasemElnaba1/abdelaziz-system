@@ -1,0 +1,34 @@
+@using HossamFullAuth.ViewModels.Expenses
+@model ExpenseEditPageViewModel
+@{ ViewData["Title"] = $"Edit {Model.Expense.ExpenseReference}"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_ExpensesPageHeader")
+<main class="min-h-full bg-slate-50"><div class="app-container-narrow py-7 sm:py-9 lg:py-10">
+    @{ ViewData["CurrentExpensePage"] = "Edit"; }
+    @await Html.PartialAsync("Components/_ExpenseBreadcrumbs", Model.Expense)
+    <div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-navy-900">Edit Expense</h1><p class="mt-2 text-sm text-slate-500">Verify the actual expense information without changing its originating supplier, service, property, or unit.</p></div>
+    @await Html.PartialAsync("Components/_ExpenseWorkflowContext", Model.Expense)
+    @if (!Model.CanEdit)
+    {
+        <section class="mt-6 rounded-[20px] border border-amber-200 bg-white p-6"><h2 class="font-bold text-navy-900">Financial information is read-only</h2><p class="mt-2 text-sm leading-6 text-amber-800">@(Model.Expense.HasPostingHistory ? "This Expense has immutable Bank Account posting history. Its historical financial facts cannot be edited." : Model.Expense.RequiresLegacyReversalReview ? "This historical Expense requires financial review because it has no confirmed Bank Account posting evidence." : "This pending expense belongs to an archived source and cannot be changed.")</p><div class="mt-5"><a asp-action="Details" asp-route-id="@Model.Expense.Id" class="btn btn-outline no-underline">Return to Details</a></div></section>
+    }
+    else
+    {
+        <form asp-action="Edit" asp-route-id="@Model.Expense.Id" method="post" enctype="multipart/form-data" class="mt-6 overflow-hidden card">
+            @Html.AntiForgeryToken()<input asp-for="Form.Id" type="hidden" /><input asp-for="Form.Version" type="hidden" />
+            <div class="p-5 sm:p-7"><div asp-validation-summary="ModelOnly" class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 empty:hidden"></div><div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <label class="form-field"><span>Amount <span class="form-required">*</span></span><input asp-for="Form.Amount" class="input" inputmode="decimal" /><span asp-validation-for="Form.Amount" class="text-xs text-red-600"></span></label>
+                <label class="form-field"><span>Expense Date <span class="form-required">*</span></span><input asp-for="Form.Date" class="input" type="date" /><span asp-validation-for="Form.Date" class="text-xs text-red-600"></span></label>
+                <label class="form-field"><span>Due Date</span><input asp-for="Form.DueDate" class="input" type="date" /><span asp-validation-for="Form.DueDate" class="form-error"></span></label>
+                <label class="form-field"><span>Bank Name</span><input asp-for="Form.BankName" class="input" maxlength="200" /><span asp-validation-for="Form.BankName" class="form-error"></span></label>
+                <label class="form-field"><span>Bank Account Number</span><input asp-for="Form.BankAccountNumber" class="input" maxlength="100" /><span asp-validation-for="Form.BankAccountNumber" class="form-error"></span></label>
+                <label class="form-field"><span>Cheque Number</span><input asp-for="Form.ChequeNumber" class="input" maxlength="100" /><span asp-validation-for="Form.ChequeNumber" class="form-error"></span></label>
+                <label class="form-field sm:col-span-2"><span>Description <span class="form-required">*</span></span><textarea asp-for="Form.Description" class="input min-h-28"></textarea><span asp-validation-for="Form.Description" class="text-xs text-red-600"></span></label>
+                <label class="form-field"><span>Replace Receipt <span class="text-xs font-normal text-slate-400">(optional)</span></span><input asp-for="Form.ReceiptAttachment" class="input" type="file" accept=".pdf,.jpg,.jpeg,.png" /><small class="text-slate-400">Leave empty to preserve the existing receipt.</small>@if (Model.Expense.HasReceipt) { <a asp-action="DownloadAttachment" asp-route-id="@Model.Expense.Id" asp-route-attachmentType="receipt" class="text-sm font-semibold text-blue-700">Download current receipt</a> }</label>
+                <label class="form-field"><span>Replace Approval <span class="text-xs font-normal text-slate-400">(optional)</span></span><input asp-for="Form.ApprovalAttachment" class="input" type="file" accept=".pdf,.jpg,.jpeg,.png" /><small class="text-slate-400">Leave empty to preserve the existing approval.</small>@if (Model.Expense.HasApproval) { <a asp-action="DownloadAttachment" asp-route-id="@Model.Expense.Id" asp-route-attachmentType="approval" class="text-sm font-semibold text-blue-700">Download current approval</a> }</label>
+                <label class="form-field sm:col-span-2"><span>Notes</span><textarea asp-for="Form.Notes" maxlength="2000" class="textarea"></textarea></label>
+            </div></div>
+            <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7"><a asp-action="Details" asp-route-id="@Model.Expense.Id" class="btn btn-outline no-underline">Cancel</a><button type="submit" class="btn btn-primary">Save Expense</button></div>
+</form>
+    }
+</div></main>
+<partial name="_ValidationScriptsPartial" />

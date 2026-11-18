@@ -70,7 +70,7 @@ namespace HossamFullAuth.Services.MultiUnit
                     Date = DateTime.Now,
                     State = UnitState.Vacant
                 });
-                _unitOfWork.MultiUnitRepository.Remove(id);
+                _unitOfWork.MultiUnitRepository.SoftDelete(id);
                 return _unitOfWork.CommitChanges() > 0
                     ? MultiUnitOperationResult.Success(temp.ContractId)
                     : MultiUnitOperationResult.Failure(string.Empty, "The unit could not be removed.");

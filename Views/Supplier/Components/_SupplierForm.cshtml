@@ -1,0 +1,46 @@
+@using HossamFullAuth.ViewModels.Supplier
+@model SupplierFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 empty:hidden"></div>
+
+<section class="border-b border-slate-100 pb-8" aria-labelledby="supplier-basic-title">
+    <div class="mb-5"><h2 id="supplier-basic-title" class="text-base font-bold text-navy-900">Supplier Information</h2><p class="mt-1 text-sm text-slate-500">Identity and contact details used across supplier workflows.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field md:col-span-2"><label asp-for="Name" class="form-label">Supplier Name <span class="form-required">*</span></label><input asp-for="Name" class="input" placeholder="Enter supplier name" autofocus /><span asp-validation-for="Name" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="PhoneNumber" class="form-label">Phone <span class="form-required">*</span></label><input asp-for="PhoneNumber" class="input" placeholder="Primary phone number" /><span asp-validation-for="PhoneNumber" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="PhoneNumber2" class="form-label">Secondary Phone <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="PhoneNumber2" class="input" placeholder="Optional secondary phone" /><span asp-validation-for="PhoneNumber2" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="Email" class="form-label">Email <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="Email" type="email" class="input" placeholder="supplier@example.com" /><span asp-validation-for="Email" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="Address" class="form-label">Address <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="Address" class="input" placeholder="Supplier address" /><span asp-validation-for="Address" class="form-error"></span></div>
+    </div>
+</section>
+
+<section id="services" class="border-b border-slate-100 py-8" aria-labelledby="supplier-services-title">
+    <div class="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="supplier-services-title" class="text-base font-bold text-navy-900">Services Provided <span class="form-required">*</span></h2><p class="mt-1 text-sm text-slate-500">Select every service this supplier currently provides. Checked cards will be saved to this supplier.</p></div><a asp-controller="TypeOfService" asp-action="Index" class="text-sm font-semibold text-blue-700 no-underline hover:underline">Manage service types</a></div>
+    @if (Model.ServiceOptions.Count == 0)
+    {
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">No active service types are configured. Add a service type before creating a supplier.</div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-labelledby="supplier-services-title">
+            @foreach (var option in Model.ServiceOptions)
+            {
+                var selected = Model.SelectedServiceTypeIds.Contains(option.Id);
+                <label class="relative flex min-h-16 cursor-pointer items-center gap-3">
+                    <input type="checkbox" name="SelectedServiceTypeIds" value="@option.Id" checked="@(selected ? "checked" : null)" class="peer relative z-10 ml-4 h-5 w-5 shrink-0 rounded border-slate-300 text-navy-900 focus:ring-[#0B2545]" />
+                    <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-xl border border-[#E5EAF1] bg-slate-50/60 transition-colors peer-checked:border-blue-300 peer-checked:bg-blue-50 peer-focus:ring-2 peer-focus:ring-blue-200"></span>
+                    <span class="relative z-10 py-3 pr-4 text-sm font-semibold text-slate-700 peer-checked:text-navy-900">@option.Name</span>
+                </label>
+            }
+        </div>
+    }
+    <span asp-validation-for="SelectedServiceTypeIds" class="form-error mt-2 block"></span>
+</section>
+
+<section class="pt-8" aria-labelledby="supplier-banking-title">
+    <div class="mb-5"><h2 id="supplier-banking-title" class="text-base font-bold text-navy-900">Banking <span class="ml-1 text-xs font-medium text-slate-400">Optional</span></h2><p class="mt-1 text-sm text-slate-500">Existing supplier account information only; no payment state is inferred from these fields.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field"><label asp-for="BankName" class="form-label">Bank Name <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="BankName" class="input" placeholder="Bank name" /><span asp-validation-for="BankName" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="AccNO" class="form-label">Account Number <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="AccNO" class="input" placeholder="Account number" /><span asp-validation-for="AccNO" class="form-error"></span></div>
+    </div>
+</section>

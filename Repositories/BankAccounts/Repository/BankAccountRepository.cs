@@ -9,52 +9,33 @@ using HossamFullAuth.Repositories.BankAccounts.Interfaces;
 namespace HossamFullAuth.Repositories.BankAccounts.Repository
 {
 using BankAccounts = HossamFullAuth.Models.Entities.BankAccounts;
-using Owner = HossamFullAuth.Models.Entities.Owner;
+using Project = HossamFullAuth.Models.Entities.Project;
     public class BankAccountRepository : Repository<BankAccounts>, IBankAccountRepository
     {
         public BankAccountRepository(DbContext context) : base(context)
         {
         }
 
-        public void AddToAccount(int AccId, decimal value)
-        {
-            var acc = entities.FirstOrDefault(n => n.Id == AccId)
-                ?? throw new InvalidOperationException("The bank account no longer exists.");
-            acc.AccountValue = acc.AccountValue + value;
-        }
+        public BankAccounts? GetIncludingDeleted(int accountId) =>
+            entities.FirstOrDefault(account => account.Id == accountId);
 
-        public IEnumerable<BankAccounts> GetAllByOwnerId(int id)
-        {
-            return entities.Include(o => o.Owner)
-                .Where(w => !w.IsDeleted && w.Owner.IsDeleted == false && w.OwnerId == id).ToList();
-        }
+        public bool IsAllowedForProject(int accountId, int projectId)
+            => entities.Any(account => account.Id == accountId && !account.IsDeleted)
+               && _context.Set<Project>().Any(project => project.Id == projectId
+                   && !project.IsDeleted && project.BankAccountsId == accountId);
 
-        public bool BelongsToOwner(int accountId, int ownerId) =>
-            entities.Any(account => !account.IsDeleted
-                                    && account.Id == accountId
-                                    && account.OwnerId == ownerId);
+        public bool IsActive(int accountId) =>
+            entities.Any(account => account.Id == accountId && !account.IsDeleted);
 
         public bool IsNameExist(string viewModelAccountName)
         {
             return entities.Any(l => l.IsDeleted == false && l.AccountName == viewModelAccountName);
         }
 
-        public IEnumerable<BankAccounts> GetAllIncludeOwner()
-        {
-            return entities.Include(l => l.Owner).Where(l => !l.IsDeleted).OrderBy(l => l.OwnerId);
-        }
+        public bool IsNameExist(string accountName, int excludingAccountId) =>
+            entities.Any(item => !item.IsDeleted
+                                 && item.Id != excludingAccountId
+                                 && item.AccountName == accountName);
 
-        public IEnumerable<Models.Log.BankAccountLog> GetHistoryFor(int id)
-        {
-            // TODO: Implement BankAccountLog history once the account-history schema is defined.
-            return new List<Models.Log.BankAccountLog>();
-        }
-
-        public void SubtractFromAccount(int AccId, decimal value)
-        {
-            var acc = entities.FirstOrDefault(n => n.Id == AccId)
-                ?? throw new InvalidOperationException("The bank account no longer exists.");
-            acc.AccountValue = acc.AccountValue - value;
-        }
     }
 }

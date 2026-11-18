@@ -31,14 +31,14 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
         public IEnumerable<Installment> GetAllInstallmentsToJson()
         {
             return entities.Include(l => l.BankAccounts).Include(l => l.Investment).Include(l => l.Investment.Owner)
-                .Include(l => l.BankAccounts.Owner).Where(l => !l.IsDeleted).ToList();
+                .Include(l => l.BankAccounts).Where(l => !l.IsDeleted).ToList();
         }
 
         public Installment GetIncludeAll(int id)
         {
             return entities.Include(l => l.BankAccounts).Include(l => l.Investment)
                 .Include(l => l.Investment.BankAccounts).Include(l => l.Investment.Owner)
-                .Include(l => l.BankAccounts.Owner).FirstOrDefault(l => !l.IsDeleted && l.Id == id);
+                .Include(l => l.BankAccounts).FirstOrDefault(l => !l.IsDeleted && l.Id == id);
         }
 
     }

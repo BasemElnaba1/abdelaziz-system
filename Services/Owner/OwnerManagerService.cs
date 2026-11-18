@@ -19,17 +19,25 @@ public class OwnerManagerService : IOwnerManagerService
     private readonly IOwnerIncomeService _ownerIncomeService;
     private readonly UserManager<Users> _userManager;
     private readonly ILogger<OwnerManagerService> _logger;
+    private readonly ICurrentUser _currentUser;
+    private readonly HossamFullAuth.Data.AppDbContext? _context;
+    private readonly HossamFullAuth.Services.Pagination.ListPagination? _pagination;
 
     public OwnerManagerService(
         IUnitOfWork unitOfWork,
         IOwnerIncomeService ownerIncomeService,
         UserManager<Users> userManager,
-        ILogger<OwnerManagerService> logger)
+        ILogger<OwnerManagerService> logger,
+        ICurrentUser currentUser, HossamFullAuth.Data.AppDbContext? context = null,
+        HossamFullAuth.Services.Pagination.ListPagination? pagination = null)
     {
         _unitOfWork = unitOfWork;
         _ownerIncomeService = ownerIncomeService;
         _userManager = userManager;
         _logger = logger;
+        _currentUser = currentUser;
+        _context = context;
+        _pagination = pagination;
     }
 
     public async Task<OwnerOperationResult> CreateNew(CreateOwnerViewModel newOwner)
@@ -41,8 +49,7 @@ public class OwnerManagerService : IOwnerManagerService
             return Failed(errors);
         }
 
-        var currentUser = ApplicationUserService.GetUser();
-        if (currentUser == null)
+        if (!_currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(_currentUser.UserId))
         {
             return Failed(new OwnerOperationError(string.Empty, "Your session has expired. Sign in and try again."));
         }
@@ -71,8 +78,8 @@ public class OwnerManagerService : IOwnerManagerService
 
             // Preserve the existing Owner creation path and extend the same unit of work.
             var owner = newOwner.OwnerViewModelToModel();
-            owner.CreatedByUser = currentUser.Id;
-            owner.UpdatedByUser = currentUser.Id;
+            owner.CreatedByUser = _currentUser.UserId;
+            owner.UpdatedByUser = _currentUser.UserId;
             owner.PortalAccessEnabled = newOwner.EnablePortalAccess;
             _unitOfWork.OwnerRepository.Add(owner);
             _unitOfWork.CommitChanges();
@@ -260,11 +267,11 @@ public class OwnerManagerService : IOwnerManagerService
             }
 
             owner.PortalAccessEnabled = false;
-            var result = _unitOfWork.OwnerRepository.Remove(id);
+            var result = _unitOfWork.OwnerRepository.SoftDelete(id);
             var taxes = _unitOfWork.TaxSettingsRepository.GetAllNotDeletedByOwnerId(id);
             foreach (var tax in taxes)
             {
-                _unitOfWork.TaxSettingsRepository.Remove(tax.Id);
+                _unitOfWork.TaxSettingsRepository.SoftDelete(tax.Id);
             }
 
             _unitOfWork.CommitChanges();
@@ -322,52 +329,81 @@ public class OwnerManagerService : IOwnerManagerService
             })
             .ToList();
 
-    public async Task<OwnerDashboardViewModel?> GetPortalDashboard(string applicationUserId)
+    public async Task<OwnerDashboardViewModel?> GetPortalDashboard(
+        string applicationUserId,
+        CancellationToken cancellationToken = default)
     {
-        var owner = await _unitOfWork.OwnerRepository.GetPortalPortfolioAsync(applicationUserId);
-        if (owner?.ApplicationUser == null)
+        var owner = await _unitOfWork.OwnerRepository.GetPortalHeaderAsync(
+            applicationUserId,
+            cancellationToken);
+        if (owner == null)
         {
             return null;
         }
 
-        var projects = owner.ProjectOwners
-            .Where(ownership => !ownership.Project.IsDeleted)
-            .OrderBy(ownership => ownership.Project.Name)
-            .Select(MapPortalProject)
-            .ToList();
-        var totalUnits = projects.Sum(project => project.TotalUnits);
-        var occupiedUnits = projects.Sum(project => project.OccupiedUnits);
-        var vacantUnits = projects.Sum(project => project.VacantUnits);
+        IReadOnlyList<OwnerPortalProjectQueryModel> projectRows;
+        int totalUnits, occupiedUnits, vacantUnits;
+        if (_context != null && _pagination != null)
+        {
+            var ownerships = _context.Set<ProjectOwner>().AsNoTracking().Where(o => !o.Project.IsDeleted && !o.Owner.IsDeleted
+                && o.Owner.PortalAccessEnabled && o.Owner.ApplicationUserId == applicationUserId && o.Owner.ApplicationUser != null
+                && o.Owner.ApplicationUser.EmailConfirmed && o.Owner.ApplicationUser.LockoutEnd == null);
+            var totals = await ownerships.GroupBy(o => 1).Select(g => new
+            {
+                Total = g.Sum(o => o.Project.Units.Count(u => !u.IsDeleted)),
+                Occupied = g.Sum(o => o.Project.Units.Count(u => !u.IsDeleted && u.State == UnitState.Occupied)),
+                Vacant = g.Sum(o => o.Project.Units.Count(u => !u.IsDeleted && u.State == UnitState.Vacant))
+            }).SingleOrDefaultAsync(cancellationToken);
+            totalUnits = totals?.Total ?? 0; occupiedUnits = totals?.Occupied ?? 0; vacantUnits = totals?.Vacant ?? 0;
+            var q = _pagination.Value("q").ToLower();
+            if (q != "") ownerships = ownerships.Where(o => (o.Project.Name + " " + o.Project.PrpNo + " " + o.Project.Address).ToLower().Contains(q));
+            var page = await _pagination.ApplyAsync(ownerships.OrderBy(o => o.Project.Name).ThenBy(o => o.ProjectId), cancellationToken);
+            projectRows = await page.Select(o => new OwnerPortalProjectQueryModel(o.ProjectId, o.Project.Name, o.Project.PrpNo, o.Project.Address,
+                o.Project.Emirates, o.OwnershipPercentage, o.Project.Units.Count(u => !u.IsDeleted),
+                o.Project.Units.Count(u => !u.IsDeleted && u.State == UnitState.Occupied), o.Project.Units.Count(u => !u.IsDeleted && u.State == UnitState.Vacant))).ToListAsync(cancellationToken);
+        }
+        else
+        {
+            projectRows = await _unitOfWork.OwnerRepository.GetPortalProjectsAsync(applicationUserId, cancellationToken: cancellationToken);
+            totalUnits = projectRows.Sum(p => p.TotalUnits); occupiedUnits = projectRows.Sum(p => p.OccupiedUnits); vacantUnits = projectRows.Sum(p => p.VacantUnits);
+        }
+        var projects = projectRows.Select(MapPortalProject).ToList();
+        var today = DateTime.Today;
+        var summary = await _unitOfWork.OwnerRepository.GetPortalSummaryAsync(
+            applicationUserId,
+            today,
+            cancellationToken);
 
         var dashboard = new OwnerDashboardViewModel
         {
-            OwnerName = owner.Name,
-            PortalEmail = owner.ApplicationUser.Email ?? string.Empty,
+            OwnerName = owner.OwnerName,
+            PortalEmail = owner.PortalEmail,
             Projects = projects,
             TotalUnits = totalUnits,
             OccupiedUnits = occupiedUnits,
             VacantUnits = vacantUnits,
+            ReturnedCheques = summary.ReturnedCheques,
+            ExpiredContracts = summary.ExpiredContracts,
             OtherUnits = Math.Max(0, totalUnits - occupiedUnits - vacantUnits),
             OccupancyRate = totalUnits == 0 ? 0 : occupiedUnits * 100m / totalUnits
         };
 
-        var income = await _ownerIncomeService.GetOwnerIncomeAsync(applicationUserId);
-        var today = DateTime.Today;
+        var income = await _ownerIncomeService.GetOwnerIncomeAsync(
+            applicationUserId,
+            cancellationToken: cancellationToken);
         var firstCurrentMonth = new DateTime(today.Year, today.Month, 1);
         dashboard.TotalIncome = income.TotalOwnerIncomeShare;
-        dashboard.MonthlyIncome = income.Payments
-            .Where(payment => payment.Date.Year == today.Year
-                              && payment.Date.Month == today.Month)
-            .Sum(payment => payment.OwnerIncomeShare);
-
+        dashboard.CollectedDateUnknownCount = income.UnknownCollectionDateCount;
+        dashboard.CollectedDateUnknownIncome = income.UnknownCollectionDateOwnerIncomeShare;
         var monthlyIncome = Enumerable.Range(0, 7)
             .Select(offset => firstCurrentMonth.AddMonths(offset - 6))
             .Select(month => new
             {
                 Month = month,
                 Amount = income.Payments
-                    .Where(payment => payment.Date.Year == month.Year
-                                      && payment.Date.Month == month.Month)
+                    .Where(payment => payment.CollectionDate.HasValue
+                                      && payment.CollectionDate.Value.Year == month.Year
+                                      && payment.CollectionDate.Value.Month == month.Month)
                     .Sum(payment => payment.OwnerIncomeShare)
             })
             .ToList();
@@ -386,14 +422,15 @@ public class OwnerManagerService : IOwnerManagerService
         }
 
         dashboard.RecentPayments = income.Payments
-            .OrderByDescending(payment => payment.Date)
+            .Where(payment => payment.CollectionDate.HasValue)
+            .OrderByDescending(payment => payment.CollectionDate)
             .ThenByDescending(payment => payment.PaymentId)
             .Take(5)
             .Select(payment => new DashboardActivityModel(
                 $"{payment.ProjectName} / Unit {payment.UnitName}",
                 payment.TenantName,
                 $"{payment.OwnershipPercentage:0.##}% ownership share",
-                payment.Date.ToString("dd MMM yyyy"),
+                payment.CollectionDate!.Value.ToString("dd MMM yyyy"),
                 $"AED {payment.OwnerIncomeShare:N2}",
                 "Received",
                 "green",
@@ -407,11 +444,14 @@ public class OwnerManagerService : IOwnerManagerService
 
     public async Task<OwnerDashboardProjectViewModel?> GetPortalProject(
         string applicationUserId,
-        int projectId)
+        int projectId,
+        CancellationToken cancellationToken = default)
     {
-        var ownership = await _unitOfWork.OwnerRepository.GetPortalProjectOwnershipAsync(
-            applicationUserId,
-            projectId);
+        var ownership = (await _unitOfWork.OwnerRepository.GetPortalProjectsAsync(
+                applicationUserId,
+                projectId,
+                cancellationToken))
+            .SingleOrDefault();
         if (ownership == null)
         {
             return null;
@@ -419,32 +459,31 @@ public class OwnerManagerService : IOwnerManagerService
 
         var project = MapPortalProject(ownership);
 
-        var income = await _ownerIncomeService.GetOwnerIncomeAsync(applicationUserId, projectId);
+        var income = await _ownerIncomeService.GetOwnerIncomeAsync(
+            applicationUserId,
+            projectId,
+            cancellationToken);
         ApplyProjectIncome(project, income.Payments, DateTime.Today);
         return project;
     }
 
     private static OwnerDashboardProjectViewModel MapPortalProject(
-        Models.Entities.ProjectOwner ownership)
+        OwnerPortalProjectQueryModel ownership)
     {
-        var totalUnits = ownership.Project.Units.Count(unit => !unit.IsDeleted);
-        var occupiedUnits = ownership.Project.Units.Count(unit =>
-            !unit.IsDeleted && unit.State == UnitState.Occupied);
-        var vacantUnits = ownership.Project.Units.Count(unit =>
-            !unit.IsDeleted && unit.State == UnitState.Vacant);
-
         return new OwnerDashboardProjectViewModel
         {
             ProjectId = ownership.ProjectId,
-            Name = ownership.Project.Name,
-            Reference = ownership.Project.PrpNo,
-            Address = ownership.Project.Address,
-            Location = ownership.Project.Emirates.ToString(),
+            Name = ownership.Name,
+            Reference = ownership.Reference,
+            Address = ownership.Address,
+            Location = ownership.Location.ToString(),
             OwnershipPercentage = ownership.OwnershipPercentage,
-            TotalUnits = totalUnits,
-            OccupiedUnits = occupiedUnits,
-            VacantUnits = vacantUnits,
-            OccupancyRate = totalUnits == 0 ? 0 : occupiedUnits * 100m / totalUnits
+            TotalUnits = ownership.TotalUnits,
+            OccupiedUnits = ownership.OccupiedUnits,
+            VacantUnits = ownership.VacantUnits,
+            OccupancyRate = ownership.TotalUnits == 0
+                ? 0
+                : ownership.OccupiedUnits * 100m / ownership.TotalUnits
         };
     }
 
@@ -644,7 +683,7 @@ public class OwnerManagerService : IOwnerManagerService
         }
     }
 
-    private static ViewOwnerViewModel MapOwnerWithPortfolio(Models.Entities.Owner owner)
+    internal static ViewOwnerViewModel MapOwnerWithPortfolio(Models.Entities.Owner owner)
     {
         var viewModel = owner.OwnerModelToViewModel();
         var ownerships = owner.ProjectOwners
@@ -698,8 +737,9 @@ public class OwnerManagerService : IOwnerManagerService
             .Where(payment => payment.ProjectId == project.ProjectId)
             .ToList();
         var monthlyPayments = projectPayments
-            .Where(payment => payment.Date.Year == today.Year
-                              && payment.Date.Month == today.Month)
+            .Where(payment => payment.CollectionDate.HasValue
+                              && payment.CollectionDate.Value.Year == today.Year
+                              && payment.CollectionDate.Value.Month == today.Month)
             .ToList();
 
         project.TotalPropertyIncome = projectPayments.Sum(payment => payment.PropertyIncome);

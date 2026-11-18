@@ -1,0 +1,177 @@
+@using HossamFullAuth.ViewModels.SupplierContractViewModel
+@model SupplierContractFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 empty:hidden"></div>
+
+<section class="border-b border-slate-100 pb-8" aria-labelledby="supplier-contract-parties-title">
+    <div class="mb-5"><h2 id="supplier-contract-parties-title" class="text-base font-bold text-navy-900">Supplier and Services</h2><p class="mt-1 text-sm text-slate-500">Select one or more services the selected supplier currently provides.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field">
+            <label asp-for="SupplierId" class="form-label">Supplier <span class="form-required">*</span></label>
+            @if (Model.Id > 0)
+            {
+                <input asp-for="SupplierId" type="hidden" />
+                <input asp-for="SupplierIsPreselected" type="hidden" />
+                <div class="flex min-h-11 items-center rounded-xl border border-[#E5EAF1] bg-slate-50 px-4 text-sm font-semibold text-slate-700">@(Model.SupplierOptions.FirstOrDefault(item => item.Id == Model.SupplierId)?.Name ?? "Selected supplier")</div>
+                <p class="mt-1 text-xs text-slate-400">@(Model.Id > 0 ? "The supplier cannot be changed on an existing contract." : "Supplier selected from the supplier profile.")</p>
+            }
+            else
+            {
+                <div class="flex gap-2"><select asp-for="SupplierId" class="select" id="supplier-contract-supplier"><option value="">Select supplier</option>@foreach (var item in Model.SupplierOptions) { <option value="@item.Id">@item.Name</option> }</select><button type="button" class="btn btn-primary btn-icon shrink-0" data-app-modal-open="supplierCreateModal" aria-controls="supplierCreateModal" aria-label="Create New Supplier" title="Create New Supplier">+</button></div>
+                @if (Model.SupplierIsPreselected) { <p class="mt-1 text-xs text-slate-400">Supplier selected from the supplier profile.</p> }
+            }
+            <span asp-validation-for="SupplierId" class="form-error"></span>
+        </div>
+        <div class="form-field md:col-span-2">
+            <h3 id="supplier-contract-services-title" class="form-label">Services @if (!Model.HasLegacyUnspecifiedService) { <span class="form-required">*</span> }</h3>
+            @if (Model.HasLegacyUnspecifiedService)
+            {
+                <div class="flex min-h-11 items-center rounded-xl border border-amber-200 bg-amber-50 px-4 text-sm font-semibold text-amber-800">Legacy service unspecified</div>
+                <p class="mt-1 text-xs text-slate-400">Historical service data is not inferred or assigned retroactively.</p>
+            }
+            else
+            {
+                <p class="mb-3 text-sm text-slate-500">Select every service included in this contract.</p>
+                <div id="supplier-contract-services" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-labelledby="supplier-contract-services-title">
+                    @foreach (var option in Model.ServiceOptions)
+                    {
+                        var selected = Model.TypeOfServiceIds.Contains(option.Id);
+                        <label class="relative flex min-h-16 cursor-pointer items-center gap-3">
+                        <input type="checkbox" name="TypeOfServiceIds" value="@option.Id" checked="@(selected ? "checked" : null)" class="peer relative z-10 ml-4 h-5 w-5 shrink-0 rounded border-slate-300 text-navy-900 focus:ring-[#0B2545]" />
+                        <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-xl border border-[#E5EAF1] bg-slate-50/60 transition-colors peer-checked:border-blue-300 peer-checked:bg-blue-50 peer-focus:ring-2 peer-focus:ring-blue-200"></span>
+                        <span data-service-name class="relative z-10 py-3 pr-4 text-sm font-semibold text-slate-700 peer-checked:text-navy-900">@option.Name</span>
+                    </label>
+                    }
+                </div>
+                <div id="supplier-contract-services-message" role="status" class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 @(Model.ServiceOptions.Count > 0 ? "hidden" : "")">@(Model.SupplierId > 0 ? "This supplier has no active services. Add services to the supplier before creating a contract." : "Select a supplier to see available services.")</div>
+                <template id="supplier-contract-service-template">
+                    <label class="relative flex min-h-16 cursor-pointer items-center gap-3">
+                        <input type="checkbox" name="TypeOfServiceIds"  class="peer relative z-10 ml-4 h-5 w-5 shrink-0 rounded border-slate-300 text-navy-900 focus:ring-[#0B2545]" />
+                        <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-xl border border-[#E5EAF1] bg-slate-50/60 transition-colors peer-checked:border-blue-300 peer-checked:bg-blue-50 peer-focus:ring-2 peer-focus:ring-blue-200"></span>
+                        <span data-service-name class="relative z-10 py-3 pr-4 text-sm font-semibold text-slate-700 peer-checked:text-navy-900"></span>
+                    </label>
+                </template>
+            }
+            <span asp-validation-for="TypeOfServiceIds" class="form-error mt-2 block"></span>
+        </div>
+    </div>
+</section>
+
+<section class="border-b border-slate-100 py-8" aria-labelledby="supplier-contract-scope-title">
+    <div class="mb-5"><h2 id="supplier-contract-scope-title" class="text-base font-bold text-navy-900">Property Scope</h2><p class="mt-1 text-sm text-slate-500">A whole-property expense stays at property level. It is never copied across units.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field">
+            <label asp-for="ProjectId" class="form-label">Property <span class="form-required">*</span></label>
+            <select asp-for="ProjectId" class="select" id="supplier-contract-project"><option value="">Select property</option>@foreach (var item in Model.ProjectOptions) { <option value="@item.Id">@item.Name</option> }</select>
+            <span asp-validation-for="ProjectId" class="form-error"></span>
+        </div>
+        <div class="form-field">
+            <label class="form-label">Scope</label>
+            <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-[#E5EAF1] bg-slate-50/60 px-4">
+                <input asp-for="IsUnitSpecific" id="supplier-contract-unit-specific" class="h-4 w-4 rounded border-slate-300 text-navy-900 focus:ring-[#0B2545]" />
+                <span class="text-sm font-semibold text-slate-700">This contract applies to a specific unit</span>
+            </label>
+        </div>
+        <div class="form-field md:col-span-2" id="supplier-contract-unit-field">
+            <label asp-for="UnitId" class="form-label">Unit <span class="form-required">*</span></label>
+            <select asp-for="UnitId" class="select" id="supplier-contract-unit" data-selected="@Model.UnitId"><option value="">Select property first</option>@foreach (var item in Model.UnitOptions) { <option value="@item.Id">@item.Name</option> }</select>
+            <span asp-validation-for="UnitId" class="form-error"></span>
+        </div>
+    </div>
+</section>
+
+<section class="border-b border-slate-100 py-8" aria-labelledby="supplier-contract-financial-title">
+    <div class="mb-5"><h2 id="supplier-contract-financial-title" class="text-base font-bold text-navy-900">Agreement</h2><p class="mt-1 text-sm text-slate-500">The contract amount is the agreement value. Generated expense rows remain pending and are not treated as paid.</p></div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="form-field"><label asp-for="StartDate" class="form-label">Start Date <span class="form-required">*</span></label><input asp-for="StartDate" type="date" class="input" /><span asp-validation-for="StartDate" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="EndDate" class="form-label">End Date <span class="form-required">*</span></label><input asp-for="EndDate" type="date" class="input" /><span asp-validation-for="EndDate" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="Amount" class="form-label">Contract Amount <span class="form-required">*</span></label><input asp-for="Amount" type="number" min="0.01" step="0.01" class="input" /><span asp-validation-for="Amount" class="form-error"></span></div>
+        <div class="form-field"><label asp-for="NumberOfPayments" class="form-label">Number of Payments <span class="form-required">*</span></label><input asp-for="NumberOfPayments" type="number" min="1" max="120" class="input" /><span asp-validation-for="NumberOfPayments" class="form-error"></span></div>
+    </div>
+</section>
+
+@if (Model is CreateSupplierContractPageViewModel createModel)
+{
+    @await Html.PartialAsync("Components/_SupplierContractPayments", createModel)
+}
+
+<section class="pt-8" aria-labelledby="supplier-contract-attachment-title">
+    <div class="mb-5"><h2 id="supplier-contract-attachment-title" class="text-base font-bold text-navy-900">Attachment <span class="ml-1 text-xs font-medium text-slate-400">Optional</span></h2><p class="mt-1 text-sm text-slate-500">Private business documents are stored securely and served through an authorized endpoint.</p></div>
+    <div class="form-field"><label asp-for="Attachment" class="form-label">PDF or image <span class="text-xs font-normal text-slate-400">(optional)</span></label><input asp-for="Attachment" type="file" class="input py-2" accept=".pdf,.jpg,.jpeg,.png" /><span asp-validation-for="Attachment" class="form-error"></span>@if (!string.IsNullOrWhiteSpace(Model.ExistingAttachmentKey)) { <p class="mt-2 text-xs text-slate-500">Leave empty to keep the existing attachment.</p> }</div>
+</section>
+
+<script>
+(() => {
+    const supplier = document.getElementById('supplier-contract-supplier');
+    const services = document.getElementById('supplier-contract-services');
+    const servicesMessage = document.getElementById('supplier-contract-services-message');
+    const serviceTemplate = document.getElementById('supplier-contract-service-template');
+    const project = document.getElementById('supplier-contract-project');
+    const unit = document.getElementById('supplier-contract-unit');
+    const unitSpecific = document.getElementById('supplier-contract-unit-specific');
+    const unitField = document.getElementById('supplier-contract-unit-field');
+    const servicesUrl = '@Url.Action("Services", "SupplierContract")';
+    const unitsUrl = '@Url.Action("Units", "SupplierContract")';
+
+    const fill = async (select, url, emptyLabel, selected) => {
+        select.innerHTML = select.multiple ? '' : `<option value="">${emptyLabel}</option>`;
+        if (!url) return;
+        const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!response.ok) return;
+        const options = await response.json();
+        for (const option of options) {
+            const element = document.createElement('option');
+            element.value = option.id;
+            element.textContent = option.name;
+            element.selected = String(option.id) === String(selected ?? '');
+            select.appendChild(element);
+        }
+    };
+
+    let servicesRequest;
+    const refreshServices = async () => {
+        if (!services) return;
+        servicesRequest?.abort();
+        const request = new AbortController();
+        servicesRequest = request;
+        services.replaceChildren();
+        servicesMessage.classList.remove('hidden');
+        servicesMessage.textContent = 'Select a supplier to see available services.';
+        if (!supplier?.value) return;
+        servicesMessage.textContent = 'Loading services…';
+        try {
+            const response = await fetch(`${servicesUrl}?supplierId=${encodeURIComponent(supplier.value)}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: request.signal
+            });
+            if (!response.ok) throw new Error('Services could not be loaded.');
+            const options = await response.json();
+            if (request.signal.aborted) return;
+            for (const option of options) {
+                const card = serviceTemplate.content.cloneNode(true);
+                card.querySelector('input').value = option.id;
+                card.querySelector('[data-service-name]').textContent = option.name;
+                services.appendChild(card);
+            }
+            servicesMessage.classList.toggle('hidden', options.length > 0);
+            servicesMessage.textContent = 'This supplier has no active services. Add services to the supplier before creating a contract.';
+        } catch (error) {
+            if (error.name !== 'AbortError')
+                servicesMessage.textContent = 'Unable to load services. Select the supplier again to retry.';
+        }
+    };
+    const refreshUnits = () => fill(unit, project.value ? `${unitsUrl}?projectId=${encodeURIComponent(project.value)}` : '', 'Select property first', unit.dataset.selected);
+    const refreshScope = () => {
+        unitField.classList.toggle('hidden', !unitSpecific.checked);
+        unit.disabled = !unitSpecific.checked;
+        unit.required = unitSpecific.checked;
+        if (!unitSpecific.checked) unit.value = '';
+    };
+
+    supplier?.addEventListener('change', refreshServices);
+    project.addEventListener('change', () => { unit.dataset.selected = ''; refreshUnits(); });
+    unitSpecific.addEventListener('change', refreshScope);
+    refreshScope();
+})();
+</script>
+
+<div class="form-field"><label asp-for="CoverageType" class="form-label">Coverage / payer</label><select asp-for="CoverageType" asp-items="Html.GetEnumSelectList<HossamFullAuth.Models.Enums.CoverageType>()" class="select"></select></div>

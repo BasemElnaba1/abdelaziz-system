@@ -15,31 +15,26 @@ namespace HossamFullAuth.Services.Contract
 {
     public interface IContractManagerService
     {
-        bool CheckAllPayments(ICollection<Models.Entities.Payment> payments);
-        ViewContractViewModel CreateNew(CreateContractViewModel contract, string serverPath);
         ContractCreatePreparation PrepareCreate(DateTime today);
         void PrepareCreateViewModel(CreateContractViewModel contract);
         ViewContractViewModel? BuildEditViewModel(int id);
         void PrepareEditViewModel(ViewContractViewModel contract);
         ContractOperationResult CreateContract(
             CreateContractViewModel contract,
-            ContractPaymentScheduleSubmission schedule,
-            string serverPath);
-        ContractOperationResult UpdateContract(
+            ContractPaymentScheduleSubmission schedule);
+        Task<ContractOperationResult> UpdateContractAsync(
             EditContractViewModel contract,
             ContractPaymentScheduleSubmission schedule,
-            string serverPath);
-        ContractOperationResult RenewContract(
+            CancellationToken cancellationToken = default);
+        Task<ContractOperationResult> RenewContractAsync(
             CreateContractViewModel contract,
-            ContractPaymentScheduleSubmission schedule,
-            string serverPath);
+            ContractPaymentScheduleSubmission schedule);
         ViewContractViewModel? BuildRenewalViewModel(int id, DateTime today);
         void PrepareRenewalViewModel(ViewContractViewModel contract);
         ContractLookupOptions GetLookupOptions(ContractLookupMode mode);
         IEnumerable<CustomizeViewContractViewModel> GetAllContracts();
         ContractIndexViewModel BuildIndexViewModel(DateTime today);
         ViewContractViewModel Get(int id);
-        void Edit(EditContractViewModel contract, bool flage, string serverPath);
         int NoVacantsUnits();
         int NoOfTenants();
         List<ViewUnitViewModel> GetAllEmptyUnit(int projectId);
@@ -51,25 +46,32 @@ namespace HossamFullAuth.Services.Contract
         IEnumerable<CustomizeViewContractViewModel> Search(int tenant, int unit, string status);
         IEnumerable<ViewUnitViewModel> GetAllUnit();
         IEnumerable<CustomizeViewContractViewModel> Search(string tawtheeqNo, string status);
-        void Terminate(CreateTerminationViewModel terminationViewModel, string serverPath);
-        ViewContractViewModel? GetClosableContract(int id);
-        CreateCloseContractViewModel? BuildCloseContractViewModel(int contractId, DateTime date);
+        Task<ViewContractViewModel?> GetClosableContractAsync(
+            int id,
+            CancellationToken cancellationToken = default);
+        Task<CreateCloseContractViewModel?> BuildCloseContractViewModelAsync(
+            int contractId,
+            DateTime date,
+            CancellationToken cancellationToken = default);
         ViewContractViewModel? GetCaseEligibleContract(int id);
         CreateCaseContractViewModel? BuildCaseContractViewModel(int contractId, DateTime date);
         ViewTerminationViewModel? BuildTerminationViewModel(int id, DateTime today);
-        ContractOperationResult TerminateContract(
-            CreateTerminationViewModel termination,
-            string serverPath);
-        ContractOperationResult CloseContract(
+        ContractOperationResult TerminateContract(CreateTerminationViewModel termination);
+        Task<ContractOperationResult> CloseContractAsync(
             CreateCloseContractViewModel closeContract,
-            string serverPath);
+            string serverPath,
+            CancellationToken cancellationToken = default);
         ContractOperationResult CaseContract(
             CreateCaseContractViewModel caseContract,
             string serverPath);
         IEnumerable<ViewProjectViewModel> GetAllProjectHavingEmptyUnits();
-        bool CheckPayments(int id);
-        bool CheckAllPayments(int id);
-        void Close(CreateCloseContractViewModel closeContract, string serverPath);
+        Task<bool> ArePaymentsDueThroughCollectedAsync(
+            int contractId,
+            DateTime dueThrough,
+            CancellationToken cancellationToken = default);
+        Task<bool> AreAllPaymentsCollectedAsync(
+            int contractId,
+            CancellationToken cancellationToken = default);
         ViewProjectViewModel GetProject(int id);
 
         void ContractPayments(ICollection<ViewPaymentViewModel> viewPaymentViewModels,
@@ -89,9 +91,9 @@ namespace HossamFullAuth.Services.Contract
         bool SendAnnouncementNotice(int id, string announcing, string templatePath);
         List<CustomizeViewContractViewModel> GetAllExpContract();
         ViewContractViewModel GetTest(int i);
-        ViewContractViewModel ReNewContract(CreateContractViewModel contract, string mapPath);
         List<CustomizeViewContractViewModel> GetAllRenewedContract(DateTime month, int projectId);
         IEnumerable<CustomizeViewContractViewModel> GetAllContractsWillCloseByProjectId(DateTime addMonths, int projectId);
+        ContractOperationResult AddNote(int contractId, string? note);
         void EditNotes(EditContractNotesViewModel notes);
         void Case(CreateCaseContractViewModel model, string mapPath);
         ViewCaseContractViewModel GetCase(int id);

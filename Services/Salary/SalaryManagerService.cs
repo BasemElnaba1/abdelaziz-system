@@ -9,38 +9,82 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web;
 using HossamFullAuth.Data;
+using HossamFullAuth.Services.Core;
 
 namespace HossamFullAuth.Services.Salary
 {
     public class SalaryManagerService : ISalaryManagerService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUser? _currentUser;
 
-        public SalaryManagerService(IUnitOfWork unitOfWork)
+        public SalaryManagerService(IUnitOfWork unitOfWork, ICurrentUser? currentUser = null)
         {
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
         }
 
         public List<Models.Entities.Salaries> ClearSalary(int EmpId , DateTime date)
         {
-            var list = _unitOfWork.SalaryRepository.ClearSalary(EmpId, date);
-
-            foreach (var item in list)
+            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            try
             {
-                _unitOfWork.BankAccountRepository.SubtractFromAccount(item.BankAccountsId, item.Ammount);
+                var list = ClearSalaryCore(EmpId, date);
+                _unitOfWork.CommitChanges();
+                transaction.Commit();
+                return list;
             }
-            _unitOfWork.CommitChanges();
-            return list;
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
         }
 
         public bool ClearAndScheduleNextSalary(int employeeId, DateTime date)
         {
             using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
-            var salaries = ClearSalary(employeeId, date);
+            var salaries = ClearSalaryCore(employeeId, date);
             if (salaries.Count == 0) return false;
             CreateSalaryExpensesAfterPay(salaries);
             transaction.Commit();
             return true;
+        }
+
+        private List<Salaries> ClearSalaryCore(int employeeId, DateTime date)
+        {
+            var list = _unitOfWork.SalaryRepository.ClearSalary(employeeId, date);
+            foreach (var item in list)
+            {
+                if (_unitOfWork.BankAccountTransactionRepository.Exists(
+                        BankAccountTransactionType.SalaryPayment, item.Id))
+                    throw new InvalidOperationException("This salary already has a ledger payment.");
+                var account = _unitOfWork.BankAccountRepository.Get(item.BankAccountsId)
+                    ?? throw new InvalidOperationException("The salary Bank Account is unavailable.");
+                var before = account.AccountValue;
+                account.AccountValue -= item.Ammount;
+                item.RequiresBankAccountTransaction = true;
+                _unitOfWork.BankAccountRepository.Edit(account);
+                var userId = _currentUser?.UserId ?? item.UpdatedByUser;
+                _unitOfWork.BankAccountTransactionRepository.Add(
+                    new BankAccountTransaction
+                    {
+                        BankAccount = account,
+                        BankAccountId = account.Id,
+                        TransactionType = BankAccountTransactionType.SalaryPayment,
+                        Direction = BankAccountTransactionDirection.Debit,
+                        Amount = item.Ammount,
+                        BalanceBefore = before,
+                        BalanceAfter = account.AccountValue,
+                        TransactionDate = item.Date,
+                        Description = $"Salary #{item.Id} payment",
+                        Salary = item,
+                        SalaryId = item.Id,
+                        CreatedByUser = userId,
+                        UpdatedByUser = userId
+                    });
+            }
+            return list;
         }
 
         public void CreateSalaryExpenses(ViewEmployeeViewModel model , List<CreateSalariesViewModel> accounts)
@@ -89,11 +133,8 @@ namespace HossamFullAuth.Services.Salary
                 };
 
                 _unitOfWork.SalaryRepository.Add(salaryExp);
-                _unitOfWork.CommitChanges();
             }
-
-
-           
+            _unitOfWork.CommitChanges();
 
         }
 

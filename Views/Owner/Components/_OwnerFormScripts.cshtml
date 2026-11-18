@@ -4,8 +4,13 @@
         var enabled = document.getElementById('EnablePortalAccess');
         var email = document.getElementById('PortalEmail');
         if (enabled && email) {
+            var requiredMarker = document.querySelector('[data-portal-email-required]');
+            var optionalMarker = document.querySelector('[data-portal-email-optional]');
             function updatePortalField() {
                 email.setAttribute('aria-required', enabled.checked ? 'true' : 'false');
+                email.required = enabled.checked;
+                requiredMarker?.classList.toggle('hidden', !enabled.checked);
+                optionalMarker?.classList.toggle('hidden', enabled.checked);
                 email.closest('.form-field').classList.toggle('opacity-70', !enabled.checked && !email.value);
             }
             enabled.addEventListener('change', updatePortalField);

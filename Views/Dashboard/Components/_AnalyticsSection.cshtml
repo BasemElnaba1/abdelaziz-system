@@ -5,7 +5,52 @@
     <div class="lg:col-span-3">
         @await Html.PartialAsync("~/Views/Dashboard/Components/_OccupancyCard.cshtml", Model.Occupancy)
     </div>
-    <div class="lg:col-span-7">
-        @await Html.PartialAsync("~/Views/Dashboard/Components/_RevenueChart.cshtml", new DashboardRevenueChartModel(Model.Revenue))
+    <div id="financial-trend-chart-container" class="lg:col-span-7">
+        @await Html.PartialAsync("~/Views/Dashboard/Components/_FinancialTrendChart.cshtml", Model.ExpenseTrend)
     </div>
 </section>
+
+<script>
+    (function () {
+        var container = document.getElementById('financial-trend-chart-container');
+        if (!container) return;
+
+        var isLoading = false;
+        container.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-period]');
+            if (!button) return;
+            if (button.getAttribute('aria-pressed') === 'true' || isLoading) return;
+
+            var chartBox = container.querySelector('#financial-trend-chart');
+            var loading = chartBox ? chartBox.querySelector('#financial-trend-loading') : null;
+
+            isLoading = true;
+            if (loading) {
+                loading.classList.remove('hidden');
+                loading.classList.add('flex');
+            }
+            if (chartBox) chartBox.classList.add('opacity-90');
+
+            var period = encodeURIComponent(button.getAttribute('data-period'));
+            fetch('/Dashboard/FinancialTrendChart?period=' + period)
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Failed to load chart');
+                    return response.text();
+                })
+                .then(function (html) {
+                    container.innerHTML = html;
+                })
+                .catch(function (error) {
+                    console.error(error);
+                    if (loading) {
+                        loading.classList.add('hidden');
+                        loading.classList.remove('flex');
+                    }
+                    if (chartBox) chartBox.classList.remove('opacity-90');
+                })
+                .finally(function () {
+                    isLoading = false;
+                });
+        });
+    })();
+</script>

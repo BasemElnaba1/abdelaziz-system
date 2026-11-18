@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HossamFullAuth .Controllers.SalaryBounce
 {
+    // Legacy MVC5 UI is incomplete; keep this module outside the active route surface.
+    [NonController]
+    [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
     public class BounceController : Controller
     {
         private readonly IBounceManagerService _BounceService;
@@ -50,7 +53,7 @@ namespace HossamFullAuth .Controllers.SalaryBounce
             return RedirectToAction(actionName: "GetAllForEmplyoee", routeValues: new { id = model.EmployeeId });
         }
 
-        [HttpGet]
+        [HttpPost]
         public ActionResult Delete(int id , int empId)
         {
             _BounceService.Delete(id);

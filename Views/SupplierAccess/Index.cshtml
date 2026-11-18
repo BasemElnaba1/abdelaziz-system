@@ -1,0 +1,31 @@
+@model HossamFullAuth.ViewModels.SupplierPortal.SupplierAccessModel
+@{ ViewData["Title"] = "Supplier account approvals"; }
+<main class="min-h-full bg-slate-50"><div class="app-container py-7 sm:py-9 lg:py-10">
+<section class="rounded-[22px] bg-navy-900 px-6 py-7 text-white"><p class="text-sm text-sky-300">Staff workspace</p><h1 class="mt-2 text-3xl font-bold">Supplier account approvals</h1><p class="mt-3">Verify the account and link it to the correct existing supplier / contractor.</p></section>
+@if (TempData["SuccessMessage"] is string success) { <p class="mt-4 rounded-xl bg-emerald-50 p-4 text-emerald-800" role="status">@success</p> }
+@if (TempData["ErrorMessage"] is string error) { <p class="mt-4 rounded-xl bg-red-50 p-4 text-red-700" role="alert">@error</p> }
+<section class="mt-5 grid gap-4 sm:grid-cols-3">@foreach (var status in new[] { "Pending", "Approved", "Rejected" }) { <article class="card p-5"><p>@status</p><p class="mt-2 text-3xl font-bold">@Model.Accounts.Count(a => a.Status == status)</p></article> }</section>
+@if (Model.Accounts.Count == 0) { <p class="mt-5 rounded-xl bg-white p-6">No supplier account requests.</p> }
+@foreach (var account in Model.Accounts)
+{
+    <article id="account-@account.Id" class="mt-5 card p-6">
+        <div class="flex flex-wrap justify-between gap-3"><h2 class="text-lg font-bold">@account.Name</h2><span class="badge badge-blue">@account.Status</span></div>
+        <p class="mt-2">@account.Email</p><p class="mt-1 text-sm text-slate-500">Requested @account.RequestedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</p>
+        @if (account.Status == "Approved") { <p class="mt-3">Linked supplier #@account.SupplierId</p> }
+        else
+        {
+            <form asp-action="Approve" method="post" class="mt-4 flex flex-wrap items-end gap-3">
+                <input type="hidden" name="applicationUserId" value="@account.Id" />
+                <div class="form-field"><label for="supplier-@account.Id" class="form-label">Existing supplier / contractor</label>
+                    <select id="supplier-@account.Id" name="supplierId" required class="select"><option value="">Select a supplier</option>@foreach (var supplier in Model.Suppliers) { <option value="@supplier.Id">@supplier.Name · @supplier.Email</option> }</select>
+                </div><button type="submit" class="btn btn-primary">Approve &amp; link</button>
+            </form>
+        }
+        @if (account.Status != "Rejected")
+        {
+            <form asp-action="Reject" method="post" class="mt-3"><input type="hidden" name="applicationUserId" value="@account.Id" /><button type="submit" class="btn btn-outline text-red-700">@(account.Status == "Approved" ? "Revoke access" : "Reject")</button></form>
+        }
+    </article>
+}
+</div>@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>

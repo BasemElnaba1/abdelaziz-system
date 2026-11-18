@@ -25,7 +25,7 @@ public sealed class OwnerDashboardController : Controller
             return Forbid();
         }
 
-        var model = await _ownerManagerService.GetPortalDashboard(userId);
+        var model = await _ownerManagerService.GetPortalDashboard(userId, HttpContext.RequestAborted);
         return model == null ? Forbid() : View(model);
     }
 
@@ -38,7 +38,7 @@ public sealed class OwnerDashboardController : Controller
             return Forbid();
         }
 
-        var model = await _ownerManagerService.GetPortalProject(userId, id);
+        var model = await _ownerManagerService.GetPortalProject(userId, id, HttpContext.RequestAborted);
         return model == null ? NotFound() : View(model);
     }
 }

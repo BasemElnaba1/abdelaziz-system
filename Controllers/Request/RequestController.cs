@@ -13,6 +13,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HossamFullAuth .Controllers.Request
 {
+    // Legacy MVC5 UI is incomplete; keep this module outside the active route surface.
+    [NonController]
+    [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
     public class RequestController : Controller
     {
 
@@ -143,15 +146,23 @@ namespace HossamFullAuth .Controllers.Request
                 return View(request);
             }
 
-            if (!_RequestManagerService.EditRequest(request))
+            var result = _RequestManagerService.EditRequest(request);
+            if (result.NotFound)
             {
                 return NotFound();
+            }
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, result.Error!);
+                var options = _RequestManagerService.GetLookupOptions();
+                ViewBag.listProjects = new SelectList(options.Projects, "Id", "Name", request.ProjectId);
+                return View(request);
             }
 
             return RedirectToAction("EditExpensesForContractOrRequest", "Expenses", new { id = request.Id, type = "request" });
         }
 
-        [HttpGet]
+        [HttpPost]
 
         public ActionResult Delete(int id)
         {

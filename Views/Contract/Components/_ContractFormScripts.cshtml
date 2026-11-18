@@ -36,7 +36,7 @@
                 input.disabled = !active;
             });
         });
-        generate(true);
+        updateTotals();
     }
 
     function dateAt(value, months) {
@@ -56,6 +56,10 @@
         return activeDepositAmount
             ? (parseFloat(activeDepositAmount.value) || 0)
             : (parseFloat(depositElement?.dataset.existingValue) || 0);
+    }
+
+    function escapeAttribute(value) {
+        return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
     }
 
     function currentRows() {
@@ -78,39 +82,32 @@
         if (!schedule || !number || !installmentCount) return;
 
         var existing = preserveValues ? currentRows() : [];
-        var standaloneInstallments = Math.max(parseInt(installmentCount.value, 10) || 0, 0);
+        var standaloneInstallments = Math.max(parseInt(installmentCount.value, 10) || 1, 1);
         var withTax = tax && tax.value === '0';
-        var rentCount = standaloneInstallments + 1;
+        var rentCount = standaloneInstallments;
         var entryCount = rentCount + (withTax ? 1 : 0);
         var contractValue = parseFloat(amount?.value) || 0;
-        var depositAmount = selectedDepositAmount();
-        var downPayment = Math.min(Math.max(depositAmount, 0), contractValue);
-        var installmentBalance = Math.max(contractValue - downPayment, 0);
-        var installmentBase = standaloneInstallments > 0
-            ? Math.floor(installmentBalance / standaloneInstallments * 100) / 100
+        var paymentBase = rentCount > 0
+            ? Math.floor(contractValue / rentCount * 100) / 100
             : 0;
-        var installmentUsed = 0;
+        var paymentUsed = 0;
         installmentCount.value = standaloneInstallments;
         number.value = entryCount;
         var rows = [];
         for (var index = 0; index < rentCount; index++) {
-            var oldRow = existing[index];
+            var oldRow = existing.filter(function (row) { return row.type === '1'; })[index];
             var generatedAmount;
-            if (index === 0) {
-                generatedAmount = downPayment;
-            } else {
-                generatedAmount = index === standaloneInstallments
-                    ? installmentBalance - installmentUsed
-                    : installmentBase;
-                installmentUsed += generatedAmount;
-            }
+            generatedAmount = index === rentCount - 1
+                ? contractValue - paymentUsed
+                : paymentBase;
+            paymentUsed += generatedAmount;
             rows.push({
                 id: oldRow?.id || '0',
                 state: oldRow?.state || 'PendingPayment',
                 date: oldRow?.date || dateAt(start?.value || '', index),
                 amount: money(generatedAmount),
                 type: '1',
-                label: index === 0 ? 'Down payment' : 'Installment ' + index,
+                label: 'Installment ' + (index + 1),
                 bank: oldRow?.bank || '',
                 cheque: oldRow?.cheque || ''
             });
@@ -130,14 +127,14 @@
             });
         }
 
-        schedule.innerHTML = '<table class="w-full min-w-175 text-left"><thead class="text-xs uppercase text-slate-400"><tr><th class="px-4 py-3">Payment</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Standalone Amount</th><th class="px-4 py-3">Entry Type</th><th class="px-4 py-3">Cheque details</th></tr></thead><tbody class="divide-y divide-slate-100">' +
+        schedule.innerHTML = '<table class="app-table w-full min-w-240 table-fixed text-left"><thead class="text-xs uppercase text-slate-400"><tr><th class="w-32 whitespace-nowrap px-3 py-3">Payment</th><th class="w-44 whitespace-nowrap px-3 py-3">Date</th><th class="w-40 whitespace-nowrap px-3 py-3">Standalone Amount</th><th class="w-28 whitespace-nowrap px-3 py-3">Entry Type</th><th class="px-3 py-3">Cheque details</th></tr></thead><tbody class="divide-y divide-slate-100">' +
             rows.map(function (row) {
                 return '<tr>' +
-                    '<td class="px-4 py-3"><span class="text-sm font-semibold text-slate-700">' + row.label + '</span><input type="hidden" name="item.Id" value="' + row.id + '"><input type="hidden" name="item.State" value="' + row.state + '"></td>' +
-                    '<td class="px-4 py-3"><input type="date" name="item.Date" value="' + row.date + '" required class="input h-10 min-w-38"></td>' +
-                    '<td class="px-4 py-3"><input type="number" name="item.Amount" value="' + row.amount + '" step="0.01" min="0.01" required class="input h-10 min-w-32" placeholder="0.00"></td>' +
-                    '<td class="px-4 py-3"><input type="hidden" name="item.Type" value="' + row.type + '"><span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">' + (row.type === '0' ? 'VAT' : 'Rent') + '</span></td>' +
-                    '<td class="px-4 py-3"><div class="flex gap-2"><input name="item.Chqeue.BankName" value="' + row.bank + '" class="input h-10 min-w-28" placeholder="Bank"><input name="item.Chqeue.ChequeNo" value="' + row.cheque + '" class="input h-10 min-w-28" placeholder="Cheque #"></div></td>' +
+                    '<td class="px-3 py-3"><span class="text-sm font-semibold text-slate-700">' + row.label + '</span><input type="hidden" name="item.Id" value="' + row.id + '"><input type="hidden" name="item.State" value="' + row.state + '"></td>' +
+                    '<td class="px-3 py-3"><input type="date" name="item.Date" value="' + row.date + '" required class="input h-10 w-full min-w-0"></td>' +
+                    '<td class="px-3 py-3"><input type="number" name="item.Amount" value="' + row.amount + '" step="0.01" min="0.01" required class="input h-10 w-full min-w-0" placeholder="0.00"></td>' +
+                    '<td class="px-3 py-3"><input type="hidden" name="item.Type" value="' + row.type + '"><span class="badge bg-slate-100 text-slate-600">' + (row.type === '0' ? 'VAT' : 'Rent') + '</span></td>' +
+                    '<td class="px-3 py-3"><div class="w-full space-y-2"><input name="item.Chqeue.BankName" value="' + escapeAttribute(row.bank) + '" class="input h-10 w-full min-w-0" placeholder="Cheque issuing bank" aria-label="Cheque issuing bank"><input name="item.Chqeue.ChequeNo" value="' + escapeAttribute(row.cheque) + '" class="input h-10 w-full min-w-0" placeholder="Cheque #"></div></td>' +
                     '</tr>';
             }).join('') + '</tbody></table>';
 
@@ -160,31 +157,28 @@
         var rentAmounts = Array.from(schedule.querySelectorAll('tbody tr'))
             .filter(function (row) { return row.querySelector('[name="item.Type"]')?.value === '1'; })
             .map(function (row) { return parseFloat(row.querySelector('[name="item.Amount"]')?.value) || 0; });
-        var downPayment = rentAmounts[0] || 0;
-        var installments = rentAmounts.slice(1).reduce(function (total, value) { return total + value; }, 0);
+        var installments = rentAmounts.reduce(function (total, value) { return total + value; }, 0);
         var contractValue = parseFloat(amount?.value) || 0;
         var depositElement = document.getElementById('depositTotal');
         var depositAmount = selectedDepositAmount();
-        var balance = contractValue - downPayment - installments;
+        var balance = contractValue - installments;
 
-        var downPaymentElement = document.getElementById('downPaymentTotal');
         var installmentElement = document.getElementById('installmentTotal');
         var balanceElement = document.getElementById('contractBalance');
-        if (downPaymentElement) downPaymentElement.textContent = 'AED ' + money(downPayment);
         if (installmentElement) installmentElement.textContent = 'AED ' + money(installments);
         if (depositElement) depositElement.textContent = 'AED ' + money(depositAmount);
         if (balanceElement) {
             balanceElement.textContent = 'AED ' + money(balance);
             balanceElement.classList.toggle('text-red-600', Math.abs(balance) >= 0.01);
             balanceElement.classList.toggle('text-emerald-600', Math.abs(balance) < 0.01);
-            balanceElement.classList.toggle('text-[#0B2545]', false);
+            balanceElement.classList.toggle('text-navy-900', false);
         }
     }
 
     if (deposit) {
         deposit.addEventListener('change', updateDeposit);
         document.querySelectorAll('[data-deposit] input[name$=".Amount"]').forEach(function (input) {
-            input.addEventListener('input', function () { generate(true); });
+            input.addEventListener('input', updateTotals);
         });
         updateDeposit();
     }

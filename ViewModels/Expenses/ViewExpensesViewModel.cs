@@ -6,18 +6,19 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.ViewModels.Expenses
 {
     public class ViewExpensesViewModel
     {
         public int Id { get; set; }
+        public Guid Version { get; set; }
         [Required]
         public decimal Amount { get; set; }
 
         [Display(Name ="Receipt Attachment")]
-        public HttpPostedFileBase UploadReceiptAtt { get; set; }
+        public IFormFile? UploadReceiptAtt { get; set; }
         public string ReceiptAtt { get; set; }
         [Required]
         [DataType(DataType.Date)]
@@ -27,7 +28,7 @@ namespace HossamFullAuth.ViewModels.Expenses
         public bool IsDone { get; set; }
 
         [Display(Name = "Approval Attachment")]
-        public HttpPostedFileBase UploadApprovalAtt { get; set; }
+        public IFormFile? UploadApprovalAtt { get; set; }
         public string ApprovalAtt { get; set; }
         public int? SupplierContractId { get; set; }
         public ViewSupplierContractViewModel SupplierContract { get; set; }

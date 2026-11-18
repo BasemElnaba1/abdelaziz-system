@@ -1,17 +1,17 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.ViewModels.Tenant
 {
     public class CreateTenantViewModel:ViewTenantViewModel
     {
         [Display(Name = "Passport No Attachment")]
-        public HttpPostedFileBase? PassportNoAtt { get; set; }
+        public IFormFile? PassportNoAtt { get; set; }
         [Display(Name = "ID-No Attachment")]
-        public HttpPostedFileBase? IdNoAtt { get; set; }
+        public IFormFile? IdNoAtt { get; set; }
         [Display(Name = "License No Attachment")]
-        public HttpPostedFileBase? LicinseNoAtt { get; set; }
+        public IFormFile? LicinseNoAtt { get; set; }
         [Display(Name = "Trn No Attachment")]
-        public HttpPostedFileBase? TrnNoAtt { get; set; }
+        public IFormFile? TrnNoAtt { get; set; }
     }
 }

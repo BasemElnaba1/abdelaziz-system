@@ -1,0 +1,87 @@
+@model HossamFullAuth.ViewModels.Request.StaffRequestQueueViewModel
+@using HossamFullAuth.ViewModels.Request
+@{
+    ViewData["Title"] = "Request Queue";
+    string Value(string key) => Context.Request.Query[key].ToString();
+    string TabUrl(string tab)
+    {
+        var query = Context.Request.Query.Where(p => p.Key is not ("tab" or "page" or "partial")).ToDictionary(p => p.Key, p => (string?)p.Value.ToString());
+        query["tab"] = tab;
+        return Context.Request.PathBase.Add(Context.Request.Path) + Microsoft.AspNetCore.Http.QueryString.Create(query).ToString();
+    }
+}
+<main class="min-h-full bg-slate-50">
+<div class="app-container space-y-5 py-6 sm:py-8">
+    <header><p class="text-xs font-semibold uppercase tracking-wider text-navy-600">Maintenance operations</p>
+    <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Request Queue</h1>
+    <p class="mt-2 text-sm text-slate-500">Company cost approvals appear first. Track every repair from review to completion.</p></header>
+    <form method="get" asp-action="Index" class="card flex flex-wrap items-end gap-3 p-4" aria-label="Filter request queue">
+        <input type="hidden" name="tab" value="@Model.Tab" />
+        <label class="form-field min-w-40 flex-1"><span class="form-label">Search</span><input class="input" type="search" name="q" value="@Value("q")" placeholder="Request, issue, goods or supplier" /></label>
+        <label class="form-field min-w-36 flex-1"><span class="form-label">Goods / Parts</span><input class="input" type="search" name="goods" value="@Value("goods")" placeholder="e.g. Water Tap" /></label>
+        <label class="form-field min-w-40 flex-1"><span class="form-label">Status</span><select class="select" name="status">
+            @foreach (var item in new[] { ("", "All statuses"), ("Submitted", "Submitted"), ("Unassigned", "Awaiting assignment"), ("SupplierAssigned", "Supplier Review"), ("AwaitingApproval", "Waiting Approval"), ("Approved", "Approved"), ("InProgress", "In Progress"), ("Completed", "Completed"), ("Rejected", "Declined") })
+            { <option value="@item.Item1" selected="@(Value("status") == item.Item1)">@item.Item2</option> }
+        </select></label>
+        <label class="form-field min-w-36 flex-1"><span class="form-label">Property</span><select class="select" name="property"><option value="">All properties</option>
+            @foreach (var value in Model.Properties.Append(Value("property")).Where(x => x != "").Distinct()) { <option selected="@(Value("property") == value)">@value</option> }
+        </select></label>
+        <label class="form-field min-w-36 flex-1"><span class="form-label">Service</span><select class="select" name="service"><option value="">All services</option>
+            @foreach (var value in Model.Services.Append(Value("service")).Where(x => x != "").Distinct()) { <option selected="@(Value("service") == value)">@value</option> }
+        </select></label>
+        <label class="form-field min-w-28 flex-1"><span class="form-label">Priority</span><select class="select" name="priority"><option value="">All priorities</option><option value="Urgent" selected="@(Value("priority") == "Urgent")">Urgent</option><option value="Normal" selected="@(Value("priority") == "Normal")">Normal</option></select></label>
+        <label class="form-field min-w-36 flex-1"><span class="form-label">Date</span><input class="input" type="date" name="date" value="@Value("date")" /></label>
+        <div class="flex flex-wrap items-center gap-2"><button class="btn btn-primary" type="submit">Search</button><a asp-action="Index" class="btn btn-outline no-underline">Clear Filters</a>@await Html.PartialAsync("~/Views/Shared/Components/UI/_ExportExcel.cshtml", true)</div>
+    </form>
+    <nav class="flex flex-wrap gap-2" aria-label="Queue views">
+        @foreach (var tab in new[] { ("action", "Needs Action"), ("review", "Supplier Review"), ("progress", "In Progress"), ("completed", "Completed"), ("all", "All") })
+        {
+            <a href="@TabUrl(tab.Item1)" class="btn btn-sm @(Model.Tab == tab.Item1 ? "btn-primary" : "btn-outline") gap-2 no-underline" aria-current="@(Model.Tab == tab.Item1 ? "page" : null)">@tab.Item2 <span class="font-bold">@Model.Counts.GetValueOrDefault(tab.Item1)</span></a>
+        }
+    </nav>
+    <p class="text-xs text-slate-500">Counts reflect the current search and filters.</p>
+    @if (Model.GoodsUsage.Count > 0)
+    {
+        <details class="card p-4" open="@(!string.IsNullOrWhiteSpace(Value("goods")))">
+            <summary class="cursor-pointer font-bold text-navy-900">Goods quantity summary by supplier</summary>
+            <p class="mt-2 text-xs text-slate-500">Across all requests matching the filters and selected tab, before pagination. Quantities were recorded during supplier review, not separately confirmed as consumed.</p>
+            <div class="mt-3 overflow-x-auto"><table class="app-table w-full text-sm"><thead><tr><th>Supplier</th><th>Good / Part</th><th>Completed jobs quantity</th><th>Other jobs quantity</th><th>Requests</th></tr></thead><tbody>
+            @foreach (var item in Model.GoodsUsage) { <tr><td>@item.Supplier</td><td>@item.Good</td><td>@item.CompletedQuantity</td><td>@item.OtherQuantity</td><td>@item.RequestCount</td></tr> }
+            </tbody></table></div>
+        </details>
+    }
+    @if (Model.Requests.Count == 0)
+    {
+        <section class="card px-6 py-10 text-center"><h2 class="text-lg font-bold text-navy-900">No matching requests</h2><p class="mt-2 text-sm text-slate-500">Choose another queue view or clear the filters.</p></section>
+    }
+    else
+    {
+        <section class="card overflow-hidden" aria-label="Maintenance requests">
+            <div class="overflow-x-auto"><table class="app-table w-full min-w-240 text-left">
+                <thead><tr><th>Request</th><th>Tenant</th><th>Location</th><th>Service</th><th>Goods / Parts</th><th>Submitted</th><th>Status</th><th class="text-right">Action</th></tr></thead>
+                <tbody>
+                @foreach (var request in Model.Requests)
+                {
+                    <tr class="hover:bg-slate-50">
+                        <td><p class="font-semibold text-navy-900">Request #@request.Id</p>
+                            @if (request.Priority == HossamFullAuth.Models.Enums.RequestPriority.Urgent) { <span class="badge badge-red mt-2">Urgent</span> }
+                        </td>
+                        <td class="text-sm font-medium text-slate-700">@request.TenantName</td>
+                        <td><p class="text-sm font-medium text-slate-700">@request.PropertyName</p><p class="mt-1 text-xs text-slate-500">@request.UnitName</p></td>
+                        <td class="text-sm text-slate-700">@request.ServiceType</td>
+                        <td class="text-sm text-slate-700">
+                            @if (request.RequiredGoods.Count == 0) { <span class="text-slate-400">None recorded</span> }
+                            else { <p class="mb-1 text-xs text-slate-500">@request.SupplierName</p><ul class="space-y-1">@foreach (var good in request.RequiredGoods) { <li>@good.Name <strong>× @good.Quantity</strong></li> }</ul> }
+                        </td>
+                        <td class="whitespace-nowrap text-sm text-slate-500">@request.RequestDate.ToString("dd MMM yyyy")</td>
+                        <td>@await Html.PartialAsync("Components/_RequestStatusBadge", RequestQueuePresentation.Badge(request))</td>
+                        <td class="text-right"><a asp-action="Review" asp-route-id="@request.Id" class="btn btn-sm @(RequestQueuePresentation.NeedsAction(request) ? "btn-primary" : "btn-outline") whitespace-nowrap no-underline">@RequestQueuePresentation.ActionLabel(request)</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        </section>
+    }
+    @await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</div>
+</main>

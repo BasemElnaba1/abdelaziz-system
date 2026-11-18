@@ -23,14 +23,15 @@ using Tenant = HossamFullAuth.Models.Entities.Tenant;
 
         public bool InRelations(int id)
         {
-            return entities.FirstOrDefault(p => p.Id == id && p.IsDeleted == false)?
-                       .Contracts
-                       .Count(p => p.IsDeleted == false && p.ContractState == Models.Enums.ContractState.New) > 0;
+            return entities.Any(tenant => tenant.Id == id
+                                          && !tenant.IsDeleted
+                                          && tenant.Contracts.Any(contract => !contract.IsDeleted
+                                              && contract.ContractState == Models.Enums.ContractState.New));
         }
 
         public IEnumerable<Tenant> GetAllNotDeletedIncludeIdeIdentificationsAndContracts()
         {
-            return entities.Include(c => c.TenantIdentifications).Include(c => c.Contracts)
+            return entities.AsNoTracking().Include(c => c.TenantIdentifications).Include(c => c.Contracts)
                 .Where(r => r.IsDeleted == false).ToList();
         }
 

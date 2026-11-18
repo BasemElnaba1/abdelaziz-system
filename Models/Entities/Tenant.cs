@@ -15,6 +15,10 @@ namespace HossamFullAuth.Models.Entities
 
         [EmailAddress] [Required] public string Email { get; set; }
 
+        [ForeignKey(nameof(ApplicationUser))]
+        public string? ApplicationUserId { get; set; }
+        public Models.Users? ApplicationUser { get; set; }
+
         //relation//
         public  ICollection<Contract> Contracts { get; set; }
         public  ICollection<TenantIdentification> TenantIdentifications { get; set; }

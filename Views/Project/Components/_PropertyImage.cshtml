@@ -1,0 +1,11 @@
+@model HossamFullAuth.ViewModels.Project.ViewProjectViewModel
+<div class="relative h-full w-full overflow-hidden">
+    <div class="absolute inset-0 [&>div]:min-h-0">
+        @await Html.PartialAsync("~/Views/Project/Components/_PropertyPlaceholder.cshtml", Model.Name)
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.ImagePath))
+    {
+        <img src="@Url.Action("Image", "Project", new { id = Model.Id })" alt="@Model.Name" loading="lazy"
+             class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+    }
+</div>

@@ -6,7 +6,7 @@
 
 <section class="border-b border-slate-100 pb-8" aria-labelledby="owner-basic-title">
     <div class="mb-5">
-        <h2 id="owner-basic-title" class="text-base font-bold text-[#0B2545]">Basic Information</h2>
+        <h2 id="owner-basic-title" class="text-base font-bold text-navy-900">Basic Information</h2>
         <p class="mt-1 text-sm text-slate-500">The owner name and registered tax reference.</p>
     </div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -25,7 +25,7 @@
 
 <section class="border-b border-slate-100 py-8" aria-labelledby="owner-contact-title">
     <div class="mb-5">
-        <h2 id="owner-contact-title" class="text-base font-bold text-[#0B2545]">Contact Information</h2>
+        <h2 id="owner-contact-title" class="text-base font-bold text-navy-900">Contact Information</h2>
         <p class="mt-1 text-sm text-slate-500">Primary and office contact numbers for this owner.</p>
     </div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -44,7 +44,7 @@
 
 <section class="border-b border-slate-100 py-8" aria-labelledby="owner-address-title">
     <div class="mb-5">
-        <h2 id="owner-address-title" class="text-base font-bold text-[#0B2545]">Address</h2>
+        <h2 id="owner-address-title" class="text-base font-bold text-navy-900">Address</h2>
         <p class="mt-1 text-sm text-slate-500">The owner’s registered or correspondence address.</p>
     </div>
     <div class="form-field">
@@ -56,12 +56,12 @@
 
 <section class="border-b border-slate-100 py-8" aria-labelledby="owner-portal-title">
     <div class="mb-5">
-        <h2 id="owner-portal-title" class="text-base font-bold text-[#0B2545]">Owner Portal Access</h2>
+        <h2 id="owner-portal-title" class="text-base font-bold text-navy-900">Owner Portal Access</h2>
         <p class="mt-1 text-sm text-slate-500">Allow this owner to securely access and track their real estate portfolio.</p>
     </div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2 md:items-end">
         <div class="form-field">
-            <label asp-for="PortalEmail" class="form-label">Portal Email</label>
+            <label asp-for="PortalEmail" class="form-label">Portal Email <span data-portal-email-required class="form-required hidden">*</span><span data-portal-email-optional class="text-xs font-normal text-slate-400">(optional)</span></label>
             <input asp-for="PortalEmail" type="email" autocomplete="email" class="input" placeholder="owner@example.com" />
             <span asp-validation-for="PortalEmail" class="form-error"></span>
             <p class="form-hint">When portal access is enabled, this becomes the Identity login email and a secure activation link is generated after saving.</p>

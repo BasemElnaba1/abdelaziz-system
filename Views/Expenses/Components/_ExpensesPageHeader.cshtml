@@ -1,0 +1,5 @@
+@using HossamFullAuth.ViewModels.Dashboard
+@{
+    var navigation = DashboardNavigation.CreateShell(User.Identity?.Name, "Expenses");
+}
+@await Html.PartialAsync("~/Views/Dashboard/Components/_DashboardHeader.cshtml", navigation)

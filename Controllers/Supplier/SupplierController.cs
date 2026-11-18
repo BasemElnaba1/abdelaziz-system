@@ -1,89 +1,124 @@
-﻿using HossamFullAuth .Services.Supplier;
-using HossamFullAuth .Services.SupplierService;
-using HossamFullAuth .Services.TypeOfService;
-using HossamFullAuth .ViewModels.Supplier;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Web;
+using HossamFullAuth.Security;
+using HossamFullAuth.Services.Supplier;
+using HossamFullAuth.ViewModels.Supplier;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
-namespace HossamFullAuth .Controllers.Supplier
+namespace HossamFullAuth.Controllers.Supplier;
+
+[Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+public sealed class SupplierController(ISupplierManagerServices suppliers) : Controller
 {
-    public class SupplierController : Controller
+    [HttpGet]
+    public async Task<IActionResult> Index(string? search, int? serviceTypeId, CancellationToken cancellationToken) =>
+        View(await suppliers.GetIndexAsync(search, serviceTypeId, cancellationToken));
+
+    [HttpGet]
+    public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
-        private readonly ISupplierManagerServices supplierServices;
-        private readonly ITypeOfServiceManagerService typeOfService;
-        private readonly ISupplierServiceManagerService SupplierServiceManagerService;
+        var model = new CreateSupplierViewModel { ServiceOptions = await suppliers.GetServiceOptionsAsync(cancellationToken) };
+        return IsModalRequest() ? PartialView("Components/_SupplierCreateModalForm", model) : View(model);
+    }
 
+    private bool IsModalRequest() =>
+        string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
 
-        public SupplierController()
-        {
-            supplierServices = new SupplierManagerServices();
-            typeOfService = new TypeOfServiceManagerService();
-            SupplierServiceManagerService = new SupplierServiceManagerService();
-        }
-        // GET: Supplier
-        //[Authorize]
-        [HttpGet]
-        public ActionResult Index()
-        {
-            return View(supplierServices.GetAllSuppliers());
-        }
+    private IActionResult CreateForm(CreateSupplierViewModel model)
+    {
+        if (!IsModalRequest()) return View("Create", model);
+        Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+        return PartialView("Components/_SupplierCreateModalForm", model);
+    }
 
-        [HttpGet]
-        public ActionResult Create()
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CreateSupplierViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
         {
-            var listTypeOfServices = typeOfService.GetAllTypeOfService();
-            ViewBag.listOfServices = new SelectList(listTypeOfServices, "Id", "Name", 1);
-            return View();
+            model.ServiceOptions = await suppliers.GetServiceOptionsAsync(cancellationToken);
+            return CreateForm(model);
         }
 
-        [HttpPost]
-        public void Create(CreateSupplierViewModel supplier)
+        var result = await suppliers.CreateAsync(model, cancellationToken);
+        if (!result.Succeeded)
         {
-            
-                var x = supplierServices.CreateNew(supplier);
-
-                foreach (var item in supplier.SupplierServices)
-                {
-                    item.SupplierId = x.Id;
-                }
-
-                SupplierServiceManagerService.CreateList(supplier.SupplierServices.ToList());
-
-            //return RedirectToAction("index");
+            ModelState.AddModelError(string.Empty, result.Error!);
+            model.ServiceOptions = await suppliers.GetServiceOptionsAsync(cancellationToken);
+            return CreateForm(model);
         }
 
-        [HttpGet]
-        public ActionResult Edit(int id)
+        if (IsModalRequest()) return Json(new { supplierId = result.SupplierId, supplierName = model.Name.Trim() });
+        TempData["SuccessMessage"] = "Supplier created successfully.";
+        return RedirectToAction(nameof(Details), new { id = result.SupplierId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(
+        int id,
+        DateTime? fromDate,
+        DateTime? toDate,
+        CancellationToken cancellationToken)
+    {
+        if (fromDate.HasValue != toDate.HasValue)
+            ModelState.AddModelError(string.Empty, "Enter both From Date and To Date, or leave both empty.");
+        else if (fromDate.HasValue && fromDate.Value.Date > toDate!.Value.Date)
+            ModelState.AddModelError(string.Empty, "From Date must be on or before To Date.");
+
+        var model = await suppliers.GetDetailsAsync(id, fromDate, toDate, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
+    {
+        var model = await suppliers.GetEditAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, EditSupplierViewModel model, CancellationToken cancellationToken)
+    {
+        if (id != model.Id) return BadRequest();
+        if (!ModelState.IsValid)
         {
-            var listTypeOfServices = typeOfService.GetAllTypeOfService();
-            ViewBag.listOfServices = new SelectList(listTypeOfServices, "Id", "Name", 1);
-            return View(supplierServices.Get(id));
-
+            model.ServiceOptions = await suppliers.GetServiceOptionsAsync(cancellationToken);
+            return View(model);
         }
-        [HttpPost]
-        public void Edit(EditSupplierViewModel supplier)
+
+        var result = await suppliers.EditAsync(model, cancellationToken);
+        if (!result.Succeeded)
         {
-
-            SupplierServiceManagerService.DeleteListForSupplier(supplier.Id);
-            SupplierServiceManagerService.CreateList(supplier.SupplierServices.ToList());
-            supplierServices.Edit(supplier);
-
-            //return RedirectToAction("index");
+            if (result.Error == "Supplier was not found.") return NotFound();
+            ModelState.AddModelError(string.Empty, result.Error!);
+            model.ServiceOptions = await suppliers.GetServiceOptionsAsync(cancellationToken);
+            return View(model);
         }
 
-        public ActionResult Details(int id)
+        TempData["SuccessMessage"] = "Supplier updated successfully.";
+        return RedirectToAction(nameof(Details), new { id = model.Id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        var model = await suppliers.GetDetailsAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost, ActionName(nameof(Delete))]
+    [ValidateAntiForgeryToken]
+    public IActionResult DeleteConfirmed(int id)
+    {
+        var result = suppliers.Delete(id);
+        if (!result.Succeeded)
         {
-            return View(supplierServices.Get(id));
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id });
         }
 
-        [HttpGet]
-        public ActionResult Delete(int id)
-        {
-            SupplierServiceManagerService.DeleteListForSupplier(id);
-            supplierServices.Delete(id);
-            return RedirectToAction("Index");
-        }
+        TempData["SuccessMessage"] = "Supplier deleted successfully.";
+        return RedirectToAction(nameof(Index));
     }
 }

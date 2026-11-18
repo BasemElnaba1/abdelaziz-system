@@ -9,6 +9,9 @@ public sealed record DashboardPageViewModel(
     DashboardOccupancyModel Occupancy,
     IReadOnlyList<DashboardRevenuePointModel> Revenue,
     IReadOnlyList<DashboardActivityModel> RecentActivity,
+    DashboardExpenseSummaryModel ExpenseSummary,
+    DashboardExpenseTrendModel ExpenseTrend,
+    IReadOnlyList<DashboardRecentExpenseModel> RecentExpenses,
     string? UserSubtitle = null,
     string? WelcomeSubtitle = null);
 
@@ -32,9 +35,59 @@ public sealed record DashboardOccupancyModel(
     string Title = "Property Occupancy",
     string Subtitle = "Current unit distribution",
     string Controller = "Unit",
-    string Action = "Index");
+    string Action = "Index",
+    decimal Expenses = 0m);
 
 public sealed record DashboardRevenuePointModel(string Month, int Value, string Amount, decimal RawAmount);
+
+public sealed record DashboardExpenseSummaryModel(
+    decimal TotalExpenses,
+    decimal ExpensesThisMonth,
+    decimal PendingExpenses,
+    int RecordCount);
+
+public sealed record DashboardExpenseTrendPointModel(
+    string Month,
+    decimal Revenue,
+    decimal Expenses,
+    int RevenueValue,
+    int ExpenseValue);
+
+public enum DashboardTrendPeriod
+{
+    FiveYears,
+    Year,
+    Month,
+    Week,
+    Day
+}
+
+public sealed record DashboardExpenseTrendModel(
+    DashboardTrendPeriod Period,
+    IReadOnlyList<DashboardExpenseTrendPointModel> Points)
+{
+    public string PeriodLabel => Period switch
+    {
+        DashboardTrendPeriod.FiveYears => "Last 5 years",
+        DashboardTrendPeriod.Year => "This year",
+        DashboardTrendPeriod.Month => "This month",
+        DashboardTrendPeriod.Week => "This week",
+        DashboardTrendPeriod.Day => "Today",
+        _ => "Custom"
+    };
+}
+
+public sealed record DashboardRecentExpenseModel(
+    int Id,
+    string Description,
+    string Supplier,
+    string RelatedRecord,
+    string RelatedRecordType,
+    string Amount,
+    string Date,
+    string Status,
+    string StatusVariant,
+    string PaymentMethod);
 
 public sealed record DashboardRevenueChartModel(
     IReadOnlyList<DashboardRevenuePointModel> Points,
@@ -92,9 +145,13 @@ public static class DashboardNavigation
         new NavLinkItem { Label = "Units", Controller = "Unit", Action = "Index", IsActive = activeController == "Unit" },
         new NavLinkItem { Label = "Owners", Controller = "Owner", Action = "Index", IsActive = activeController == "Owner" },
         new NavLinkItem { Label = "Tenants", Controller = "Tenant", Action = "Index", IsActive = activeController == "Tenant" },
+        new NavLinkItem { Label = "Suppliers", Controller = "Supplier", Action = "Index", IsActive = activeController == "Supplier" },
+        new NavLinkItem { Label = "Supplier Contracts", Controller = "SupplierContract", Action = "Index", IsActive = activeController == "SupplierContract" },
+        new NavLinkItem { Label = "Expenses", Controller = "Expenses", Action = "Index", IsActive = activeController == "Expenses" },
         new NavLinkItem { Label = "Contracts", Controller = "Contract", Action = "Index", IsActive = activeController == "Contract" },
         new NavLinkItem { Label = "Payments", Controller = "Payment", Action = "Index", IsActive = activeController == "Payment" },
         new NavLinkItem { Label = "Cheques", Controller = "Cheque", Action = "Index", IsActive = activeController == "Cheque" },
+        new NavLinkItem { Label = "Bank Accounts", Controller = "BankAccount", Action = "Index", IsActive = activeController == "BankAccount" },
         new NavLinkItem { Label = "Reports", Controller = "Report", Action = "Index", IsActive = activeController == "Report" }
     ];
 
@@ -104,6 +161,9 @@ public static class DashboardNavigation
         [],
         new DashboardOccupancyModel(0, 0, 0, 0),
         [],
+        [],
+        new DashboardExpenseSummaryModel(0, 0, 0, 0),
+        new DashboardExpenseTrendModel(DashboardTrendPeriod.Year, []),
         []);
 
     public static DashboardPageViewModel CreateOwnerShell(
@@ -120,16 +180,17 @@ public static class DashboardNavigation
             },
             new NavLinkItem
             {
-                Label = "My Projects",
                 Controller = "OwnerDashboard",
                 Action = "Index",
-                Fragment = "my-projects",
                 IsActive = projectsActive
             }
         ],
         [],
         new DashboardOccupancyModel(0, 0, 0, 0),
         [],
+        [],
+        new DashboardExpenseSummaryModel(0, 0, 0, 0),
+        new DashboardExpenseTrendModel(DashboardTrendPeriod.Year, []),
         [],
         "Owner",
         "Here’s an overview of your real estate portfolio.");

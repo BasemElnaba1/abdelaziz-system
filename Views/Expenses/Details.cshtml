@@ -1,0 +1,89 @@
+@using HossamFullAuth.ViewModels.Expenses
+@model ExpenseDetailsViewModel
+@{
+    ViewData["Title"] = Model.ExpenseReference;
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("Components/_ExpensesPageHeader")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        @if (TempData["SuccessMessage"] is string successMessage) { <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">@successMessage</div> }
+        @if (TempData["ErrorMessage"] is string errorMessage) { <div class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">@errorMessage</div> }
+        @await Html.PartialAsync("Components/_ExpenseBreadcrumbs", Model)
+        <section class="card p-6 shadow-[0_8px_24px_rgba(15,23,42,0.04)] lg:p-8">
+            <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"><div><div class="flex flex-wrap items-center gap-2"><h1 class="text-3xl font-bold text-navy-900">@Model.ExpenseReference</h1><span class="badge  @(Model.IsPaid ? "bg-emerald-50 text-emerald-700" : Model.IsPending ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")">@Model.StatusLabel</span>@if (Model.SourceArchived) { <span class="badge bg-slate-100 text-slate-600">Archived Source</span> }</div><p class="mt-2 text-sm text-slate-500">Source @Model.SourceReference · @(Model.SourceType == ExpenseSourceType.SupplierContract ? "Supplier Contract" : "Request")</p></div><p class="text-3xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Amount)</p></div>
+        </section>
+
+        <section class="mt-4 card p-5" aria-label="Payment details">
+            <h2 class="font-bold text-navy-900">Payment Details</h2>
+            <dl class="mt-3 grid gap-4 sm:grid-cols-2">
+                <div><dt>Due Date</dt><dd>@(Model.DueDate?.ToString("dd MMM yyyy") ?? "—")</dd></div>
+                <div><dt>Bank Name</dt><dd>@(Model.BankName ?? "—")</dd></div>
+                <div><dt>Bank Account Number</dt><dd>@(Model.BankAccountNumber ?? "—")</dd></div>
+                <div><dt>Cheque Number</dt><dd>@(Model.ChequeNumber ?? "—")</dd></div>
+            </dl>
+        </section>
+        <nav class="mt-4 flex flex-wrap gap-2 card p-4" aria-label="Related records">
+            @if (Model.CanOpenSupplier) { <a asp-controller="Supplier" asp-action="Details" asp-route-id="@Model.SupplierId" class="btn btn-ghost btn-sm no-underline">View Supplier</a> }
+            @if (Model.SourceType == ExpenseSourceType.SupplierContract && Model.CanOpenSource) { <a asp-controller="SupplierContract" asp-action="Details" asp-route-id="@Model.SourceId" asp-fragment="contract-expenses" class="btn btn-ghost btn-sm no-underline">View Supplier Contract</a> }
+            else if (Model.SourceType == ExpenseSourceType.Request && Model.CanOpenSource) { <a asp-controller="RequestQueue" asp-action="Review" asp-route-id="@Model.SourceId" class="btn btn-ghost btn-sm no-underline">View Request · @Model.SourceReference</a> }
+            @if (Model.UnitId.HasValue && Model.CanOpenUnit) { <a asp-controller="Unit" asp-action="Get" asp-route-id="@Model.UnitId" class="btn btn-ghost btn-sm no-underline">View Unit</a><a asp-controller="Report" asp-action="Unit" asp-route-id="@Model.UnitId" class="btn btn-ghost btn-sm no-underline">Unit Financial History</a> }
+            @if (Model.CanOpenProject) { <a asp-controller="Project" asp-action="Get" asp-route-id="@Model.ProjectId" class="btn btn-ghost btn-sm no-underline">View Property</a> }
+            <a asp-controller="Expenses" asp-action="Index" class="btn btn-ghost btn-sm no-underline">All Expenses</a>
+        </nav>
+
+        @if (Model.SourceType == ExpenseSourceType.Request)
+        {
+            <div class="mt-4 card p-4 text-sm">
+                <span class="text-slate-500">Request tenant:</span>
+                @if (Model.CanOpenTenant) { <a asp-controller="Tenant" asp-action="Get" asp-route-id="@Model.TenantId" class="text-blue-700">@Model.TenantName</a> } else { <span>@Model.TenantName</span> }
+                @if (Model.AssignedSupplierContractId.HasValue) { <a asp-controller="SupplierContract" asp-action="Details" asp-route-id="@Model.AssignedSupplierContractId" class="ml-4 text-blue-700">Assigned supplier contract SC-@Model.AssignedSupplierContractId</a> }
+                <p class="mt-1 text-xs text-slate-500">Tenant context does not assign payment liability.</p>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="mt-4 whitespace-pre-wrap text-sm text-slate-600">Notes: @Model.Notes</p> }
+        @if (Model.IsPaid && Model.PaymentDate.HasValue) { <p class="mt-4 text-sm text-slate-600">Payment date: @Model.PaymentDate.Value.ToString("dd MMM yyyy")</p> }
+        <section class="mt-4 flex flex-wrap justify-end gap-3" aria-label="Expense actions">
+            @if (Model.IsPaymentReversed)
+            {
+                <div class="mr-auto rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"><p class="text-sm font-bold text-slate-800">@Model.StatusLabel</p><p class="mt-1 text-sm text-slate-600">This Expense has immutable Bank Account posting history. Its historical financial facts are read-only.</p></div>
+            }
+            else if (Model.IsPending && !Model.SourceArchived)
+            {
+                @if (Model.Amount <= 0m)
+                {
+                    <div class="mr-auto"><p class="text-sm font-semibold text-slate-700">Next step</p><p class="mt-1 text-sm text-slate-500">Enter the actual amount, date, and description before payment.</p></div>
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Enter Expense Details</a>
+                }
+                else
+                {
+                    <div class="mr-auto"><p class="text-sm font-semibold text-slate-700">Ready for payment</p><p class="mt-1 text-sm text-slate-500">Review the details, then pay this expense from the property’s assigned bank account.</p></div>
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Edit Expense</a>
+                    <a asp-action="Pay" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Pay Expense</a>
+                }
+            }
+            else if (Model.IsPaid)
+            {
+                <span class="inline-flex min-h-10 items-center rounded-xl bg-emerald-50 px-4 text-sm font-bold text-emerald-700">Paid</span>
+                <a asp-action="ReversePayment" asp-route-id="@Model.Id" class="btn btn-outline text-red-600 no-underline hover:bg-red-50">Reverse Payment</a>
+            }
+            else if (Model.RequiresLegacyReversalReview)
+            {
+                <div class="mr-auto rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"><p class="text-sm font-bold text-amber-900">Requires Review</p><p class="mt-1 text-sm text-amber-800">This historical Expense does not have confirmed Bank Account posting evidence and cannot be edited, paid, or reversed through the current workflow.</p></div>
+            }
+        </section>
+
+        <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <section class="card p-6"><h2 class="text-lg font-bold text-navy-900">Expense Information</h2><dl class="mt-5 grid grid-cols-1 gap-5 text-sm sm:grid-cols-2"><div><dt class="text-slate-400">Amount</dt><dd class="mt-1 font-semibold text-slate-700">@FinancialUiPresentation.Aed(Model.Amount)</dd></div><div><dt class="text-slate-400">Expense Date</dt><dd class="mt-1 font-semibold text-slate-700">@Model.Date.ToString("dd MMM yyyy")</dd></div><div><dt class="text-slate-400">Status</dt><dd class="mt-1 font-semibold @(Model.IsPaid ? "text-emerald-700" : Model.IsPending ? "text-amber-700" : "text-slate-700")">@Model.StatusLabel</dd></div>@if (Model.IsPaid) { <div><dt class="text-slate-400">Bank Account</dt><dd class="mt-1 font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(Model.BankAccountName) ? "Account unavailable" : Model.BankAccountName)</dd></div> }<div class="sm:col-span-2"><dt class="text-slate-400">Description</dt><dd class="mt-1 leading-6 text-slate-700">@(string.IsNullOrWhiteSpace(Model.Description) ? "No description recorded." : Model.Description)</dd></div></dl></section>
+
+            <section class="card p-6"><h2 class="text-lg font-bold text-navy-900">Supplier Information</h2><div class="mt-5">@if (Model.CanOpenSupplier) { <a asp-controller="Supplier" asp-action="Details" asp-route-id="@Model.SupplierId" class="text-lg font-bold text-blue-700 no-underline hover:underline">@Model.SupplierName</a> } else { <p class="text-lg font-bold text-slate-700">@Model.SupplierName</p> }<p class="mt-2 text-sm font-semibold text-slate-500">@Model.ServiceName</p><div class="mt-4 space-y-1 text-sm text-slate-500"><p>@Model.SupplierPhone</p>@if (!string.IsNullOrWhiteSpace(Model.SupplierPhone2)) { <p>@Model.SupplierPhone2</p> }@if (!string.IsNullOrWhiteSpace(Model.SupplierEmail)) { <a href="mailto:@Model.SupplierEmail" class="text-blue-700">@Model.SupplierEmail</a> }</div></div></section>
+        </div>
+
+        <section class="mt-6 card p-6 lg:p-8"><div class="flex flex-wrap items-start justify-between gap-4"><div><h2 class="text-lg font-bold text-navy-900">Source Information</h2><p class="mt-1 text-sm text-slate-500">The agreement and source context are separate from the actual Expense amount.</p></div>@if (Model.SourceType == ExpenseSourceType.SupplierContract && Model.CanOpenSource) { <a asp-controller="SupplierContract" asp-action="Details" asp-route-id="@Model.SourceId" asp-fragment="contract-expenses" class="btn btn-outline btn-sm no-underline">@(Model.SourceArchived ? "View Archived Contract" : "View Supplier Contract")</a> } else if (Model.SourceType == ExpenseSourceType.Request) { <span class="text-sm font-semibold text-slate-500">Request · @Model.SourceReference</span> }</div><dl class="mt-6 grid grid-cols-1 gap-5 text-sm sm:grid-cols-2 lg:grid-cols-4"><div><dt class="text-slate-400">Reference</dt><dd class="mt-1 font-semibold text-slate-700">@Model.SourceReference</dd></div><div><dt class="text-slate-400">Source</dt><dd class="mt-1 font-semibold text-slate-700">@(Model.SourceType == ExpenseSourceType.SupplierContract ? "Supplier Contract" : "Request")</dd></div><div><dt class="text-slate-400">Property</dt><dd class="mt-1">@if (Model.CanOpenProject) { <a asp-controller="Project" asp-action="Get" asp-route-id="@Model.ProjectId" class="font-semibold text-blue-700 no-underline hover:underline">@Model.ProjectName</a> } else { <span class="font-semibold text-slate-700">@Model.ProjectName</span> }</dd></div><div><dt class="text-slate-400">Scope</dt><dd class="mt-1">@if (Model.UnitId.HasValue && Model.CanOpenUnit) { <a asp-controller="Unit" asp-action="Get" asp-route-id="@Model.UnitId" class="font-semibold text-blue-700 no-underline hover:underline">@Model.Scope</a> } else { <span class="font-semibold text-slate-700">@Model.Scope</span> }</dd></div>
+                @if (Model.SourceType == ExpenseSourceType.SupplierContract) { <div><dt class="text-slate-400">Contract Start</dt><dd class="mt-1 font-semibold text-slate-700">@Model.ContractStartDate?.ToString("dd MMM yyyy")</dd></div><div><dt class="text-slate-400">Contract End</dt><dd class="mt-1 font-semibold text-slate-700">@Model.ContractEndDate?.ToString("dd MMM yyyy")</dd></div><div><dt class="text-slate-400">Agreement Value</dt><dd class="mt-1 font-semibold text-slate-700">@(Model.AgreementValue.HasValue ? FinancialUiPresentation.Aed(Model.AgreementValue.Value) : "—")</dd><p class="mt-1 text-xs text-slate-400">Informational only; not the Expense amount.</p></div> }
+                else { <div><dt class="text-slate-400">Request Date</dt><dd class="mt-1 font-semibold text-slate-700">@Model.RequestDate?.ToString("dd MMM yyyy")</dd></div><div class="sm:col-span-2"><dt class="text-slate-400">Request Description</dt><dd class="mt-1 text-slate-700">@(string.IsNullOrWhiteSpace(Model.RequestDescription) ? "No request description recorded." : Model.RequestDescription)</dd></div> }
+            </dl></section>
+
+        <section class="mt-6 card p-6 lg:p-8"><h2 class="text-lg font-bold text-navy-900">Attachments</h2><div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2"><div class="rounded-xl border border-slate-200 p-4"><p class="font-semibold text-slate-700">Receipt</p>@if (Model.HasReceipt) { <a asp-action="DownloadAttachment" asp-route-id="@Model.Id" asp-route-attachmentType="receipt" class="btn btn-outline btn-sm mt-4 no-underline">Download Receipt</a> } else { <p class="mt-3 text-sm text-slate-500">No receipt attached.</p> }</div><div class="rounded-xl border border-slate-200 p-4"><p class="font-semibold text-slate-700">Approval</p>@if (Model.HasApproval) { <a asp-action="DownloadAttachment" asp-route-id="@Model.Id" asp-route-attachmentType="approval" class="btn btn-outline btn-sm mt-4 no-underline">Download Approval</a> } else { <p class="mt-3 text-sm text-slate-500">No approval attached.</p> }</div></div></section>
+    </div>
+</main>

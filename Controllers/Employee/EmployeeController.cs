@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HossamFullAuth .Controllers.Employee
 {
+    // Legacy MVC5 UI is incomplete; keep this module outside the active route surface.
+    [NonController]
+    [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
     public class EmployeeController : Controller
     {
         private readonly IEmployeeManagerService _EmployeeService;
@@ -44,7 +47,7 @@ namespace HossamFullAuth .Controllers.Employee
             return RedirectToAction("GetAll");
         }
 
-        [HttpGet]
+        [HttpPost]
         public ActionResult Delete(int id)
         {
             _EmployeeService.DeleteWithSalary(id);

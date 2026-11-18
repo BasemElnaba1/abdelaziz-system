@@ -1,0 +1,20 @@
+@model HossamFullAuth.ViewModels.SupplierPortal.SupplierGoodsModel
+@{ ViewData["Title"] = "Goods / Parts"; }
+<main class="app-container space-y-5 py-6">
+    <h1 class="text-3xl font-bold text-navy-900">Goods / Parts</h1>
+    <p class="text-sm text-slate-500">Manage your catalog. Changes apply to future reviews; submitted reviews keep their original parts. Enter the full goods and repair cost when reviewing a request.</p>
+    <section class="card p-5">
+        <h2 class="text-lg font-bold">@(Model.Input.Id == 0 ? "Add Good" : "Edit Good")</h2>
+        <form asp-action="SaveGood" method="post" class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div asp-validation-summary="All" class="text-red-700 sm:col-span-2"></div>
+            <input name="Id" type="hidden" value="@Model.Input.Id" />
+            <label class="form-field">Name<input name="Name" value="@Model.Input.Name" class="input" required maxlength="200" /></label>
+            <label class="form-field">Service Type<select name="TypeOfServiceId" class="select" required><option value="">Select a service</option>@foreach (var service in Model.Services) { <option value="@service.Value" selected="@(service.Value == Model.Input.TypeOfServiceId.ToString())">@service.Text</option> }</select></label>
+            <label class="flex items-center gap-2"><input name="IsActive" type="checkbox" value="true" checked="@Model.Input.IsActive" /> Active</label><input name="IsActive" type="hidden" value="false" />
+            <div class="flex gap-3"><button class="btn btn-primary">Save Good</button><a asp-action="Goods" class="btn btn-outline">New Good</a></div>
+        </form>
+    </section>
+    <section class="card overflow-x-auto"><table class="app-table w-full"><thead><tr><th>Name</th><th>Service</th><th>Status</th><th>Action</th></tr></thead><tbody>
+    @foreach (var good in Model.Goods) { <tr><td>@good.Name</td><td>@good.TypeOfService.Name</td><td><span class="badge @(good.IsActive ? "badge-green" : "badge-slate")">@(good.IsActive ? "Active" : "Inactive")</span></td><td><a asp-action="Goods" asp-route-id="@good.Id" class="btn btn-outline btn-sm">Edit</a></td></tr> }
+    </tbody></table>@if (Model.Goods.Count == 0) { <p class="p-5 text-sm text-slate-500">No goods yet. Add your first part above.</p> }</section>
+</main>

@@ -7,7 +7,9 @@ namespace HossamFullAuth.ViewModels.UI;
 /// </summary>
 public sealed class TopNavbarModel
 {
-    public string BrandTitle { get; init; } = string.Empty;
+    public const string BrandName = "RealState";
+
+    public string BrandTitle { get; init; } = BrandName;
 
     public string? BrandSubtitle { get; init; }
 

@@ -1,0 +1,24 @@
+@using HossamFullAuth.ViewModels.Account
+@model CreateBankAccountViewModel
+
+<div class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+    <div>
+        <h2 id="bank-account-modal-title" class="text-xl font-bold text-navy-900">Create Bank Account</h2>
+        <p class="mt-1 text-sm text-slate-500">Add an account without leaving the Property form.</p>
+    </div>
+    <button type="button" class="btn btn-ghost h-9 w-9 shrink-0 p-0 text-slate-500 hover:bg-slate-100" aria-label="Close" data-close-bank-account-modal>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+    </button>
+</div>
+<form asp-controller="BankAccount" asp-action="Create" method="post" onsubmit="return false;" data-bank-account-modal-form>
+    @Html.AntiForgeryToken()
+    <input asp-for="ProjectId" type="hidden" />
+    <input asp-for="Modal" type="hidden" value="true" />
+    <div class="max-h-[65vh] overflow-y-auto px-5 py-5 sm:px-6">
+        @await Html.PartialAsync("~/Views/BankAccount/Components/_BankAccountForm.cshtml", Model)
+    </div>
+    <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+        <button type="button" class="btn btn-outline" data-close-bank-account-modal>Cancel</button>
+        <button type="button" class="btn btn-primary" data-bank-account-modal-submit>Create Bank Account</button>
+    </div>
+</form>

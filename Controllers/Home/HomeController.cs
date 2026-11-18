@@ -9,32 +9,41 @@ using HossamFullAuth .Services.Salary;
 using HossamFullAuth .Services.SupplierContract;
 using HossamFullAuth .ViewModels.Expenses;
 using HossamFullAuth .Services.TaxPayment;
+using HossamFullAuth.Services.Email;
 
 namespace HossamFullAuth .Controllers.Home
 {
-    [Authorize]
-    public class HomeController : Controller
+    // Legacy operational dashboard retained for later workflow migration.
+    [NonController]
+    [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+    public class OperationsController : Controller
     {
         private readonly IContractManagerService _contractManagerService;
         private readonly IPaymentManagerService _paymentManagerService;
         private readonly ISupplierContractManagerService _supplierManagerService;
         private readonly IExpensesManagerServices _expensesManagerService;
+        private readonly IExpenseOperationsService _expenseOperationsService;
         private readonly ISalaryManagerService _salaryManagerService;
         private readonly ITaxPaymentManagerService _taxPaymentManagerService;
-        public HomeController(
+        private readonly IEmailService _emailService;
+        public OperationsController(
             IContractManagerService contractManagerService,
             IPaymentManagerService paymentManagerService,
             ISupplierContractManagerService supplierManagerService,
             IExpensesManagerServices expensesManagerService,
+            IExpenseOperationsService expenseOperationsService,
             ISalaryManagerService salaryManagerService,
-            ITaxPaymentManagerService taxPaymentManagerService)
+            ITaxPaymentManagerService taxPaymentManagerService,
+            IEmailService emailService)
         {
             _contractManagerService = contractManagerService;
             _paymentManagerService = paymentManagerService;
             _supplierManagerService = supplierManagerService;
             _expensesManagerService = expensesManagerService;
+            _expenseOperationsService = expenseOperationsService;
             _salaryManagerService = salaryManagerService;
             _taxPaymentManagerService = taxPaymentManagerService;
+            _emailService = emailService;
         }
 
         [HttpGet]
@@ -49,7 +58,7 @@ namespace HossamFullAuth .Controllers.Home
 
         #region Emails
 
-        [HttpGet]
+        [HttpPost]
         public ActionResult SendNumberOne(int id, decimal amount)
         {
             return Json(_contractManagerService.SendRenewalNotice(
@@ -58,7 +67,7 @@ namespace HossamFullAuth .Controllers.Home
                 Server.MapPath("~/Files/Emails/1.txt")));
         }
 
-        [HttpGet]
+        [HttpPost]
         public ActionResult SendNumberTwo(int id, string evacuation, DateTime date)
         {
             return Json(_contractManagerService.SendEvacuationNotice(
@@ -68,15 +77,15 @@ namespace HossamFullAuth .Controllers.Home
                 Server.MapPath("~/Files/Emails/2.txt")));
         }
 
-        [HttpGet]
+        [HttpPost]
         public bool TestEmail()
         {
             //https://accounts.google.com/DisplayUnlockCaptcha
             //https://g.co/allowaccess
-            return MailService.SendMail("abanob.samir1240@gmail.com", "Test", "Check If Ready");
+            return _emailService.Send("abanob.samir1240@gmail.com", "Test", "Check If Ready");
         }
 
-        [HttpGet]
+        [HttpPost]
         public ActionResult SendNumberThree(int id, string announcing)
         {
             return Json(_contractManagerService.SendAnnouncementNotice(
@@ -132,22 +141,17 @@ namespace HossamFullAuth .Controllers.Home
         }
 
         [HttpPost]
-        public ActionResult ClearExpenses(ClearExpensesViewModel model)
+        public ActionResult ClearExpenses(ClearExpenseOperationViewModel model)
         {
+            var result = _expenseOperationsService.Clear(model);
+            if (!result.Succeeded)
+                return BadRequest(result.Error);
 
-            var result = _expensesManagerService.ClearExpensesAndResolveDestination(
-                model,
-                Server.MapPath("~/Attachments/Expenses"));
-
-            if (result.ReturnToHome)
-            {
-                return RedirectToAction(actionName: "ExpensesToPay");
-            }
-
+            var type = result.SourceType == ExpenseSourceType.SupplierContract ? "contract" : "request";
             return RedirectToAction(
                 actionName: "GetExpensesForContractOrRequest",
                 controllerName: "Expenses",
-                routeValues: new {id = result.RelatedId, type = result.RelatedType});
+                routeValues: new { id = result.SourceId, type });
         }
 
         public ActionResult TaxesMustPay()

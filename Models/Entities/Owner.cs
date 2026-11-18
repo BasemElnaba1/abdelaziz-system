@@ -22,7 +22,6 @@ namespace HossamFullAuth.Models.Entities
         public ICollection<Project> Projects { get; set; }
         public ICollection<ProjectOwner> ProjectOwners { get; set; }
         public ICollection<Tax> Taxes { get; set; }
-        public ICollection<BankAccounts> BankAccounts { get; set; }
 
 
         public Owner()
@@ -31,7 +30,6 @@ namespace HossamFullAuth.Models.Entities
             Projects = new HashSet<Project>();
             ProjectOwners = new HashSet<ProjectOwner>();
             Taxes = new HashSet<Tax>();
-            BankAccounts = new HashSet<BankAccounts>();
         }
     }
 }

@@ -4,5 +4,14 @@ namespace HossamFullAuth.Services.Dashboard;
 
 public interface IDashboardManagerService
 {
-    DashboardPageViewModel GetDashboard(string displayName, DateTime asOfDate);
+    Task<DashboardPageViewModel> GetDashboardAsync(
+        string displayName,
+        DateTime asOfDate,
+        DashboardTrendPeriod trendPeriod = DashboardTrendPeriod.Year,
+        CancellationToken cancellationToken = default);
+
+    Task<DashboardExpenseTrendModel> GetExpenseTrendAsync(
+        DateTime asOfDate,
+        DashboardTrendPeriod trendPeriod = DashboardTrendPeriod.Year,
+        CancellationToken cancellationToken = default);
 }

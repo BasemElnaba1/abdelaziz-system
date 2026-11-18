@@ -6,6 +6,13 @@ using System.Web;
 
 namespace HossamFullAuth.ViewModels.Expenses
 {
+    public sealed record ProjectExpenseAmountRow(
+        decimal Amount,
+        int? UnitId,
+        int? RequestSupplierId,
+        bool IsContract,
+        bool IsProjectRequest);
+
     public class ViewProjectExpensesReportViewModel
     {
         public int UnitId { get; set; }

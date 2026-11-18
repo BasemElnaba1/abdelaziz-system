@@ -1,0 +1,131 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.FinancialReconciliation
+@using HossamFullAuth.ViewModels.UI
+@model FinancialReconciliationIndexViewModel
+@{
+    ViewData["Title"] = "Financial Reconciliation";
+    ViewData["HideTopNavbar"] = true;
+    var filters = Model.Filters;
+    var advancedFiltersActive = ReconciliationFilterPresentation.HasAdvancedFilters(filters);
+    var activeFilters = ReconciliationFilterPresentation.ActiveFilters(Model);
+}
+@await Html.PartialAsync("~/Views/Dashboard/Components/_DashboardHeader.cshtml", Model.Navigation)
+@await Html.PartialAsync("~/Views/Shared/Components/Navigation/_ReconciliationWorkspaceNavigation.cshtml")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div>
+            <p class="text-sm font-semibold text-blue-700">Administration · Read-only</p>
+            <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Financial Reconciliation</h1>
+            <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Review Payment and Cheque records whose financial collection cannot be confirmed by the authoritative evaluator. This workspace does not change financial data.</p>
+        </div>
+
+        <section class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Reconciliation summary">
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Records Requiring Review</p><p class="mt-2 text-2xl font-bold text-navy-900">@Model.Summary.RecordsRequiringReview</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Amount Requiring Review</p><p class="mt-2 text-2xl font-bold text-amber-700">AED @Model.Summary.AmountRequiringReview.ToString("N2")</p><p class="mt-1 text-xs text-slate-400">Not a confirmed financial loss</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Legacy / Unknown</p><p class="mt-2 text-2xl font-bold text-navy-900">@Model.Summary.HistoricalOrUnknownRecords</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">V2 Inconsistent</p><p class="mt-2 text-2xl font-bold text-red-700">@Model.Summary.V2InconsistentRecords</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Cheque-related Reviews</p><p class="mt-2 text-2xl font-bold text-navy-900">@Model.Summary.ChequeRelatedReviews</p></div>
+        </section>
+
+        <form method="get" class="mt-6 card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-label="Reconciliation filters">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <label class="form-field sm:col-span-2 lg:col-span-3"><span>@ReconciliationFilterPresentation.SearchLabel</span><input class="input" type="search" name="Search" value="@filters.Search" placeholder="Search payment ID or reference, cheque number, tenant, or contract reference..." /></label>
+                <label class="form-field"><span>Project</span><select class="select" name="ProjectId"><option value="">All projects</option>@foreach (var item in Model.Projects) { <option value="@item.Id" selected="@(filters.ProjectId == item.Id ? "selected" : null)">@item.Label</option> }</select></label>
+                <label class="form-field"><span>Contract</span><select class="select" name="ContractId"><option value="">All contracts</option>@foreach (var item in Model.Contracts) { <option value="@item.Id" selected="@(filters.ContractId == item.Id ? "selected" : null)">@item.Label</option> }</select></label>
+                <label class="form-field"><span>Tenant</span><select class="select" name="TenantId"><option value="">All tenants</option>@foreach (var item in Model.Tenants) { <option value="@item.Id" selected="@(filters.TenantId == item.Id ? "selected" : null)">@item.Label</option> }</select></label>
+                <label class="form-field"><span>Payment Method</span><select class="select" name="PaymentMethod"><option value="">All methods</option>@foreach (var value in Enum.GetValues<TypeOfPayment>()) { <option value="@value" selected="@(filters.PaymentMethod == value ? "selected" : null)">@FinancialUiPresentation.PaymentMethod(value)</option> }</select></label>
+                <label class="form-field"><span>@ReconciliationFilterPresentation.DueFromLabel</span><input class="input" type="date" name="DueFrom" value="@filters.DueFrom?.ToString("yyyy-MM-dd")" /></label>
+                <label class="form-field"><span>@ReconciliationFilterPresentation.DueToLabel</span><input class="input" type="date" name="DueTo" value="@filters.DueTo?.ToString("yyyy-MM-dd")" /></label>
+            </div>
+            <details class="mt-5 rounded-xl border border-slate-200 bg-slate-50" open="@advancedFiltersActive">
+                <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-navy-900">Advanced Filters</summary>
+                <div class="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="form-field"><span>@ReconciliationFilterPresentation.PaymentStateLabel</span><select class="select" name="PaymentState"><option value="">All states</option>@foreach (var value in Enum.GetValues<State>()) { <option value="@value" selected="@(filters.PaymentState == value ? "selected" : null)">@ReconciliationFilterPresentation.PaymentState(value)</option> }</select></label>
+                    <label class="form-field"><span>@ReconciliationFilterPresentation.ChequeStatusLabel</span><select class="select" name="ChequeStatus"><option value="">All statuses</option>@foreach (var value in Enum.GetValues<ChequeStatus>()) { <option value="@value" selected="@(filters.ChequeStatus == value ? "selected" : null)">@FinancialUiPresentation.ChequeLabel(value)</option> }</select></label>
+                    <label class="form-field"><span>@ReconciliationFilterPresentation.PaymentOriginLabel</span><select class="select" name="Provenance"><option value="">All origins</option><option value="HistoricalOrUnknown" selected="@(filters.Provenance == ReconciliationProvenanceFilter.HistoricalOrUnknown ? "selected" : null)">@ReconciliationFilterPresentation.PaymentOrigin(ReconciliationProvenanceFilter.HistoricalOrUnknown)</option><option value="V2" selected="@(filters.Provenance == ReconciliationProvenanceFilter.V2 ? "selected" : null)">@ReconciliationFilterPresentation.PaymentOrigin(ReconciliationProvenanceFilter.V2)</option></select></label>
+                    <label class="form-field"><span>@ReconciliationFilterPresentation.ReviewReasonLabel</span><select class="select" name="ReasonCode"><option value="">All reasons</option>@foreach (var item in Model.Reasons) { <option value="@item.Code" selected="@(filters.ReasonCode == item.Code ? "selected" : null)">@item.Label</option> }</select></label>
+                    <label class="form-field"><span>@ReconciliationFilterPresentation.MinimumAmountLabel</span><input class="input" type="number" min="0" step="0.01" name="MinimumAmount" value="@filters.MinimumAmount" /></label>
+                    <label class="form-field"><span>@ReconciliationFilterPresentation.MaximumAmountLabel</span><input class="input" type="number" min="0" step="0.01" name="MaximumAmount" value="@filters.MaximumAmount" /></label>
+                </div>
+            </details>
+            <div class="mt-5 flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end"><a asp-action="@ReconciliationFilterPresentation.ResetAction" class="btn btn-outline no-underline">Reset Filters</a><button type="submit" class="btn btn-primary">Apply Filters</button></div>
+        </form>
+
+        @if (activeFilters.Count > 0)
+        {
+            <div class="mt-4 flex flex-wrap items-center gap-2" aria-label="Active filters">
+                <span class="text-xs font-semibold text-slate-500">Active filters:</span>
+                @foreach (var filter in activeFilters) { <span class="badge bg-slate-100 text-slate-700">@filter</span> }
+            </div>
+        }
+        <p class="mt-4 text-sm text-slate-500"><strong class="font-semibold text-slate-700">@Model.TotalRecords</strong> @(Model.TotalRecords == 1 ? "record requires" : "records require") review</p>
+
+        @if (Model.Records.Count == 0)
+        {
+            <section class="mt-6 card px-6 py-16 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-xl font-bold text-emerald-700">✓</span>
+                <h2 class="mt-5 text-lg font-bold text-navy-900">@(Model.HasFilters ? "No review records match the selected filters." : "No financial records currently require reconciliation review.")</h2>
+                <p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">This does not imply that all accounting balances are globally verified.</p>
+                @if (Model.HasFilters) { <a asp-action="Index" class="btn btn-outline mt-6 no-underline">Reset Filters</a> }
+            </section>
+        }
+        else
+        {
+            <section class="mt-6 overflow-hidden card">
+                @await Html.PartialAsync("~/Views/Shared/Components/UI/_ResponsiveTableHint.cshtml")
+                <div class="overflow-x-auto">
+                    <table class="app-table w-full min-w-240 text-left">
+                        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-6 py-4">Payment / Reference</th><th class="px-4 py-4">Tenant / Contract</th><th class="px-4 py-4">Project / Unit</th><th class="px-4 py-4">Amount / Method</th><th class="px-4 py-4">Financial Context</th><th class="px-4 py-4">Review Issue</th><th class="px-4 py-4">Case Status</th><th class="px-4 py-4">Recommended Next Step</th><th class="px-6 py-4 text-right">Actions</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">
+                        @foreach (var item in Model.Records)
+                        {
+                            var canCreateCase = ReconciliationQueuePresentation.CanCreateCase(item.Case);
+                            <tr class="align-top transition-colors hover:bg-slate-50">
+                                <td class="px-6 py-4"><a asp-controller="Payment" asp-action="GetPayment" asp-route-id="@item.PaymentId" class="font-bold text-blue-700 no-underline hover:underline">@item.PaymentReference</a><p class="mt-1 text-xs text-slate-500">Payment #@item.PaymentId</p></td>
+                                <td class="px-4 py-4 text-sm"><p class="font-semibold text-slate-700">@item.TenantName</p><a asp-controller="Contract" asp-action="Get" asp-route-id="@item.ContractId" class="mt-1 block text-blue-700 no-underline hover:underline">Contract @item.ContractReference</a></td>
+                                <td class="px-4 py-4 text-sm"><p class="font-semibold text-slate-700">@item.ProjectName</p><p class="mt-1 text-slate-500">Unit @item.UnitName</p></td>
+                                <td class="px-4 py-4 text-sm"><p class="font-bold text-slate-800">@FinancialUiPresentation.Aed(item.Amount)</p><p class="mt-1 font-semibold text-slate-600">@FinancialUiPresentation.PaymentMethod(item.PaymentMethod)</p><p class="mt-1 text-xs text-slate-400">Due @item.DueDate.ToString("dd MMM yyyy")</p></td>
+                                <td class="px-4 py-4 text-sm">
+                                    @if (item.PaymentMethod == TypeOfPayment.Cheque)
+                                    {
+                                        @if (!string.IsNullOrWhiteSpace(item.ChequeNumber))
+                                        {
+                                            <p class="font-semibold text-slate-700">Cheque #@item.ChequeNumber</p>
+                                            @if (item.ChequeStatus.HasValue) { <div class="mt-2">@await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", FinancialUiPresentation.Cheque(item.ChequeStatus.Value))</div> }
+                                        }
+                                        else
+                                        {
+                                            <p class="font-semibold text-amber-700">Cheque details unavailable</p>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <p class="text-xs text-slate-400">Recorded payment state</p>
+                                        <p class="mt-1 font-semibold text-slate-700">@ReconciliationFilterPresentation.PaymentState(item.PersistedPaymentState)</p>
+                                    }
+                                    <p class="mt-2 text-[11px] leading-5 text-slate-400">@if (item.PaymentMethod == TypeOfPayment.Cheque) { <span>Recorded: @ReconciliationFilterPresentation.PaymentState(item.PersistedPaymentState)<br /></span> }Settlement: @item.SettlementJournalState</p>
+                                </td>
+                                <td class="max-w-sm px-4 py-4"><span class="badge  @(item.ReviewGroup == ReconciliationReviewGroup.HistoricalReview ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700")">@ReconciliationQueuePresentation.ReviewGroup(item.ReviewGroup)</span><p class="mt-2 text-sm font-bold text-slate-800">@ReconciliationQueuePresentation.ReviewIssueTitle(item.ReasonCategory)</p><p class="mt-1 truncate-2 text-xs leading-5 text-slate-500" title="@item.ReviewReason">@item.ReviewReason</p></td>
+                                <td class="px-4 py-4 text-sm">
+                                    @if (item.Case != null)
+                                    {
+                                        <a asp-controller="FinancialReconciliationCase" asp-action="Details" asp-route-id="@item.Case.Id" class="inline-block no-underline">@await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", ReconciliationQueuePresentation.CaseStatus(item.Case))<span class="mt-2 block text-xs font-semibold text-blue-700">Case #@item.Case.Id</span></a>
+                                    }
+                                    else
+                                    {
+                                        @await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", ReconciliationQueuePresentation.CaseStatus(null))
+                                    }
+                                </td>
+                                <td class="max-w-sm px-4 py-4"><p class="truncate-2 text-sm leading-5 text-blue-900" title="@item.RecommendedNextStep">@item.RecommendedNextStep</p></td>
+                                <td class="px-6 py-4 text-right"><div class="flex flex-col items-end gap-2">@if (item.Case != null) { <a asp-controller="FinancialReconciliationCase" asp-action="Details" asp-route-id="@item.Case.Id" class="btn @(canCreateCase ? "btn-outline" : "btn-primary") btn-sm no-underline">View Case</a> }@if (canCreateCase) { <form asp-controller="FinancialReconciliationCase" asp-action="Create" asp-route-paymentId="@item.PaymentId" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-primary btn-sm">Create Case</button></form> }<a asp-action="Details" asp-route-id="@item.PaymentId" class="btn btn-outline btn-sm no-underline">View Details</a></div></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+            </section>
+        }
+    </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>

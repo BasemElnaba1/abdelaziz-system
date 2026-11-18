@@ -20,6 +20,12 @@ using Salaries = HossamFullAuth.Models.Entities.Salaries;
         List<Models.Entities.Salaries> ClearSalary(int EmpId, DateTime date);
 
         IEnumerable<Models.Entities.Salaries> RByDate(ViewModels.Expenses.CreateExpensesReportViewModel model);
+        IReadOnlyList<decimal> GetClearedAmountsForProject(
+            int projectId,
+            DateTime fromDate,
+            DateTime toDate);
+        IReadOnlyList<ViewModels.Expenses.ViewExpensesReportViewModel> GetClearedExpensesForProject(
+            ViewModels.Expenses.CreateProjectExpensesReportViewModel model);
 
 
     }

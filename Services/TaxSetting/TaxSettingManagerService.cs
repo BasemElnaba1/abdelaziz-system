@@ -42,7 +42,7 @@ namespace HossamFullAuth.Services.TaxSetting
         {
             if (_unitOfWork.TaxSettingsRepository.IsExist(id))
             {
-                _unitOfWork.TaxSettingsRepository.Remove(id);
+                _unitOfWork.TaxSettingsRepository.SoftDelete(id);
                 return _unitOfWork.CommitChanges() > 0;
             }
 

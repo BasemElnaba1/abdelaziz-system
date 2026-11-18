@@ -18,33 +18,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-                    },
-                    colors: {
-                        navy: {
-                            50: '#f0f4f9',
-                            100: '#dde7f2',
-                            200: '#bccfe4',
-                            300: '#93b1d1',
-                            400: '#648dbb',
-                            500: '#406aa0',
-                            600: '#2f548a',
-                            700: '#28466e',
-                            800: '#213858',
-                            900: '#182a42',
-                            950: '#0f1b2e',
-                        },
-                    },
-                },
-            },
-        };
-    </script>
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 
     <style>
         @@keyframes fadeIn {
@@ -58,44 +32,7 @@
         .animate-fade-in { animation: fadeIn 0.9s ease-out both; }
         .animate-fade-up { animation: fadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
 
-        @@keyframes pageTransitionLogo {
-            from { opacity: 0; transform: scale(0.94); }
-            to   { opacity: 1; transform: scale(1); }
-        }
-        @@keyframes pageTransitionLine {
-            from { opacity: 0; transform: scaleX(0); }
-            to   { opacity: 1; transform: scaleX(1); }
-        }
-        @@keyframes pageTransitionFadeOut {
-            from { opacity: 1; }
-            to   { opacity: 0; visibility: hidden; }
-        }
-        .page-transition {
-            position: fixed;
-            inset: 0;
-            z-index: 50;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background-color: #f8fafc;
-            pointer-events: none;
-            animation: pageTransitionFadeOut 0.4s ease-out 0.6s both;
-        }
-        .page-transition__logo {
-            animation: pageTransitionLogo 0.4s ease-out both;
-        }
-        .page-transition__line {
-            height: 3px;
-            width: 56px;
-            border-radius: 9999px;
-            background-color: #2f548a;
-            transform-origin: center;
-            animation: pageTransitionLine 0.3s ease-out 0.4s both;
-        }
         @@media (prefers-reduced-motion: reduce) {
-            .page-transition { display: none; }
-            .page-transition__logo,
-            .page-transition__line,
             .animate-fade-up { animation: none; }
         }
 
@@ -119,94 +56,112 @@
             box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
             background-color: #ffffff;
         }
+
+        .login-hero-image {
+            background-image: url('@Url.Content("~/images/login-building.jpg")');
+            background-position: 72% 62%;
+            background-size: cover;
+            opacity: .52;
+            transform: scale(1.015);
+        }
+        .login-hero-overlay {
+            background:
+                linear-gradient(180deg, rgba(11, 37, 69, .58) 0%, rgba(11, 37, 69, .30) 42%, rgba(7, 26, 51, .94) 100%),
+                linear-gradient(90deg, #0B2545 0%, rgba(11, 37, 69, .96) 38%, rgba(11, 37, 69, .72) 72%, rgba(11, 37, 69, .56) 100%);
+        }
+
+        @@media (min-width: 1024px) {
+            .login-hero-image {
+                background-position: 72% center;
+                opacity: .76;
+            }
+            .login-hero-overlay {
+                background:
+                    linear-gradient(180deg, rgba(11, 37, 69, .38) 0%, rgba(11, 37, 69, .18) 48%, rgba(7, 26, 51, .90) 100%),
+                    linear-gradient(90deg, #0B2545 0%, rgba(11, 37, 69, .98) 35%, rgba(11, 37, 69, .72) 68%, rgba(11, 37, 69, .42) 100%);
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
 
-    <div class="page-transition" id="pageTransition" aria-hidden="true">
-        <div class="flex flex-col items-center gap-5">
-            <img src="~/images/brand-logo.svg" alt="" class="page-transition__logo h-28 w-auto" />
-            <span class="page-transition__line"></span>
-        </div>
-    </div>
-
-    <main class="grid min-h-screen lg:grid-cols-2">
+    <main class="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
 
         <!-- ============ LEFT · HERO ============ -->
-        <section aria-label="EstatePro branding" class="group relative h-72 overflow-hidden sm:h-96 lg:h-screen">
-
-            <img
-                src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=1920&auto=format&fit=crop"
-                alt=""
-                aria-hidden="true"
-                class="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105" />
-
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-slate-900/10" aria-hidden="true"></div>
+        <section aria-label="EstatePro branding" class="relative overflow-hidden bg-navy-900 lg:min-h-screen">
+            <div class="login-hero-image hidden lg:block absolute inset-0" aria-hidden="true"></div>
+            <div class="login-hero-overlay hidden lg:block absolute inset-0" aria-hidden="true"></div>
+            <div class="hidden lg:block absolute h-96 w-96 rounded-full" style="top:-8rem;right:-6rem;background:rgba(96,165,250,.20);filter:blur(64px)" aria-hidden="true"></div>
+            <div class="hidden lg:block absolute h-96 w-96 rounded-full" style="bottom:-10rem;left:-6rem;background:rgba(125,211,252,.15);filter:blur(64px)" aria-hidden="true"></div>
 
             <!-- Headline -->
-            <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8 lg:p-12">
-                <p class="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-navy-300">Real Estate Management</p>
-                <h1 class="max-w-md text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
-                    Manage Your Properties Smarter
+            <div class="relative inset-x-0 bottom-0 z-10 p-4 lg:absolute lg:p-12">
+                <p class="text-lg font-bold text-white lg:hidden">RealState</p>
+                <p class="hidden lg:block mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-navy-300">Real Estate Management</p>
+                <h1 class="hidden lg:block max-w-md text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+                    Your home, requests, and payments in one place
                 </h1>
-                <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-200/90 sm:text-base">
-                    Manage owners, tenants, contracts, units, maintenance, and payments from one powerful platform.
+                <p class="hidden lg:block mt-4 max-w-md text-sm leading-relaxed text-slate-200/90 sm:text-base">
+                    View your tenancy details and follow every service request from submission through completion.
                 </p>
 
-                <div class="mt-8 flex items-center gap-2" role="tablist" aria-label="Feature highlight">
-                    <span class="h-2.5 w-8 rounded-full bg-white" role="tab" aria-selected="true" tabindex="-1"></span>
-                    <span class="h-2.5 w-2.5 rounded-full bg-white/40"></span>
-                    <span class="h-2.5 w-2.5 rounded-full bg-white/40"></span>
+                <div class="hidden lg:flex mt-7 flex-wrap gap-2 text-xs font-semibold text-white" aria-label="Portal features">
+                    <span class="rounded-full border px-3 py-1.5" style="border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.1)">Service requests</span>
+                    <span class="rounded-full border px-3 py-1.5" style="border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.1)">Contract details</span>
+                    <span class="rounded-full border px-3 py-1.5" style="border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.1)">Payment tracking</span>
                 </div>
             </div>
         </section>
 
         <!-- ============ RIGHT · SIGN IN ============ -->
-        <section aria-labelledby="signin-heading" id="signin" class="flex items-center justify-center bg-slate-50 p-6 sm:p-10 lg:p-14">
-           
+        <section aria-labelledby="signin-heading" id="signin" class="auth-content flex items-start justify-center bg-slate-50 p-4 sm:p-10 lg:items-center lg:p-14">
+            <div class="w-full max-w-md">
+                <div class="auth-card lg:animate-fade-up rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.18)] sm:p-10">
 
-                <!-- Card -->
-                <div class="animate-fade-up rounded-3xl border border-slate-200/80 bg-white p-8 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.18)] sm:p-10">
+                    <h2 id="signin-heading" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Welcome Back</h2>
+                    <p class="mt-2 text-base text-slate-500">Sign in to manage your property account.</p>
 
-                    <h2 id="signin-heading" class="text-3xl font-bold tracking-tight text-slate-900">Welcome Back</h2>
-                    <p class="mt-2 text-base text-slate-500">Sign in to continue to your Real Estate Management System.</p>
+                    @if (TempData["SuccessMessage"] is string successMessage)
+                    {
+                        <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">@successMessage</div>
+                    }
 
                     @if (ViewData.ModelState.ErrorCount > 0)
                     {
-                        <div asp-validation-summary="ModelOnly" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></div>
+                        <div asp-validation-summary="ModelOnly" role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></div>
                     }
 
-                    <form asp-action="Login" method="post" class="mt-8 space-y-5" novalidate>
+                    <form asp-action="Login" method="post" class="mt-5 space-y-4 sm:mt-8 sm:space-y-5" novalidate>
                         @Html.AntiForgeryToken()
 
                         <!-- Email -->
                         <div>
-                            <label asp-for="Email" class="mb-1.5 block text-sm font-semibold text-slate-700"></label>
+                            <label asp-for="Email" class="mb-1.5 block text-sm font-semibold text-slate-700">Email <span class="text-red-600">*</span></label>
                             <div class="relative">
                                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
                                     </svg>
                                 </span>
-                                <input asp-for="Email" type="email" autocomplete="email" placeholder="name@HossamFullAuth.com"
+                                <input asp-for="Email" type="email" autocomplete="email" inputmode="email" aria-describedby="email-error" placeholder="name@example.com"
                                        class="field w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400" />
                             </div>
-                            <span asp-validation-for="Email" class="mt-1 block text-xs font-medium text-red-600"></span>
+                            <span asp-validation-for="Email" id="email-error" class="mt-1 block text-xs font-medium text-red-600"></span>
                         </div>
 
                         <!-- Password -->
                         <div>
-                            <label asp-for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700"></label>
+                            <label asp-for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700">Password <span class="text-red-600">*</span></label>
                             <div class="relative">
                                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400" aria-hidden="true">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                                     </svg>
                                 </span>
-                                <input asp-for="Password" autocomplete="current-password" placeholder="Enter your password"
+                                <input asp-for="Password" autocomplete="current-password" aria-describedby="password-error" placeholder="Enter your password"
                                        class="field w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-12 text-sm text-slate-800 placeholder:text-slate-400" />
-                                <button type="button" id="togglePassword" aria-label="Show password"
-                                        class="absolute inset-y-0 right-0 flex items-center rounded-xl pr-3.5 text-slate-400 transition-colors hover:text-slate-600">
+                                <button type="button" id="togglePassword" aria-label="Show password" aria-controls="Password" aria-pressed="false"
+                                        class="absolute inset-y-0 right-0 flex min-h-11 w-11 items-center justify-center rounded-xl text-slate-400 transition-colors hover:text-slate-600">
                                     <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -216,16 +171,16 @@
                                     </svg>
                                 </button>
                             </div>
-                            <span asp-validation-for="Password" class="mt-1 block text-xs font-medium text-red-600"></span>
+                            <span asp-validation-for="Password" id="password-error" class="mt-1 block text-xs font-medium text-red-600"></span>
                         </div>
 
                         <!-- Remember / Forgot -->
-                        <div class="flex items-center justify-between">
-                            <label class="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
+                        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                            <label class="flex min-h-11 cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
                                 <input asp-for="RememberMe" class="h-4 w-4 rounded border-slate-300 text-navy-600 accent-navy-600 focus:ring-navy-600" />
                                 <span>Remember Me</span>
                             </label>
-                            <a asp-controller="Account" asp-action="VerifyEmail" class="text-sm font-semibold text-navy-600 transition-colors hover:text-navy-700">
+                            <a asp-controller="Account" asp-action="VerifyEmail" class="inline-flex min-h-11 items-center text-sm font-semibold text-navy-600 transition-colors hover:text-navy-700">
                                 Forgot Password?
                             </a>
                         </div>
@@ -238,7 +193,7 @@
                     </form>
 
                     <!-- Divider -->
-                    <div class="my-7 flex items-center gap-4" role="separator">
+                    <div class="my-4 lg:my-7 flex items-center gap-4" role="separator">
                         <span class="h-px flex-1 bg-slate-200" aria-hidden="true"></span>
                         <span class="text-xs font-medium uppercase tracking-wider text-slate-400">or</span>
                         <span class="h-px flex-1 bg-slate-200" aria-hidden="true"></span>
@@ -247,9 +202,9 @@
   
 
                     <!-- Bottom -->
-                    <p class="mt-8 text-center text-sm text-slate-500">
+                    <p class="mt-4 lg:mt-8 text-center text-sm text-slate-500">
                         Don't have an account?
-                        <a asp-controller="Account" asp-action="Register" class="font-semibold text-navy-600 transition-colors hover:text-navy-700">Create Account</a>
+                        <a asp-controller="Account" asp-action="Register" class="inline-flex min-h-11 items-center font-semibold text-navy-600 transition-colors hover:text-navy-700">Create Account</a>
                     </p>
                 </div>
             </div>
@@ -265,13 +220,6 @@
         })();
 
         (function () {
-            var overlay = document.getElementById('pageTransition');
-            if (overlay) {
-                window.setTimeout(function () { overlay.remove(); }, 1100);
-            }
-        })();
-
-        (function () {
             var toggle = document.getElementById('togglePassword');
             var input = document.getElementById('Password');
             var eye = document.getElementById('eyeIcon');
@@ -284,6 +232,7 @@
                     if (eye) eye.classList.toggle('hidden', show);
                     if (eyeSlash) eyeSlash.classList.toggle('hidden', !show);
                     toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                    toggle.setAttribute('aria-pressed', String(show));
                     input.focus({ preventScroll: true });
                 });
             }

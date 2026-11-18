@@ -1,0 +1,298 @@
+@using HossamFullAuth.ViewModels.Report
+@model UnitFinancialHistoryViewModel
+@{
+    ViewData["Title"] = $"Unit {Model.Header.UnitNumber} Financial History";
+    ViewData["HideTopNavbar"] = true;
+}
+@functions {
+    private static string Money(decimal value) => $"AED {value:N2}";
+    private static string Date(DateTime? value) => value?.ToString("dd MMM yyyy") ?? "—";
+    private static string Badge(string value) => value switch
+    {
+        "Collected" or "Collected / Cleared" or "Occupied" or "Cleared" or "Paid" or "Current" => "badge-green",
+        "Outstanding" or "Pending" or "Future" or "Deferred" or "Awaiting Cheque Clearance" => "badge-yellow",
+        "Returned" or "Bounced" or "Case" or "Terminated" => "badge-red",
+        _ => "badge-gray"
+    };
+}
+
+@await Html.PartialAsync("Components/_ReportPageHeader")
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-5 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
+            <a asp-action="Index" class="font-semibold text-blue-700 hover:text-blue-900">Main Report</a>
+            <span>/</span>
+            <a asp-controller="Project" asp-action="Get" asp-route-id="@Model.Header.PropertyId" class="font-semibold text-blue-700 hover:text-blue-900">@Model.Header.PropertyName</a>
+            <span>/</span>
+            <a asp-controller="Unit" asp-action="Get" asp-route-id="@Model.Header.UnitId" class="font-semibold text-blue-700 hover:text-blue-900">Unit @Model.Header.UnitNumber</a>
+            <span>/</span>
+            <span class="font-semibold text-slate-700">Financial History</span>
+        </nav>
+
+        <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6">
+            <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                    <p class="text-sm font-semibold text-blue-700">Unit Financial History</p>
+                    <div class="mt-1 flex flex-wrap items-center gap-3">
+                        <h1 class="text-3xl font-bold tracking-tight text-navy-900">Unit @Model.Header.UnitNumber</h1>
+                        <span class="badge @Badge(Model.Header.CurrentStatus)">@Model.Header.CurrentStatus</span>
+                    </div>
+                    <p class="mt-2 text-sm text-slate-500">@Model.Header.PropertyName · @Model.Header.UnitType</p>
+                </div>
+                <div class="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+                    <div><span class="text-slate-400">Current tenant</span><p class="font-semibold text-slate-700">@(Model.Header.CurrentTenant ?? "None")</p></div>
+                    <div><span class="text-slate-400">Current contract</span><p class="font-semibold text-slate-700">@(Model.Header.CurrentContractId.HasValue ? $"#{Model.Header.CurrentContractId}" : "None")</p></div>
+                    <div><span class="text-slate-400">Contract start</span><p class="font-semibold text-slate-700">@Date(Model.Header.CurrentContractStart)</p></div>
+                    <div><span class="text-slate-400">Contract end</span><p class="font-semibold text-slate-700">@Date(Model.Header.CurrentContractEnd)</p></div>
+                    <div class="flex flex-wrap gap-2 pt-2 sm:col-span-2"><a asp-controller="Unit" asp-action="Get" asp-route-id="@Model.Header.UnitId" class="btn btn-outline btn-sm no-underline">View Unit</a><a asp-controller="Project" asp-action="Get" asp-route-id="@Model.Header.PropertyId" class="btn btn-ghost btn-sm no-underline">View Property</a></div>
+                </div>
+            </div>
+        </section>
+
+        <form method="get" asp-action="Unit" asp-route-id="@Model.Header.UnitId" class="mt-5 card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+            <div asp-validation-summary="ModelOnly" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 empty:hidden"></div>
+            <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-[1fr_1fr_auto_auto]">
+                <div class="form-field">
+                    <label asp-for="Filters.FromDate" class="form-label">From Date <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                    <input asp-for="Filters.FromDate" type="date" class="input h-11" />
+                    <span asp-validation-for="Filters.FromDate" class="form-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Filters.ToDate" class="form-label">To Date <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                    <input asp-for="Filters.ToDate" type="date" class="input h-11" />
+                    <span asp-validation-for="Filters.ToDate" class="form-error"></span>
+                </div>
+                <button type="submit" class="btn btn-primary h-11 px-5">Apply Period</button>
+                <a asp-action="Unit" asp-route-id="@Model.Header.UnitId" class="btn btn-outline h-11 px-5">All Time</a>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">
+                Showing <strong>@(Model.IsAllTime ? "all recorded history" : $"{Model.PeriodStart:dd MMM yyyy} – {Model.PeriodEnd:dd MMM yyyy}")</strong>.
+                Contract values are full recorded contract values for contracts intersecting the period; collected cash and expenses are filtered by their applicable transaction dates.
+            </p>
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(Model.FinancialAttributionMessage))
+        {
+            <div class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900" role="alert">
+                @Model.FinancialAttributionMessage
+            </div>
+        }
+
+        <section class="mt-7" aria-labelledby="summary-heading">
+            <div class="flex items-end justify-between gap-4">
+                <div><p class="text-sm font-semibold text-blue-700">Financial Summary</p><h2 id="summary-heading" class="mt-1 text-xl font-bold text-navy-900">Income, expenses and performance</h2></div>
+                <span class="badge badge-blue">@Model.Summary.ContractCount contract@(Model.Summary.ContractCount == 1 ? "" : "s")</span>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                @foreach (var card in new[]
+                {
+                    (Model.IsAllTime ? "Lifetime Income" : "Income (Selected Period)", Money(Model.Summary.CollectedIncome), "Collected rent payments only"),
+                    ("Outstanding", Money(Model.Summary.PendingAmount), "Financial obligations not yet collected"),
+                    ("Awaiting Cheque Clearance", Money(Model.Summary.AwaitingChequeClearanceAmount), "Not included in realized income"),
+                    ("Returned", Money(Model.Summary.ReturnedAmount), "Returned cheque obligations remain unresolved"),
+                    ("Requires Review", Money(Model.Summary.RequiresReviewAmount), "Excluded from confirmed income"),
+                    ("Collected - Date Unknown", Money(Model.Summary.CollectedDateUnknownAmount), "Shown without inventing financial timing"),
+                    (Model.IsAllTime ? "Lifetime Paid Expenses" : "Paid Expenses", Money(Model.Summary.Expenses), "Only these expenses reduce Net Income"),
+                    (Model.IsAllTime ? "Lifetime Pending Expenses" : "Pending Expenses", Money(Model.Summary.PendingExpenses), "Visible, but excluded from Net Income"),
+                    (Model.IsAllTime ? "Lifetime Net Income" : "Net Income", Money(Model.Summary.NetIncome), "Income minus paid expenses"),
+                    (Model.IsAllTime ? "Total Contracts" : "Contracts in Period", Model.Summary.ContractCount.ToString("N0"), "Primary and linked unit contracts"),
+                    ("Vacant Days", Model.Summary.VacantDays.ToString("N0"), "Days outside occupied contract intervals")
+                })
+                {
+                    <article class="rounded-[18px] border border-[#E5EAF1] bg-white p-5 shadow-[0_6px_18px_rgba(15,23,42,0.035)]">
+                        <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">@card.Item1</p>
+                        <p class="mt-2 text-2xl font-bold text-navy-900">@card.Item2</p>
+                        <p class="mt-1 text-xs text-slate-500">@card.Item3</p>
+                    </article>
+                }
+            </div>
+        </section>
+
+        <section class="mt-7 overflow-hidden card" aria-labelledby="timeline-heading">
+            <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <div>
+                    <p class="text-sm font-semibold text-blue-700">Status Timeline</p>
+                    <h2 id="timeline-heading" class="mt-1 text-xl font-bold text-navy-900">Recorded unit and contract events</h2>
+                    <p class="mt-1 text-sm text-slate-500">Chronological events reconstructed from saved unit history and contract lifecycle records.</p>
+                </div>
+                <span class="badge badge-blue self-start sm:self-auto">@Model.Timeline.Count event@(Model.Timeline.Count == 1 ? "" : "s")</span>
+            </div>
+            @if (Model.Timeline.Count == 0)
+            {
+                <div class="px-5 py-6 sm:px-6">
+                    <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-5 py-10 text-center">
+                        <p class="font-semibold text-slate-700">No recorded events in this period</p>
+                        <p class="mt-1 text-sm text-slate-500">Try All Time or select a wider date range.</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <ol class="unit-timeline-list px-4 py-6 sm:px-6 sm:py-7">
+                    @for (var index = 0; index < Model.Timeline.Count; index++)
+                    {
+                        var item = Model.Timeline[index];
+                        <li class="unit-timeline-item">
+                            <time class="unit-timeline-date pt-3 text-right text-xs font-semibold leading-5 text-slate-500" datetime="@item.Date.ToString("yyyy-MM-dd")">
+                                <span class="block sm:hidden">@item.Date.ToString("dd MMM")</span>
+                                <span class="hidden sm:block">@item.Date.ToString("dd MMM yyyy")</span>
+                            </time>
+                            <div class="unit-timeline-rail" aria-hidden="true">
+                                <span class="unit-timeline-marker">
+                                    <span class="unit-timeline-marker-core"></span>
+                                </span>
+                                @if (index < Model.Timeline.Count - 1)
+                                {
+                                    <span class="unit-timeline-connector"></span>
+                                }
+                            </div>
+                            <article class="unit-timeline-card mb-4 min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition duration-150 sm:p-5">
+                                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                    <h3 class="font-bold text-slate-800">@item.Event</h3>
+                                    <span class="badge @Badge(item.Status) self-start sm:self-auto">@item.Status</span>
+                                </div>
+                                <p class="mt-2 break-words text-sm leading-6 text-slate-500">@item.Details</p>
+                            </article>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+
+        <section class="mt-7 overflow-hidden card" aria-labelledby="contracts-heading">
+            <div class="border-b border-slate-100 px-5 py-5 sm:px-6"><p class="text-sm font-semibold text-blue-700">Contract History</p><h2 id="contracts-heading" class="mt-1 text-xl font-bold text-navy-900">All associated contracts</h2></div>
+            <div class="overflow-x-auto"><table class="app-table w-full min-w-350 text-left">
+                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase"><tr><th class="px-5 py-4">Contract</th><th class="px-4 py-4">Tenant</th><th class="px-4 py-4">Start</th><th class="px-4 py-4">End</th><th class="px-4 py-4 text-right">Value</th><th class="px-4 py-4">Status</th><th class="px-4 py-4 text-right">Collected</th><th class="px-4 py-4 text-right">Outstanding</th><th class="px-4 py-4 text-right">Awaiting</th><th class="px-4 py-4 text-right">Returned</th><th class="px-4 py-4 text-right">Review</th><th class="px-5 py-4 text-right">Collected—Date Unknown</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                @if (Model.Contracts.Count == 0) { <tr><td colspan="12" class="px-6 py-12 text-center text-sm text-slate-500">No contracts are recorded for this period.</td></tr> }
+                @foreach (var item in Model.Contracts)
+                {
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="px-5 py-4"><a asp-controller="Contract" asp-action="Get" asp-route-id="@item.ContractId" class="font-semibold text-blue-700 hover:text-blue-900">#@item.ContractId</a>@if (!item.IsPrimaryUnit) { <span class="ml-2 badge badge-gray">Linked</span> }</td>
+                        <td class="px-4 py-4 text-sm text-slate-700">@item.Tenant</td><td class="px-4 py-4 text-sm text-slate-600">@Date(item.StartDate)</td><td class="px-4 py-4 text-sm text-slate-600">@Date(item.EndDate)</td>
+                        <td class="px-4 py-4 text-right text-sm font-semibold">@Money(item.ContractValue)</td><td class="px-4 py-4"><span class="badge @Badge(item.Status)">@item.Status</span></td><td class="px-4 py-4 text-right text-sm text-emerald-700">@Money(item.CollectedAmount)</td><td class="px-4 py-4 text-right text-sm text-amber-700">@Money(item.OutstandingAmount)</td><td class="px-4 py-4 text-right text-sm text-indigo-700">@Money(item.AwaitingChequeClearanceAmount)</td><td class="px-4 py-4 text-right text-sm text-red-700">@Money(item.ReturnedAmount)</td><td class="px-4 py-4 text-right text-sm text-slate-700">@Money(item.RequiresReviewAmount)</td><td class="px-5 py-4 text-right text-sm text-slate-700">@Money(item.CollectedDateUnknownAmount)</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        </section>
+
+        <section class="mt-7 overflow-hidden card" aria-labelledby="payments-heading">
+            <div class="border-b border-slate-100 px-5 py-5 sm:px-6"><p class="text-sm font-semibold text-blue-700">Payment History</p><h2 id="payments-heading" class="mt-1 text-xl font-bold text-navy-900">Scheduled and collected rent payments</h2></div>
+            <div class="overflow-x-auto"><table class="app-table w-full min-w-350 text-left">
+                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase"><tr><th class="px-5 py-4">Payment Date</th><th class="px-4 py-4">Date of Collection</th><th class="px-4 py-4">State</th><th class="px-4 py-4 text-right">Amount</th><th class="px-4 py-4">Payment Type</th><th class="px-4 py-4">Tenant</th><th class="px-4 py-4">Contract Start</th><th class="px-4 py-4">Contract End</th><th class="px-4 py-4 text-right">Contract Amount</th><th class="px-5 py-4">Period</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                @if (Model.Payments.Count == 0) { <tr><td colspan="10" class="px-6 py-12 text-center text-sm text-slate-500">No rent payments are recorded for this period.</td></tr> }
+                @foreach (var item in Model.Payments)
+                {
+                    <tr class="hover:bg-slate-50/70 @(item.IsPrimaryUnit ? "" : "bg-slate-50/50")"><td class="px-5 py-4 text-sm text-slate-700">@Date(item.PaymentDate)</td><td class="px-4 py-4 text-sm text-slate-600">@Date(item.CollectionDate)</td><td class="px-4 py-4"><span class="badge @Badge(item.State)">@item.State</span></td><td class="px-4 py-4 text-right text-sm font-semibold">@Money(item.Amount)</td><td class="px-4 py-4 text-sm text-slate-600">@item.PaymentType</td><td class="px-4 py-4 text-sm text-slate-700">@item.Tenant</td><td class="px-4 py-4 text-sm text-slate-600">@Date(item.ContractStartDate)</td><td class="px-4 py-4 text-sm text-slate-600">@Date(item.ContractEndDate)</td><td class="px-4 py-4 text-right text-sm">@Money(item.ContractValue)</td><td class="px-5 py-4"><span class="badge @Badge(item.PeriodClassification)">@item.PeriodClassification</span>@if (!item.IsPrimaryUnit) { <span class="ml-1 badge badge-gray">Linked</span> }</td></tr>
+                }
+                </tbody>
+                <tfoot class="border-t-2 border-[#0B2545] bg-blue-50/80"><tr><th colspan="2" class="px-5 py-4 text-sm text-navy-900">TOTALS</th><td colspan="2" class="px-4 py-4 text-sm"><span class="text-slate-500">Applicable</span> <strong class="ml-1 text-navy-900">@Money(Model.PaymentTotals.TotalScheduled)</strong></td><td colspan="2" class="px-4 py-4 text-sm"><span class="text-slate-500">Collected</span> <strong class="ml-1 text-emerald-700">@Money(Model.PaymentTotals.TotalCollected)</strong></td><td colspan="2" class="px-4 py-4 text-sm"><span class="text-slate-500">Outstanding</span> <strong class="ml-1 text-amber-700">@Money(Model.PaymentTotals.TotalPending)</strong></td><td colspan="2" class="px-5 py-4 text-sm"><span class="text-slate-500">Awaiting / Returned / Review</span> <strong class="ml-1 text-slate-700">@Money(Model.PaymentTotals.TotalAwaitingChequeClearance + Model.PaymentTotals.TotalReturned + Model.PaymentTotals.TotalRequiresReview)</strong></td></tr></tfoot>
+            </table></div>
+        </section>
+
+        <section class="mt-7 overflow-hidden card" aria-labelledby="expenses-heading">
+            <div class="border-b border-slate-100 px-5 py-5 sm:px-6"><p class="text-sm font-semibold text-blue-700">Expense History</p><h2 id="expenses-heading" class="mt-1 text-xl font-bold text-navy-900">Directly attributable unit expenses</h2><p class="mt-1 text-xs text-slate-500">Trace: Expense → Request or Supplier Contract → Supplier, Service, Property and Unit. Pending, Payment Reversed, and Requires Review rows remain visible; only ledger-backed unreversed Paid rows reduce Net Income. Whole-property expenses are not allocated to units.</p></div>
+            <div class="overflow-x-auto"><table class="app-table w-full min-w-350 text-left">
+                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase"><tr><th class="px-5 py-4">Date</th><th class="px-4 py-4">Supplier</th><th class="px-4 py-4">Service</th><th class="px-4 py-4">Source</th><th class="px-4 py-4">Reference</th><th class="px-4 py-4 text-right">Amount</th><th class="px-4 py-4">Status</th><th class="px-5 py-4">Description</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                @if (Model.Expenses.Count == 0) { <tr><td colspan="8" class="px-6 py-12 text-center text-sm text-slate-500">No directly attributable expenses are recorded for this period.</td></tr> }
+                @foreach (var item in Model.Expenses)
+                {
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="px-5 py-4 text-sm"><a asp-controller="Expenses" asp-action="Details" asp-route-id="@item.ExpenseId" class="font-semibold text-blue-700 hover:text-blue-900">@Date(item.Date)</a></td>
+                        <td class="px-4 py-4 text-sm"><a asp-controller="Supplier" asp-action="Details" asp-route-id="@item.SupplierId" class="font-semibold text-blue-700 hover:text-blue-900">@item.Supplier</a></td>
+                        <td class="px-4 py-4 text-sm font-semibold text-slate-700">@item.ExpenseType</td>
+                        <td class="px-4 py-4 text-sm text-slate-600">@item.SourceType</td>
+                        <td class="px-4 py-4 text-sm">@if (item.SupplierContractId.HasValue) { <a asp-controller="SupplierContract" asp-action="Details" asp-route-id="@item.SupplierContractId" class="font-semibold text-blue-700 hover:text-blue-900">@item.SourceReference</a> } else { <span class="font-semibold text-slate-600">@item.SourceReference</span> }</td>
+                        <td class="px-4 py-4 text-right text-sm font-semibold">@Money(item.Amount)</td>
+                        <td class="px-4 py-4"><span class="badge @Badge(item.Status)">@item.Status</span></td>
+                        <td class="px-5 py-4 text-sm text-slate-600">@(string.IsNullOrWhiteSpace(item.Description) ? "—" : item.Description)</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot class="border-t-2 border-[#0B2545] bg-blue-50/80"><tr><th colspan="5" class="px-5 py-4 text-sm text-navy-900">EXPENSE TOTALS</th><td class="px-4 py-4 text-right text-sm"><span class="block text-emerald-700">Paid <strong>@Money(Model.TotalUnitExpenses)</strong></span><span class="mt-1 block text-amber-700">Pending <strong>@Money(Model.Summary.PendingExpenses)</strong></span></td><td colspan="2"></td></tr></tfoot>
+            </table></div>
+        </section>
+    </div>
+</main>
+
+@section Styles {
+    <style>
+        .unit-timeline-list {
+            margin: 0;
+            list-style: none;
+        }
+
+        .unit-timeline-item {
+            display: grid;
+            grid-template-columns: 76px 20px minmax(0, 1fr);
+            gap: 0.75rem;
+            align-items: stretch;
+        }
+
+        .unit-timeline-date {
+            overflow-wrap: normal;
+            white-space: nowrap;
+        }
+
+        .unit-timeline-rail {
+            display: flex;
+            min-height: 6rem;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .unit-timeline-marker {
+            display: flex;
+            width: 1.25rem;
+            height: 1.25rem;
+            margin-top: 0.75rem;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            background: #dbeafe;
+            box-shadow: 0 0 0 4px #fff;
+        }
+
+        .unit-timeline-marker-core {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 9999px;
+            background: #2563eb;
+        }
+
+        .unit-timeline-connector {
+            width: 1px;
+            min-height: 1.5rem;
+            margin-top: 0.5rem;
+            flex: 1 1 auto;
+            background: linear-gradient(to bottom, #bfdbfe, #f1f5f9);
+        }
+
+        .unit-timeline-card {
+            transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        }
+
+        .unit-timeline-card:hover {
+            border-color: #bfdbfe;
+            background: #fff;
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+            transform: translateY(-1px);
+        }
+
+        @@media (min-width: 640px) {
+            .unit-timeline-item {
+                grid-template-columns: 110px 24px minmax(0, 1fr);
+                gap: 1rem;
+            }
+        }
+    </style>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

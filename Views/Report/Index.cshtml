@@ -1,0 +1,159 @@
+@using HossamFullAuth.ViewModels.Report
+@model MainReportViewModel
+@{
+    ViewData["Title"] = "Main Report";
+    ViewData["HideTopNavbar"] = true;
+}
+@functions {
+    private static string Money(decimal value) => $"AED {value:N2}";
+    private static string Money(decimal? value) => value.HasValue ? $"AED {value.Value:N2}" : "Unavailable";
+    private static string Date(DateTime? value) => value?.ToString("dd MMM yyyy") ?? "—";
+}
+
+@await Html.PartialAsync("Components/_ReportPageHeader")
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div>
+            <p class="text-sm font-semibold text-blue-700">Reports</p>
+            <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Main Report</h1>
+            <p class="mt-2 text-sm text-slate-500">Property financial performance, unit expenses, and actual occupancy gaps for a selected period.</p>
+        </div>
+
+        <form method="get" asp-action="Index" list-filter-panel aria-label="Report filters">
+            <div asp-validation-summary="All" class="px-5 pt-4 text-sm text-red-700"></div>
+            <div list-filter-grid>
+                <select asp-for="Filters.ProjectId" list-filter-field="Building / Property">
+                    <option value="">Select a property</option>
+                    @foreach (var property in Model.Properties) { <option value="@property.Id">@property.Name</option> }
+                </select>
+                <input asp-for="Filters.Search" list-filter-field="Search Units" type="search" placeholder="Unit, floor, premise number..." />
+                <select asp-for="Filters.UnitType" list-filter-field="Unit Type" asp-items="Html.GetEnumSelectList<HossamFullAuth.Models.Enums.TypeOfUnit>()"><option value="">All unit types</option></select>
+                <select asp-for="Filters.UnitStatus" list-filter-field="Current Unit Status" asp-items="Html.GetEnumSelectList<HossamFullAuth.Models.Enums.UnitState>()"><option value="">All statuses</option></select>
+                <input asp-for="Filters.FromDate" list-filter-field="From Date" type="date" />
+                <input asp-for="Filters.ToDate" list-filter-field="To Date" type="date" />
+                <div list-filter-actions>
+                    <button type="submit" list-filter-button="submit">View Report</button>
+                    <a asp-action="Index" list-filter-button="clear">Clear Filters</a>
+                </div>
+                <div list-filter-actions>
+                    <button type="submit" formaction="@Url.Action("ExportExcel", "Report")" list-filter-button="clear">Export Excel</button>
+                    <button type="submit" formaction="@Url.Action("ExportPdf", "Report")" list-filter-button="clear">Export PDF</button>
+                </div>
+            </div>
+        </form>
+
+        @if (!Model.PaymentClassificationAvailable)
+        {
+            <section class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900" role="alert">
+                <p class="font-semibold">Financial report warning</p>
+                <p class="mt-1">@Model.PaymentClassificationMessage</p>
+            </section>
+        }
+
+        @if (Model.HasReport)
+        {
+            <section class="mt-7 overflow-hidden card" aria-label="Main property report">
+                <div class="flex flex-col gap-2 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-navy-900">@Model.PropertyName</h2>
+                        <p class="mt-1 text-sm text-slate-500">@Model.Filters.FromDate?.ToString("dd MMM yyyy") – @Model.Filters.ToDate?.ToString("dd MMM yyyy")</p>
+                    </div>
+                    <span class="badge badge-blue">@Model.Rows.Count unit@(Model.Rows.Count == 1 ? "" : "s")</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="app-table w-full min-w-500 text-left">
+                        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-5 py-4">Unit</th>
+                                <th class="px-4 py-4">Contract Start</th>
+                                <th class="px-4 py-4">Contract End</th>
+                                <th class="px-4 py-4 text-right">Contract Value</th>
+                                <th class="px-4 py-4 text-right">Collected Amount</th>
+                                <th class="px-4 py-4 text-right">Outstanding</th>
+                                <th class="px-4 py-4 text-right">Awaiting Clearance</th>
+                                <th class="px-4 py-4 text-right">Returned</th>
+                                <th class="px-4 py-4 text-right">Requires Review</th>
+                                <th class="px-4 py-4 text-right">Collected—Date Unknown</th>
+                                <th class="px-4 py-4 text-right">Paid Unit Expenses</th>
+                                <th class="px-4 py-4 text-right">Net Income</th>
+                                <th class="px-5 py-4 text-right">Vacant Days</th>
+                                <th class="px-5 py-4">Current Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @if (Model.Rows.Count == 0)
+                            {
+                                <tr><td colspan="15" class="px-6 py-14 text-center text-sm text-slate-500">No units match the selected filters.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var row in Model.Rows)
+                                {
+                                    <tr class="transition-colors hover:bg-slate-50/70">
+                                        <td class="px-5 py-4 text-sm font-semibold">
+                                            <a asp-action="Unit" asp-route-id="@row.UnitId" class="inline-flex items-center gap-1 text-blue-700 underline decoration-blue-200 underline-offset-4 transition hover:text-blue-900 hover:decoration-blue-500">
+                                                @row.UnitNumber <span aria-hidden="true">→</span>
+                                            </a>
+                                        </td>
+                                        <td class="px-4 py-4 text-sm text-slate-600">@Date(row.ContractStartDate)</td>
+                                        <td class="px-4 py-4 text-sm text-slate-600">@Date(row.ContractEndDate)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-slate-700">@Money(row.ContractValue)</td>
+                                        <td class="px-4 py-4 text-right">
+                                            <div class="text-sm font-semibold text-emerald-700">@Money(row.CollectedAmount)</div>
+                                            <div class="mt-1 whitespace-nowrap text-[10px] text-slate-400" title="Previous / Current / Deferred / Unclassified">
+                                                P @row.PreviousYearCollected.GetValueOrDefault().ToString("N0") · C @row.CurrentYearCollected.GetValueOrDefault().ToString("N0") · D @row.DeferredToNextYear.GetValueOrDefault().ToString("N0") · U @row.UnclassifiedCollected.ToString("N0")
+                                            </div>
+                                        </td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-amber-700">@Money(row.PendingAmount)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-indigo-700">@Money(row.AwaitingChequeClearanceAmount)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-red-700">@Money(row.ReturnedAmount)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-slate-700">@Money(row.RequiresReviewAmount)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-slate-700">@Money(row.CollectedDateUnknownAmount)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-semibold text-slate-700">@Money(row.UnitExpenses)</td>
+                                        <td class="px-4 py-4 text-right text-sm font-bold @(row.NetIncome < 0 ? "text-red-700" : "text-navy-900")">@Money(row.NetIncome)</td>
+                                        <td class="px-5 py-4 text-right text-sm font-bold text-slate-800">@row.VacantDays</td>
+                                        <td class="px-5 py-4"><span class="badge @(row.CurrentStatus == "Occupied" ? "badge-green" : "badge-gray")">@row.CurrentStatus</span></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                        <tfoot class="border-t-2 border-[#0B2545] bg-blue-50/80">
+                            <tr>
+                                <th class="px-5 py-4 text-sm font-bold text-navy-900">TOTAL</th>
+                                <td class="px-4 py-4"></td>
+                                <td class="px-4 py-4"></td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-navy-900">@Money(Model.Totals.ContractValue)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-emerald-700">@Money(Model.Totals.CollectedAmount)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-amber-700">@Money(Model.Totals.PendingAmount)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-indigo-700">@Money(Model.Totals.AwaitingChequeClearanceAmount)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-red-700">@Money(Model.Totals.ReturnedAmount)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-slate-700">@Money(Model.Totals.RequiresReviewAmount)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-slate-700">@Money(Model.Totals.CollectedDateUnknownAmount)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-navy-900">@Money(Model.Totals.UnitExpenses)</td>
+                                <td class="px-4 py-4 text-right text-sm font-bold text-navy-900">@Money(Model.Totals.NetIncome)</td>
+                                <td class="px-5 py-4 text-right text-sm font-bold text-navy-900">@Model.Totals.VacantDays</td>
+                                <td class="px-5 py-4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="border-t border-slate-100 px-5 py-4 text-sm text-slate-500 sm:px-6">
+                    Average vacant days per unit: <strong class="text-slate-700">@Model.Totals.AverageVacantDays.ToString("N1")</strong>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="mt-7 card px-6 py-14 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <h2 class="font-bold text-navy-900">Select a property and reporting period</h2>
+                <p class="mt-2 text-sm text-slate-500">Use the optional unit filters to narrow the report. Leave them empty to include all units, including fully vacant units.</p>
+            </section>
+        }
+    </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

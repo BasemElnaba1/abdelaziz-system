@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Web;
-using HossamFullAuth.ViewModels.Owner;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace HossamFullAuth.ViewModels.Account
@@ -12,13 +11,8 @@ namespace HossamFullAuth.ViewModels.Account
     {
         public int Id { get; set; }
 
-        public int OwnerId { get; set; }
+        public Guid Version { get; set; }
 
-        [ValidateNever]
-        public string OwnerName { get; set; } = string.Empty;
-
-        [ValidateNever]
-        public ViewOwnerViewModel? Owner { get; set; }
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         [Display(Name = "Account Value")]
         public decimal AccountValue { get; set; }
@@ -30,10 +24,21 @@ namespace HossamFullAuth.ViewModels.Account
 
     public class CreateBankAccountViewModel : ViewAccountViewModel
     {
+        public int? ProjectId { get; set; }
+
+        [ValidateNever]
+        public bool Modal { get; set; }
+
+        [ValidateNever]
+        public string ProjectName { get; set; } = string.Empty;
     }
 
     public class EditBankAccountViewModel : ViewAccountViewModel
     {
+        public int? ProjectId { get; set; }
+
+        [ValidateNever]
+        public string ProjectName { get; set; } = string.Empty;
     }
 
 }

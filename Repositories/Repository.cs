@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using HossamFullAuth.Services.Core;
 using HossamFullAuth.Repositories.Interfaces;
 
 namespace HossamFullAuth.Repositories
@@ -16,7 +15,6 @@ namespace HossamFullAuth.Repositories
 
         // ReSharper disable once InconsistentNaming
         protected readonly DbSet<TEntity> entities;
-        protected string TableName { get; set; }
         public Repository(DbContext context)
         {
             _context = context;
@@ -25,20 +23,20 @@ namespace HossamFullAuth.Repositories
         }
         public TEntity Get(int id)
         {
-            return entities.Find(id);
+            return entities.FirstOrDefault(entity => entity.Id == id && !entity.IsDeleted);
         }
 
-        public IEnumerable<TEntity> GetAll()
+        public IEnumerable<TEntity> GetAllIncludingDeleted()
         {
             return entities.ToList();
         }
 
         public IEnumerable<TEntity> GetAllNotDeleted()
         {
-            return entities.Where(ww => !ww.IsDeleted).ToList();
+            return entities.AsNoTracking().Where(ww => !ww.IsDeleted).ToList();
         }
 
-        public IEnumerable<TEntity> Find(Expression<Func<TEntity, bool>> predicate)
+        public IEnumerable<TEntity> FindIncludingDeleted(Expression<Func<TEntity, bool>> predicate)
         {
             return entities.Where(predicate).ToList();
         }
@@ -52,28 +50,45 @@ namespace HossamFullAuth.Repositories
         public TEntity Edit(TEntity entity)
         {
             entity.UpdatedDate = DateTime.Now;
-            entity.UpdatedByUser = ApplicationUserService.GetUser().Id;
             _context.Entry(entity).State = EntityState.Modified;
             return entity;
         }
 
-        public bool Remove(int id)
+        public void SetOriginalVersion(TEntity entity, Guid version)
         {
-            TEntity entity = entities.Find(id);
-            if (entity != null)
+            if (entity is not IConcurrencyTracked)
+                throw new InvalidOperationException($"{typeof(TEntity).Name} is not concurrency tracked.");
+
+            _context.Entry(entity).Property(nameof(IConcurrencyTracked.Version)).OriginalValue = version;
+        }
+
+        public bool SoftDelete(int id)
+        {
+            var entity = entities.Find(id);
+            if (entity != null && !entity.IsDeleted)
             {
-                entity.UpdatedByUser = ApplicationUserService.GetUser().Id;
-                entity.IsDeleted = !entity.IsDeleted;
+                entity.IsDeleted = true;
                 entity.UpdatedDate = DateTime.Now;
 
                 _context.Entry(entity).State = EntityState.Modified;
 
                 return true;
             }
-            else
+            return false;
+        }
+
+        public bool Restore(int id)
+        {
+            var entity = entities.Find(id);
+            if (entity != null && entity.IsDeleted)
             {
-                return false;
+                entity.IsDeleted = false;
+                entity.UpdatedDate = DateTime.Now;
+                _context.Entry(entity).State = EntityState.Modified;
+                return true;
             }
+
+            return false;
         }
 
         public bool IsExist(int id)
@@ -83,7 +98,7 @@ namespace HossamFullAuth.Repositories
 
         public int Count()
         {
-            return entities.Where(c => c.IsDeleted == false).ToList().Count;
+            return entities.Count(c => !c.IsDeleted);
         }
     }
 }

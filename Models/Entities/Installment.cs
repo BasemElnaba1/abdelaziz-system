@@ -17,6 +17,7 @@ namespace HossamFullAuth.Models.Entities
         [DataType(DataType.Date)] public DateTime Date { get; set; }
 
         public InstallmentState State { get; set; }
+        public bool RequiresBankAccountTransaction { get; set; }
         [ForeignKey("BankAccounts")] public int BankAccountsId { get; set; }
 
         public BankAccounts BankAccounts { get; set; }

@@ -1,5 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.ViewModels.Contract
 {
@@ -7,9 +7,9 @@ namespace HossamFullAuth.ViewModels.Contract
     {
         [Display(Name = "Sign Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? SignAttachment { get; set; }
+        public IFormFile? SignAttachment { get; set; }
         [Display(Name = "Tawtheeq Attachment")]
         // ReSharper disable once UnusedAutoPropertyAccessor.Global
-        public HttpPostedFileBase? TawtheeqAttachment { get; set; }
+        public IFormFile? TawtheeqAttachment { get; set; }
     }
 }

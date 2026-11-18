@@ -1,23 +1,52 @@
 @using HossamFullAuth.Models.Enums
 @using HossamFullAuth.ViewModels.Payment
+@using HossamFullAuth.ViewModels.UI
 @model IReadOnlyList<CustomizeViewPaymentViewModel>
-<div class="overflow-x-auto">
-    <table class="w-full min-w-275 text-left">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-4">Payment</th><th class="px-4 py-4">Tenant</th><th class="px-4 py-4">Property / Unit</th><th class="px-4 py-4">Contract</th><th class="px-4 py-4">Due Date</th><th class="px-4 py-4">Method</th><th class="px-4 py-4">Amount</th><th class="px-4 py-4">Status</th><th class="px-5 py-4 text-right">Actions</th></tr></thead>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_ResponsiveTableHint.cshtml")
+<div class="table-scroll" tabindex="0" role="region" aria-label="Payments — scroll horizontally to view all columns">
+    <table class="app-table payment-table w-full text-left">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-4">Payment</th><th class="px-4 py-4">Tenant</th><th class="px-4 py-4">Property / Unit</th><th class="px-4 py-4">Contract</th><th class="px-4 py-4">Due Date</th><th class="px-4 py-4">Method</th><th class="px-4 py-4">Cheque ID</th><th class="px-4 py-4 text-right">Amount</th><th class="px-4 py-4">Status</th><th class="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody class="divide-y divide-slate-100">
         @foreach (var payment in Model)
         {
-            var search = $"{payment.PaymnetId} {payment.TenantName} {payment.ProjectName} {payment.UnitName} {payment.InvoiceNo} {payment.TawtheeqNo} {payment.TypeOfPayment}".ToLowerInvariant();
-            <tr class="payment-row transition-colors hover:bg-slate-50/70" data-search="@search" data-status="@payment.State" data-method="@payment.TypeOfPayment" data-property="@payment.ProjectId">
-                <td class="px-5 py-4"><p class="font-semibold text-slate-800">Payment #@payment.PaymnetId.ToString("D5")</p><p class="mt-0.5 text-xs text-slate-400">@payment.Type</p></td>
-                <td class="px-4 py-4"><a asp-controller="Tenant" asp-action="Get" asp-route-id="@payment.TenantId" class="text-sm font-medium text-slate-700 hover:text-[#0B2545]">@payment.TenantName</a><p class="mt-0.5 text-xs text-slate-400">Tenant #@payment.TenantId.ToString("D5")</p></td>
-                <td class="px-4 py-4"><a asp-controller="Project" asp-action="Get" asp-route-id="@payment.ProjectId" class="block text-sm font-medium text-slate-700 hover:text-[#0B2545]">@payment.ProjectName</a><a asp-controller="Unit" asp-action="Get" asp-route-id="@payment.UnitId" class="mt-0.5 block text-xs text-slate-500 hover:text-[#0B2545]">Unit @payment.UnitName</a></td>
-                <td class="px-4 py-4"><a asp-controller="Contract" asp-action="Get" asp-route-id="@payment.ContractId" class="text-sm font-medium text-[#0B2545] hover:underline">@(payment.InvoiceNo ?? payment.TawtheeqNo ?? $"Contract #{payment.ContractId}")</a></td>
+            var upcoming = payment.Date.Date > DateTime.Today
+                && (payment.Presentation.FilterStatus == "Pending"
+                    || (payment.Presentation.FilterStatus == "ChequeReceived"
+                        && payment.Date.Date > DateTime.Today.AddDays(30)
+                        && payment.Cheque?.ChequeBankBatchId == null));
+            var search = $"{payment.PaymnetId} {payment.TenantName} {payment.ProjectName} {payment.UnitName} {payment.InvoiceNo} {payment.TawtheeqNo} {payment.TypeOfPayment} {payment.Cheque?.ChequeNo} {payment.Amount}".ToLowerInvariant();
+            <tr class="payment-row transition-colors hover:bg-slate-50/70" data-workflow-row data-upcoming="@(upcoming ? "true" : "false")" data-search="@search" data-tenant="@($"{payment.TenantName} {payment.TenantId}")" data-contract="@($"{payment.InvoiceNo} {payment.TawtheeqNo} {payment.ContractId}")" data-location="@($"{payment.ProjectName} {payment.UnitName}")" data-cheque="@payment.Cheque?.ChequeNo" data-amount="@payment.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-due="@payment.Date.ToString("yyyy-MM-dd")" data-status="@payment.Presentation.FilterStatus" data-method="@payment.TypeOfPayment" data-property="@payment.ProjectId">
+                <td class="px-5 py-4"><p class="font-semibold text-slate-800">Payment #@payment.PaymnetId.ToString("D5")</p><p class="mt-0.5 text-xs text-slate-400">@FinancialUiPresentation.PaymentType(payment.Type)</p></td>
+                <td class="table-text px-4 py-4"><a asp-controller="Tenant" asp-action="Get" asp-route-id="@payment.TenantId" class="text-sm font-medium text-slate-700 hover:text-navy-900">@payment.TenantName</a><p class="table-value mt-0.5 text-xs text-slate-400">Tenant #@payment.TenantId.ToString("D5")</p></td>
+                <td class="table-text px-4 py-4"><a asp-controller="Project" asp-action="Get" asp-route-id="@payment.ProjectId" class="block text-sm font-medium text-slate-700 hover:text-navy-900">@payment.ProjectName</a><a asp-controller="Unit" asp-action="Get" asp-route-id="@payment.UnitId" class="mt-0.5 block text-xs text-slate-500 hover:text-navy-900">Unit @payment.UnitName</a></td>
+                <td class="px-4 py-4"><a asp-controller="Contract" asp-action="Get" asp-route-id="@payment.ContractId" class="text-sm font-medium text-navy-900 hover:underline">@(payment.InvoiceNo ?? payment.TawtheeqNo ?? $"Contract #{payment.ContractId}")</a></td>
                 <td class="px-4 py-4 text-sm text-slate-600">@payment.Date.ToString("dd MMM yyyy")</td>
                 <td class="px-4 py-4">@await Html.PartialAsync("Components/_PaymentMethodBadge", payment.TypeOfPayment)</td>
-                <td class="px-4 py-4 text-sm font-bold text-slate-800">AED @payment.Amount.ToString("N2")</td>
-                <td class="px-4 py-4">@await Html.PartialAsync("Components/_PaymentStatusBadge", payment.StatusBadge)</td>
-                <td class="px-5 py-4"><div class="flex justify-end gap-1">@if(payment.State==State.ClearPayment){<a asp-action="GetPayment" asp-route-id="@payment.PaymnetId" class="btn btn-ghost btn-sm no-underline">Receipt</a><a asp-action="EditPayment" asp-route-id="@payment.PaymnetId" class="btn btn-ghost btn-sm no-underline">Edit</a>}else{<a asp-action="Pay" asp-route-id="@payment.PaymnetId" class="btn btn-primary btn-sm no-underline">Record</a><a asp-action="EditPayment" asp-route-id="@payment.PaymnetId" class="btn btn-ghost btn-sm no-underline">Edit</a>}@if(payment.TypeOfPayment==TypeOfPayment.Cheque&&payment.State!=State.BouncePayment&&payment.State!=State.CasePayment){<form asp-action="BouncePayment" method="post" class="inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@payment.PaymnetId" /><input type="hidden" name="res" value="" /><input type="hidden" name="b" value="false" /><button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" onclick="return confirm('Mark this cheque payment as bounced?')">Mark Bounced</button></form>}</div></td>
+                <td class="px-4 py-4 text-sm text-slate-600">
+                    @if (payment.Presentation.CanViewCheque && payment.Cheque != null)
+                    {
+                        <a asp-controller="Cheque" asp-action="Details" asp-route-id="@payment.Cheque.Id" class="font-medium text-navy-900 hover:underline">#@payment.Cheque.Id</a>
+                        @if (!string.IsNullOrWhiteSpace(payment.Cheque.ChequeNo))
+                        {
+                            <span class="mt-1 block text-xs text-slate-500">Number: @payment.Cheque.ChequeNo</span>
+                        }
+                    }
+                    else
+                    {
+                        <span>—</span>
+                    }
+                </td>
+                <td class="whitespace-nowrap px-4 py-4 text-right text-sm font-bold text-slate-800">@FinancialUiPresentation.Aed(payment.Amount)</td>
+                <td class="px-4 py-4"><div class="min-w-36">@await Html.PartialAsync("Components/_PaymentStatusBadge", payment.StatusBadge with { Class = $"{payment.StatusBadge.Class} whitespace-nowrap" })</div></td>
+                <td class="px-5 py-4">
+                    <div class="flex min-w-40 flex-col items-end gap-2">
+                        @if(payment.Presentation.CanRecordPayment)
+                        {
+                            <a asp-action="Pay" asp-route-id="@payment.PaymnetId" class="btn btn-primary btn-sm whitespace-nowrap no-underline">@(payment.TypeOfPayment == TypeOfPayment.Cheque ? "Add Cheque Details" : "Record Payment")</a>
+                        }
+                        <a asp-action="GetPayment" asp-route-id="@payment.PaymnetId" class="btn btn-outline btn-sm whitespace-nowrap no-underline">@(payment.Presentation.CanViewReceipt ? "View Receipt" : "View Details")</a>
+                    </div>
+                </td>
             </tr>
         }
         </tbody>

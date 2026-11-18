@@ -8,7 +8,6 @@
     var dashboardShell = DashboardNavigation.CreateOwnerShell(Model.OwnerName);
     var stats = new DashboardStatCardModel[]
     {
-        new("My Projects", Model.Projects.Count.ToString("N0"), "building", "bg-blue-100 text-blue-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "my-projects"),
         new("Total Income", $"AED {Model.TotalIncome:N2}", "wallet", "bg-violet-100 text-violet-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "my-projects"),
         new("Monthly Income", $"AED {Model.MonthlyIncome:N2}", "wallet", "bg-emerald-100 text-emerald-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "portfolio-analytics"),
         new("Occupancy", $"{Model.OccupancyRate:N1}%", "users", "bg-amber-100 text-amber-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "portfolio-analytics")

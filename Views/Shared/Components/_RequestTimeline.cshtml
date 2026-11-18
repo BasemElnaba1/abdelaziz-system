@@ -1,0 +1,17 @@
+@model IReadOnlyList<HossamFullAuth.ViewModels.Request.RequestTimelineStep>
+<section class="mt-6" aria-labelledby="request-timeline-title">
+    <h2 id="request-timeline-title" class="text-sm font-bold text-navy-900">Request progress</h2>
+    <ol class="mt-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center" aria-label="Request status timeline">
+        @for (var index = 0; index < Model.Count; index++)
+        {
+            var step = Model[index];
+            @if (index > 0)
+            {
+                <li class="self-center px-1 text-slate-300" aria-hidden="true"><span class="sm:hidden">↓</span><span class="hidden sm:block">→</span></li>
+            }
+            <li class="badge justify-center @step.BadgeClass" aria-current="@(step.State is HossamFullAuth.ViewModels.Request.RequestTimelineStepState.Current or HossamFullAuth.ViewModels.Request.RequestTimelineStepState.Rejected ? "step" : null)">
+                @step.Label
+            </li>
+        }
+    </ol>
+</section>

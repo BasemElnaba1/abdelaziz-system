@@ -1,0 +1,11 @@
+@using HossamFullAuth.ViewModels.UI
+@model TopNavbarModel
+<a asp-controller="@Model.BrandController" asp-action="@Model.BrandAction"
+   class="flex shrink-0 items-center gap-2.5 no-underline" aria-label="@TopNavbarModel.BrandName home">
+    <span class="flex h-10 w-10 items-center justify-center text-[#0B1F3A]" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-8 w-8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m3.75 10.5 8.25-6 8.25 6M5.25 9.75V21h13.5V9.75M8.25 21v-6.75h7.5V21M9 11.25h.01M12 11.25h.01M15 11.25h.01" />
+        </svg>
+    </span>
+    <span class="block truncate text-base font-bold tracking-tight text-[#0B1F3A] sm:text-lg">@TopNavbarModel.BrandName</span>
+</a>

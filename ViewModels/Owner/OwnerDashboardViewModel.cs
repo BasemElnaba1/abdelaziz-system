@@ -8,12 +8,15 @@ public sealed class OwnerDashboardViewModel
     public string PortalEmail { get; init; } = string.Empty;
     public IReadOnlyList<OwnerDashboardProjectViewModel> Projects { get; init; } = [];
     public decimal TotalIncome { get; set; }
-    public decimal MonthlyIncome { get; set; }
+    public int CollectedDateUnknownCount { get; set; }
+    public decimal CollectedDateUnknownIncome { get; set; }
     public IReadOnlyList<DashboardRevenuePointModel> IncomeOverview { get; set; } = [];
     public IReadOnlyList<DashboardActivityModel> RecentPayments { get; set; } = [];
     public int TotalUnits { get; init; }
     public int OccupiedUnits { get; init; }
     public int VacantUnits { get; init; }
+    public int ReturnedCheques { get; init; }
+    public int ExpiredContracts { get; init; }
     public int OtherUnits { get; init; }
     public decimal OccupancyRate { get; init; }
 }

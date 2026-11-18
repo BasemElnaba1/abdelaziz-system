@@ -8,8 +8,13 @@ namespace HossamFullAuth.Services.Installment;
 public class InstallmentManagerService : IInstallmentManagerService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser? _currentUser;
 
-    public InstallmentManagerService(IUnitOfWork unitOfWork) => _unitOfWork = unitOfWork;
+    public InstallmentManagerService(IUnitOfWork unitOfWork, ICurrentUser? currentUser = null)
+    {
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+    }
 
     public bool CreateNew(CreateInstallmentViewModel newInstallment)
     {
@@ -17,7 +22,7 @@ public class InstallmentManagerService : IInstallmentManagerService
         return _unitOfWork.CommitChanges() > 0;
     }
 
-    public bool Delete(int id) => _unitOfWork.InstallmentRepository.Remove(id) && _unitOfWork.CommitChanges() > 0;
+    public bool Delete(int id) => _unitOfWork.InstallmentRepository.SoftDelete(id) && _unitOfWork.CommitChanges() > 0;
 
     public IEnumerable<CustomizeInstallmentViewModel> GetAllInstallmentsToJson() =>
         _unitOfWork.InstallmentRepository.GetAllInstallmentsToJson()
@@ -36,8 +41,6 @@ public class InstallmentManagerService : IInstallmentManagerService
             model.Investment.BankAccounts = installment.Investment.BankAccounts?.BankAccountModelToViewModel();
             model.Investment.Owner = installment.Investment.Owner?.OwnerModelToViewModel();
         }
-        if (model.BankAccounts != null)
-            model.BankAccounts.Owner = installment.BankAccounts?.Owner?.OwnerModelToViewModel();
         return model;
     }
 
@@ -55,16 +58,15 @@ public class InstallmentManagerService : IInstallmentManagerService
 
     private ViewInstallmentViewModel PrepareAccounts(ViewInstallmentViewModel model)
     {
-        var ownerId = model.Investment?.OwnerId ?? 0;
-        model.BankAccountOptions = ownerId == 0
-            ? []
-            : _unitOfWork.BankAccountRepository.GetAllByOwnerId(ownerId)
-                .Select(account => account.BankAccountModelToViewModel()).ToList();
+        model.BankAccountOptions = _unitOfWork.BankAccountRepository.GetAllNotDeleted()
+            .Where(account => !account.IsDeleted)
+            .Select(account => account.BankAccountModelToViewModel()).ToList();
         return model;
     }
 
     public bool Pay(ViewInstallmentViewModel installment, string mapPath)
     {
+        using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
         var current = _unitOfWork.InstallmentRepository.Get(installment.Id);
         if (current == null || current.State != InstallmentState.Pending || !CanUseAccount(current, installment.BankAccountsId))
             return false;
@@ -77,10 +79,31 @@ public class InstallmentManagerService : IInstallmentManagerService
         current.ReceiptAttachment = AttachmentService.CheckFileAbleToSave(installment.ReceiptAtt)
             ? AttachmentService.SaveImg(installment.ReceiptAtt, mapPath, "Investment") : null;
         current.State = InstallmentState.Clear;
+        var balanceBefore = account.AccountValue;
         account.AccountValue -= current.Amount;
+        current.RequiresBankAccountTransaction = true;
         _unitOfWork.InstallmentRepository.Edit(current);
         _unitOfWork.BankAccountRepository.Edit(account);
+        var userId = _currentUser?.UserId ?? current.UpdatedByUser;
+        _unitOfWork.BankAccountTransactionRepository.Add(
+            new Models.Entities.BankAccountTransaction
+            {
+                BankAccount = account,
+                BankAccountId = account.Id,
+                TransactionType = BankAccountTransactionType.InstallmentPayment,
+                Direction = BankAccountTransactionDirection.Debit,
+                Amount = current.Amount,
+                BalanceBefore = balanceBefore,
+                BalanceAfter = account.AccountValue,
+                TransactionDate = current.Date,
+                Description = $"Installment #{current.Id} payment",
+                Installment = current,
+                InstallmentId = current.Id,
+                CreatedByUser = userId,
+                UpdatedByUser = userId
+            });
         _unitOfWork.CommitChanges();
+        transaction.Commit();
         return true;
     }
 
@@ -92,24 +115,73 @@ public class InstallmentManagerService : IInstallmentManagerService
 
     public bool Edit(ViewInstallmentViewModel installment, string mapPath)
     {
+        using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
         var current = _unitOfWork.InstallmentRepository.Get(installment.Id);
         if (current == null || current.State != InstallmentState.Clear || !CanUseAccount(current, installment.BankAccountsId))
             return false;
         var previousAccount = _unitOfWork.BankAccountRepository.Get(current.BankAccountsId);
         var newAccount = _unitOfWork.BankAccountRepository.Get(installment.BankAccountsId);
         if (previousAccount == null || newAccount == null) return false;
+        if (previousAccount.Id != newAccount.Id
+            && (_unitOfWork.BankAccountTransactionRepository.Exists(
+                    BankAccountTransactionType.InstallmentTransferDebit, current.Id)
+                || _unitOfWork.BankAccountTransactionRepository.Exists(
+                    BankAccountTransactionType.InstallmentTransferCredit, current.Id)))
+            return false;
 
         current.BankAccountsId = installment.BankAccountsId;
         current.CheckAttachment = AttachmentService.CheckFileAbleToSave(installment.CheckAtt)
             ? AttachmentService.SaveImg(installment.CheckAtt, mapPath, "Investment") : current.CheckAttachment;
         current.ReceiptAttachment = AttachmentService.CheckFileAbleToSave(installment.ReceiptAtt)
             ? AttachmentService.SaveImg(installment.ReceiptAtt, mapPath, "Investment") : current.ReceiptAttachment;
-        newAccount.AccountValue -= current.Amount;
-        previousAccount.AccountValue += current.Amount;
+        if (previousAccount.Id != newAccount.Id)
+        {
+            var previousBefore = previousAccount.AccountValue;
+            var newBefore = newAccount.AccountValue;
+            previousAccount.AccountValue += current.Amount;
+            newAccount.AccountValue -= current.Amount;
+            current.RequiresBankAccountTransaction = true;
+            var userId = _currentUser?.UserId ?? current.UpdatedByUser;
+            _unitOfWork.BankAccountTransactionRepository.Add(
+                new Models.Entities.BankAccountTransaction
+                {
+                    BankAccount = previousAccount,
+                    BankAccountId = previousAccount.Id,
+                    TransactionType = BankAccountTransactionType.InstallmentTransferCredit,
+                    Direction = BankAccountTransactionDirection.Credit,
+                    Amount = current.Amount,
+                    BalanceBefore = previousBefore,
+                    BalanceAfter = previousAccount.AccountValue,
+                    TransactionDate = DateTime.UtcNow,
+                    Description = $"Installment #{current.Id} account transfer reversal",
+                    Installment = current,
+                    InstallmentId = current.Id,
+                    CreatedByUser = userId,
+                    UpdatedByUser = userId
+                });
+            _unitOfWork.BankAccountTransactionRepository.Add(
+                new Models.Entities.BankAccountTransaction
+                {
+                    BankAccount = newAccount,
+                    BankAccountId = newAccount.Id,
+                    TransactionType = BankAccountTransactionType.InstallmentTransferDebit,
+                    Direction = BankAccountTransactionDirection.Debit,
+                    Amount = current.Amount,
+                    BalanceBefore = newBefore,
+                    BalanceAfter = newAccount.AccountValue,
+                    TransactionDate = DateTime.UtcNow,
+                    Description = $"Installment #{current.Id} account transfer payment",
+                    Installment = current,
+                    InstallmentId = current.Id,
+                    CreatedByUser = userId,
+                    UpdatedByUser = userId
+                });
+        }
         _unitOfWork.InstallmentRepository.Edit(current);
         _unitOfWork.BankAccountRepository.Edit(newAccount);
         _unitOfWork.BankAccountRepository.Edit(previousAccount);
         _unitOfWork.CommitChanges();
+        transaction.Commit();
         return true;
     }
 
@@ -118,7 +190,7 @@ public class InstallmentManagerService : IInstallmentManagerService
         var investment = _unitOfWork.InvestmentRepository.Get(installment.InvestmentId);
         var account = _unitOfWork.BankAccountRepository.Get(accountId);
         return investment != null && account != null
-            && account.OwnerId == investment.OwnerId
+            && !account.IsDeleted
             && installment.Amount < account.AccountValue;
     }
 

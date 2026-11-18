@@ -4,6 +4,7 @@ using HossamFullAuth.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 
 // ReSharper disable once CheckNamespace
 namespace HossamFullAuth.Repositories.Payment.Interfaces
@@ -14,9 +15,7 @@ using Payment = HossamFullAuth.Models.Entities.Payment;
     {
         IEnumerable<Payment> GetRecentPaymentPayments();
         ICollection<Payment> GetByContractId(int id);
-        bool CheckPayment(int id);
-        bool CheckAllPayments(int id);
-        IEnumerable<CustomizeViewContractViewModel> FindPayment(Func<Payment, bool> p);
+        IEnumerable<CustomizeViewContractViewModel> FindPayment(Expression<Func<Payment, bool>> predicate);
 
         //bool IsExist(string name);
         IEnumerable<Payment> GetAllPendingAndBouncePaymnets();
@@ -29,5 +28,33 @@ using Payment = HossamFullAuth.Models.Entities.Payment;
         ICollection<Payment> GetByContractIdRentPaymnet(int contractId);
         IEnumerable<Payment> GetAllPaymentsInFullDate(DateTime startDate, DateTime endDate, int projectId);
         Task<IReadOnlyList<Payment>> GetReceivedPaymentsForProjectsAsync(IReadOnlyCollection<int> projectIds);
+        Task<IReadOnlyList<ViewModels.Report.MainReportPaymentQueryRow>> GetMainReportCandidatesAsync(
+            int projectId,
+            CancellationToken cancellationToken = default, IReadOnlyCollection<int>? unitIds = null);
+        Task<IReadOnlyList<ViewModels.Report.UnitFinancialPaymentQueryRow>>
+            GetForUnitFinancialHistoryAsync(
+                IReadOnlyCollection<int> contractIds,
+                CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ViewModels.Dashboard.DashboardRevenueCandidateRow>>
+            GetDashboardRevenueCandidatesAsync(
+                DateTime fromInclusive,
+                DateTime toExclusive,
+                CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ViewModels.Dashboard.DashboardRecentPaymentRow>>
+            GetDashboardRecentActivityAsync(int count, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<ViewModels.Owner.OwnerIncomePaymentQueryRow>> GetOwnerIncomePaymentCandidatesAsync(
+            string applicationUserId,
+            int? projectId = null,
+            CancellationToken cancellationToken = default);
+        Task<IReadOnlyDictionary<int, PaymentScheduleFinancialEvidence>>
+            GetScheduleFinancialEvidenceAsync(
+                IReadOnlyCollection<int> paymentIds,
+                CancellationToken cancellationToken = default);
     }
+
+    public sealed record PaymentScheduleFinancialEvidence(
+        int PaymentId,
+        bool HasSettlementJournal,
+        bool HasReconciliationExecution,
+        bool HasReconciliationCase);
 }

@@ -1,7 +1,7 @@
 @using HossamFullAuth.ViewModels.Dashboard
 @model IReadOnlyList<DashboardStatCardModel>
 
-<section aria-label="Portfolio summary" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section aria-label="Portfolio summary" class="grid grid-cols-2 gap-2 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
     @foreach (var stat in Model)
     {
         @await Html.PartialAsync("~/Views/Dashboard/Components/_StatCard.cshtml", stat)

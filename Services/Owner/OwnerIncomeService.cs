@@ -1,54 +1,59 @@
 using HossamFullAuth.Repositories.Interfaces;
+using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Services.Payment;
 
 namespace HossamFullAuth.Services.Owner;
 
 public sealed class OwnerIncomeService : IOwnerIncomeService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IPaymentFinancialCollectionEvaluator _financialCollectionEvaluator;
 
-    public OwnerIncomeService(IUnitOfWork unitOfWork)
+    public OwnerIncomeService(
+        IUnitOfWork unitOfWork,
+        IPaymentFinancialCollectionEvaluator financialCollectionEvaluator)
     {
         _unitOfWork = unitOfWork;
+        _financialCollectionEvaluator = financialCollectionEvaluator;
     }
 
     public async Task<OwnerIncomePortfolio> GetOwnerIncomeAsync(
         string applicationUserId,
-        int? projectId = null)
+        int? projectId = null,
+        CancellationToken cancellationToken = default)
     {
-        var ownerships = (await _unitOfWork.OwnerRepository.GetPortalProjectOwnershipsAsync(
-                applicationUserId,
-                projectId))
-            .ToDictionary(
-                ownership => ownership.ProjectId,
-                ownership => ownership.OwnershipPercentage);
-
-        if (ownerships.Count == 0)
-        {
-            return new OwnerIncomePortfolio();
-        }
-
-        var ownedProjectIds = ownerships.Keys.ToList();
-        var receivedPayments = await _unitOfWork.PaymentRepository
-            .GetReceivedPaymentsForProjectsAsync(ownedProjectIds);
+        var candidates = await _unitOfWork.PaymentRepository
+            .GetOwnerIncomePaymentCandidatesAsync(applicationUserId, projectId, cancellationToken);
+        var evaluations = await _financialCollectionEvaluator.EvaluateManyAsync(
+            candidates.Select(payment => payment.PaymentId).ToArray(),
+            cancellationToken);
+        var receivedPayments = candidates
+            .Where(payment => evaluations.TryGetValue(payment.PaymentId, out var evaluation)
+                              && evaluation.Status == FinancialCollectionStatus.Collected)
+            .Select(payment => new
+            {
+                Payment = payment,
+                Evaluation = evaluations[payment.PaymentId]
+            });
 
         return new OwnerIncomePortfolio
         {
             Payments = receivedPayments
                 .Select(payment =>
                 {
-                    var projectId = payment.Contract.Unit.ProjectId;
-                    var ownershipPercentage = ownerships[projectId];
                     return new OwnerIncomePayment
                     {
-                        PaymentId = payment.Id,
-                        ProjectId = projectId,
-                        ProjectName = payment.Contract.Unit.Project.Name,
-                        UnitName = payment.Contract.Unit.Name,
-                        TenantName = payment.Contract.Tenant.FirstName + " " + payment.Contract.Tenant.LastName,
-                        Date = payment.Date,
-                        PropertyIncome = payment.Amount,
-                        OwnershipPercentage = ownershipPercentage,
-                        OwnerIncomeShare = CalculateShare(payment.Amount, ownershipPercentage)
+                        PaymentId = payment.Payment.PaymentId,
+                        ProjectId = payment.Payment.ProjectId,
+                        ProjectName = payment.Payment.ProjectName,
+                        UnitName = payment.Payment.UnitName,
+                        TenantName = payment.Payment.TenantName,
+                        CollectionDate = payment.Evaluation.CollectionDate?.Date,
+                        PropertyIncome = payment.Payment.Amount,
+                        OwnershipPercentage = payment.Payment.OwnershipPercentage,
+                        OwnerIncomeShare = CalculateShare(
+                            payment.Payment.Amount,
+                            payment.Payment.OwnershipPercentage)
                     };
                 })
                 .ToList()

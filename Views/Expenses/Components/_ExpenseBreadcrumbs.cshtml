@@ -1,0 +1,37 @@
+@using HossamFullAuth.ViewModels.Expenses
+@model ExpenseDetailsViewModel
+@{
+    var currentPage = ViewData["CurrentExpensePage"] as string;
+}
+<nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
+    <a asp-controller="Supplier" asp-action="Index" class="hover:text-navy-900">Suppliers</a>
+    <span>/</span>
+    @if (Model.CanOpenSupplier)
+    {
+        <a asp-controller="Supplier" asp-action="Details" asp-route-id="@Model.SupplierId" class="hover:text-navy-900">@Model.SupplierName</a>
+    }
+    else
+    {
+        <span>@Model.SupplierName</span>
+    }
+    <span>/</span>
+    @if (Model.SourceType == ExpenseSourceType.SupplierContract && Model.CanOpenSource)
+    {
+        <a asp-controller="SupplierContract" asp-action="Details" asp-route-id="@Model.SourceId" asp-fragment="contract-expenses" class="hover:text-navy-900">@Model.SourceReference</a>
+    }
+    else
+    {
+        <span>@Model.SourceReference</span>
+    }
+    <span>/</span>
+    @if (!string.IsNullOrWhiteSpace(currentPage))
+    {
+        <a asp-controller="Expenses" asp-action="Details" asp-route-id="@Model.Id" class="hover:text-navy-900">@Model.ExpenseReference</a>
+        <span>/</span>
+        <span class="font-medium text-slate-700">@currentPage</span>
+    }
+    else
+    {
+        <span class="font-medium text-slate-700">@Model.ExpenseReference</span>
+    }
+</nav>

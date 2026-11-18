@@ -21,10 +21,10 @@ namespace HossamFullAuth .Controllers.Owner
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Index()
+        public async Task<ActionResult> Index([FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists)
         {
-            return View(_ownerManagerService.BuildIndexViewModel());
-
+            var model = await lists.OwnersAsync(HttpContext.RequestAborted);
+            return model == null ? NotFound() : View(model);
         }
 
         [HttpGet]
@@ -77,7 +77,7 @@ namespace HossamFullAuth .Controllers.Owner
                 return View(editOwner);
             }
 
-            return RedirectToAction("Create");
+            return NotFound();
 
         }
 
@@ -102,6 +102,15 @@ namespace HossamFullAuth .Controllers.Owner
 
         }
 
+        [HttpPost]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public IActionResult ClearActivationLink()
+        {
+            TempData.Remove("OwnerActivationLink");
+            return NoContent();
+        }
+
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public ActionResult Get(int id)
@@ -112,7 +121,7 @@ namespace HossamFullAuth .Controllers.Owner
                 return View(owner);
             }
 
-            return RedirectToAction("Create");
+            return NotFound();
 
         }
 
@@ -121,7 +130,7 @@ namespace HossamFullAuth .Controllers.Owner
         public ActionResult Delete(int id)
         {
             var owner = _ownerManagerService.Get(id);
-            return owner == null ? RedirectToAction("Index") : View(owner);
+            return owner == null ? NotFound() : View(owner);
         }
 
         [HttpPost]

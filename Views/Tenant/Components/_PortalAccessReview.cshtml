@@ -1,0 +1,80 @@
+@using HossamFullAuth.ViewModels.Tenant
+@model TenantPortalAccessReviewViewModel
+
+<div data-portal-review-content data-application-user-id="@Model.Account.ApplicationUserId">
+    <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-sky-600">Portal access request</p>
+            <h2 id="portal-access-review-title" class="mt-1 text-xl font-bold text-navy-900">Review &amp; Link</h2>
+        </div>
+        <button type="button" class="modal-close" data-app-modal-close aria-label="Close review">×</button>
+    </div>
+
+    <div class="max-h-[75vh] overflow-y-auto px-5 py-5 sm:px-6">
+        <div class="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/60 p-4 sm:grid-cols-2">
+            <div><p class="text-xs font-bold uppercase tracking-wide text-slate-400">Portal user</p><p class="mt-1 font-semibold text-slate-800">@Model.Account.DisplayName</p></div>
+            <div><p class="text-xs font-bold uppercase tracking-wide text-slate-400">Email</p><p class="mt-1 break-all font-semibold text-slate-800">@Model.Account.Email</p></div>
+        </div>
+
+        <div class="mt-5 form-field">
+            <label for="portal-review-tenant" class="form-label">Select the existing tenant</label>
+            <select id="portal-review-tenant"
+                    class="select"
+                    data-portal-review-tenant
+                    data-review-url="@Url.Action("PortalAccessReview", "Tenant", new { applicationUserId = Model.Account.ApplicationUserId })">
+                <option value="">Select a tenant</option>
+                @foreach (var tenant in Model.Account.TenantOptions)
+                {
+                    <option value="@tenant.TenantId" selected="@(tenant.TenantId == Model.SelectedTenantId)">@tenant.DisplayName · @tenant.Email</option>
+                }
+            </select>
+            <p class="text-xs text-slate-500">An exact email match is suggested, but approval always requires manual confirmation.</p>
+        </div>
+
+        @if (Model.SelectedTenantId.HasValue)
+        {
+            <div class="mt-5 rounded-xl border border-slate-200 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div><p class="text-xs font-bold uppercase tracking-wide text-slate-400">Selected tenant</p><p class="mt-1 font-bold text-navy-900">@Model.SelectedTenantName</p><p class="mt-0.5 text-sm text-slate-500">@Model.SelectedTenantEmail</p></div>
+                    <span class="badge @(Model.HasRelevantContract ? "badge-green" : "badge-red")">@(Model.HasRelevantContract ? "Contract verified" : "No relevant contract")</span>
+                </div>
+            </div>
+
+            @if (Model.Contracts.Count > 0)
+            {
+                <div class="mt-4 space-y-3">
+                    @foreach (var contract in Model.Contracts)
+                    {
+                        <article class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2"><p class="font-bold text-navy-900">@contract.ContractNumber</p><span class="badge badge-blue">@contract.Status</span></div>
+                            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                <div><dt class="text-xs font-semibold uppercase text-slate-400">Property / Project</dt><dd class="mt-1 font-semibold text-slate-700">@contract.ProjectName</dd></div>
+                                <div><dt class="text-xs font-semibold uppercase text-slate-400">Unit</dt><dd class="mt-1 font-semibold text-slate-700">@contract.UnitName</dd></div>
+                                <div><dt class="text-xs font-semibold uppercase text-slate-400">Start date</dt><dd class="mt-1 font-semibold text-slate-700">@contract.StartDate.ToString("dd MMM yyyy")</dd></div>
+                                <div><dt class="text-xs font-semibold uppercase text-slate-400">End date</dt><dd class="mt-1 font-semibold text-slate-700">@contract.EndDate.ToString("dd MMM yyyy")</dd></div>
+                            </dl>
+                        </article>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">This tenant has no active or renewed contract. Approval is blocked.</div>
+            }
+        }
+        else
+        {
+            <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Select a tenant to review its contract before approval.</div>
+        }
+    </div>
+
+    <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-4 sm:px-6">
+        <button type="button" class="btn btn-outline" data-app-modal-close>Cancel</button>
+        <form asp-action="ApprovePortalAccess" method="post" data-portal-access-form>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="applicationUserId" value="@Model.Account.ApplicationUserId" />
+            <input type="hidden" name="tenantId" value="@Model.SelectedTenantId" />
+            <button type="submit" class="btn btn-primary" disabled="@(!Model.SelectedTenantId.HasValue || !Model.HasRelevantContract)">Approve Portal Access</button>
+        </form>
+    </div>
+</div>

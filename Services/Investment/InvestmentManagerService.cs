@@ -27,10 +27,9 @@ public class InvestmentManagerService : IInvestmentManagerService
         {
             viewModel.OwnerId = viewModel.OwnerOptions.FirstOrDefault()?.Id ?? 0;
         }
-        viewModel.BankAccountOptions = viewModel.OwnerId == 0
-            ? []
-            : _unitOfWork.BankAccountRepository.GetAllByOwnerId(viewModel.OwnerId)
-                .Select(account => account.BankAccountModelToViewModel()).ToList();
+        viewModel.BankAccountOptions = _unitOfWork.BankAccountRepository.GetAllNotDeleted()
+            .Where(account => !account.IsDeleted)
+            .Select(account => account.BankAccountModelToViewModel()).ToList();
     }
 
     public InvestmentOperationResult CreateNew(CreateInvestmentViewModel newInvestment, InvestmentInstallmentSubmission submission)
@@ -38,8 +37,8 @@ public class InvestmentManagerService : IInvestmentManagerService
         var result = new InvestmentOperationResult();
         if (!_unitOfWork.OwnerRepository.IsExist(newInvestment.OwnerId))
             result.AddError(nameof(newInvestment.OwnerId), "The selected owner was not found.");
-        if (!_unitOfWork.BankAccountRepository.BelongsToOwner(newInvestment.BankAccountsId, newInvestment.OwnerId))
-            result.AddError(nameof(newInvestment.BankAccountsId), "The selected bank account does not belong to this owner.");
+        if (!_unitOfWork.BankAccountRepository.IsActive(newInvestment.BankAccountsId))
+            result.AddError(nameof(newInvestment.BankAccountsId), "Select an active bank account.");
         if (submission.Dates.Count < newInvestment.NoOfInstallments || submission.Amounts.Count < newInvestment.NoOfInstallments)
         {
             result.AddError(nameof(newInvestment.Installments), "Enter a date and amount for every installment.");
@@ -77,7 +76,7 @@ public class InvestmentManagerService : IInvestmentManagerService
         return result;
     }
 
-    public bool Delete(int id) => _unitOfWork.InvestmentRepository.Remove(id) && _unitOfWork.CommitChanges() > 0;
+    public bool Delete(int id) => _unitOfWork.InvestmentRepository.SoftDelete(id) && _unitOfWork.CommitChanges() > 0;
 
     public ViewInvestmentViewModel? GetIncludeAll(int id)
     {

@@ -9,14 +9,17 @@ namespace HossamFullAuth.Services.Accounts
     public interface IBankAccountServiceManager
     {
         List<ViewModels.Account.ViewAccountViewModel> GetAllAccounts();
-        IEnumerable<ViewAccountViewModel> GetAllAccountsByOwnerId(int id);
-        BankAccountIndexViewModel? GetAccountsPage(int ownerId);
-        CreateBankAccountViewModel? BuildCreateViewModel(int ownerId);
+        BankAccountStaffIndexViewModel GetIndexPage();
+        BankAccountIndexViewModel GetAccountsPage();
+        CreateBankAccountViewModel BuildCreateViewModel();
+        CreateBankAccountViewModel? BuildCreateViewModelForProject(int projectId);
         bool Create(CreateBankAccountViewModel viewModel);
         ViewAccountViewModel? Get(int id);
-        bool Edit(EditBankAccountViewModel viewModel);
-        IEnumerable<ViewAccountViewModel> GetAllAccountsIncludeOwner();
-        IEnumerable<Models.Log.BankAccountLog> GetHistoryFor(int id);
+        EditBankAccountViewModel? BuildEditViewModel(int id);
+        EditBankAccountViewModel? BuildEditViewModelForProject(int id, int projectId);
+        bool IsLinkedToProject(int accountId, int projectId);
+        BankAccountDetailsViewModel? GetDetails(int id);
+        BankAccountEditResult Edit(EditBankAccountViewModel viewModel);
         List<ViewAccountViewModel> GetAllAccountsWithSelectedProject(int projectId);
     }
 }

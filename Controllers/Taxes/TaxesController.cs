@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace HossamFullAuth .Controllers.Taxes
 {
+    // Legacy MVC5 UI is incomplete; keep this module outside the active route surface.
+    [NonController]
     [Authorize]
 
     public class TaxesController : Controller
@@ -88,7 +90,7 @@ namespace HossamFullAuth .Controllers.Taxes
             return View(viewModel);
         }
 
-        [HttpGet]
+        [HttpPost]
         [Authorize(Roles = RoleName.All)]
 
         public ActionResult Delete(int id, int ownerId)

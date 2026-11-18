@@ -10,5 +10,8 @@ using UnitHistory = HossamFullAuth.Models.Entities.UnitHistory;
     {
         IEnumerable<UnitHistory> GetRecentUnitHistorys();
         List<UnitHistory> GetByUnitId(int id);
+        Task<IReadOnlyList<ViewModels.Report.UnitStatusHistoryQueryRow>> GetForFinancialHistoryAsync(
+            int unitId,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -1,0 +1,6 @@
+@model HossamFullAuth.ViewModels.UI.FinancialStatusBadgeModel
+<span class="badge @Model.Classes @Model.Class">@Model.Label</span>
+@if (!string.IsNullOrWhiteSpace(Model.SupportingText))
+{
+    <span class="mt-1 block text-xs text-slate-500">@Model.SupportingText</span>
+}

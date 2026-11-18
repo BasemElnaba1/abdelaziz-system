@@ -14,7 +14,7 @@ namespace HossamFullAuth.Services.Request
         Models.Entities.Request CreateRequestForSupplier(CreateRequestViewModel request);
         ViewRequestViewModel? Get(int id);
         RequestLookupOptions GetLookupOptions();
-        bool EditRequest(ViewRequestViewModel request);
+        RequestEditResult EditRequest(ViewRequestViewModel request);
         void EditNoOfPayment(int? id, int noOfPayment);
         bool RemoveRequest(int id);
         ViewRequestViewModel? Details(int? id);
@@ -26,5 +26,12 @@ namespace HossamFullAuth.Services.Request
 
         void CheckState(int id);
         
+    }
+
+    public sealed record RequestEditResult(bool Succeeded, bool NotFound = false, string? Error = null)
+    {
+        public static RequestEditResult Success() => new(true);
+        public static RequestEditResult Missing() => new(false, NotFound: true);
+        public static RequestEditResult Failure(string error) => new(false, Error: error);
     }
 }

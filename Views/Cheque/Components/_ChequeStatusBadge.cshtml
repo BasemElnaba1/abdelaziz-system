@@ -1,0 +1,4 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.UI
+@model ChequeStatus
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", FinancialUiPresentation.Cheque(Model))

@@ -19,3 +19,9 @@
     width: 100%;
     opacity: .9;
 }
+
+@media (max-width: 767px) {
+  .account-container { padding: 1rem; }
+  .account-box { padding: 1.25rem; min-width: 0; }
+  .account-box input, .account-box select, .account-box button { max-width: 100%; min-height: 44px; font-size: 16px; }
+}

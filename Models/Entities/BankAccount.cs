@@ -4,14 +4,11 @@ namespace HossamFullAuth.Models.Entities
 {
     [Table("BankAccount")]
 
-    public class BankAccounts : BaseModel
+    public class BankAccounts : BaseModel, IConcurrencyTracked
     {
+        public Guid Version { get; set; } = Guid.NewGuid();
         public string AccountName { get; set; }
         public decimal AccountValue { get; set; }
 
-        //relation//
-        [ForeignKey("Owner")]
-        public int OwnerId { get; set; }
-        public Owner Owner { get; set; }
     }
 }

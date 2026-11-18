@@ -11,4 +11,4 @@
     };
     var label = Model switch { ContractState.New => "Active", ContractState.ReNew => "Renewed", ContractState.Terminate => "Terminated", ContractState.Close => "Closed", ContractState.Case => "Case", _ => Model.ToString() };
 }
-<span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold @badge">@label</span>
+<span class="badge @badge">@label</span>

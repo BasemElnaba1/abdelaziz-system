@@ -12,7 +12,12 @@ namespace HossamFullAuth.Services.Owner
         Task<OwnerOperationResult> Edit(EditOwnerViewModel owner);
         Task<bool> Delete(int id);
         IReadOnlyList<ProjectOwnershipOptionViewModel> GetProjectOwnershipOptions(int? ownerId = null);
-        Task<OwnerDashboardViewModel?> GetPortalDashboard(string applicationUserId);
-        Task<OwnerDashboardProjectViewModel?> GetPortalProject(string applicationUserId, int projectId);
+        Task<OwnerDashboardViewModel?> GetPortalDashboard(
+            string applicationUserId,
+            CancellationToken cancellationToken = default);
+        Task<OwnerDashboardProjectViewModel?> GetPortalProject(
+            string applicationUserId,
+            int projectId,
+            CancellationToken cancellationToken = default);
     }
 }

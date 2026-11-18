@@ -16,7 +16,7 @@ namespace HossamFullAuth.Models.Entities
         public bool IsPay { get; set; } = false;
         [DataType(DataType.Date)] public DateTime? IsPayDate { get; set; }
         public decimal Amount { get; set; }
-        public string TaxAttachment { get; set; }
+        public string? TaxAttachment { get; set; }
 
     }
 }

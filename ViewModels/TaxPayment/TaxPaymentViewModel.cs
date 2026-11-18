@@ -31,9 +31,9 @@ namespace HossamFullAuth.ViewModels.TaxPayment
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         public decimal Amount { get; set; }
         [Display(Name = "Tax Attachment")]
-        public string TaxAtt { get; set; }
+        public string? TaxAtt { get; set; }
         [Display(Name = "Tax Attachment")]
-        public HttpPostedFileBase TaxAttachment { get; set; }
+        public HttpPostedFileBase? TaxAttachment { get; set; }
     }
 
     public class CreateTaxPaymentViewModel : ViewTaxPaymentViewModel

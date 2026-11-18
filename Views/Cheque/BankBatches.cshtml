@@ -1,0 +1,8 @@
+@using HossamFullAuth.ViewModels.Cheque
+@using HossamFullAuth.ViewModels.UI
+@model IReadOnlyList<ChequeBankBatchListItemViewModel>
+@{ ViewData["Title"] = "Cheque Bank Batches"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_ChequePageHeader")
+<main class="min-h-full bg-slate-50"><div class="app-container py-8"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index">Cheques</a><span>/</span><span class="font-medium text-slate-700">Bank batches</span></nav><h1 class="text-3xl font-bold text-navy-900">Cheque Bank Batches</h1><p class="mt-2 text-sm text-slate-500">Submission history and bank reconciliation progress.</p>
+@await Html.PartialAsync("Components/_BankBatchList", Model)
+</div></main>

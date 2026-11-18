@@ -14,12 +14,18 @@ using Owner = HossamFullAuth.Models.Entities.Owner;
         IEnumerable<Owner> GetAllNotDeletedIncludeProjects();
         Task<Owner?> GetWithPortalAccountAsync(int id);
         Task<bool> HasProjectRelationshipsAsync(int id);
-        Task<Owner?> GetPortalPortfolioAsync(string applicationUserId);
+        Task<ViewModels.Owner.OwnerPortalHeaderQueryModel?> GetPortalHeaderAsync(
+            string applicationUserId,
+            CancellationToken cancellationToken = default);
         Task<bool> IsActivePortalUserAsync(string applicationUserId);
         Task<bool> IsUsablePortalUserAsync(string applicationUserId);
-        Task<ProjectOwner?> GetPortalProjectOwnershipAsync(string applicationUserId, int projectId);
-        Task<IReadOnlyList<ProjectOwner>> GetPortalProjectOwnershipsAsync(
+        Task<IReadOnlyList<ViewModels.Owner.OwnerPortalProjectQueryModel>> GetPortalProjectsAsync(
             string applicationUserId,
-            int? projectId = null);
+            int? projectId = null,
+            CancellationToken cancellationToken = default);
+        Task<ViewModels.Owner.OwnerPortalSummaryQueryModel> GetPortalSummaryAsync(
+            string applicationUserId,
+            DateTime asOfDate,
+            CancellationToken cancellationToken = default);
     }
 }

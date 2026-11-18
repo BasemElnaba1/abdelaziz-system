@@ -1,0 +1,84 @@
+@model HossamFullAuth.ViewModels.SupplierPortal.SupplierPortalModel
+@using HossamFullAuth.Services.Request
+@{
+    var section = ViewData["Section"] as string ?? "Overview";
+    var overview = section == "Overview";
+    var contracts = section == "My Contract";
+    var completed = section == "Completed Jobs";
+    var title = contracts ? "Contracts" : completed ? "Completed Jobs" : overview ? "Overview" : "Jobs";
+    ViewData["Title"] = title;
+}
+<main class="min-h-full bg-slate-50">
+<div class="app-container space-y-5 py-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-navy-900 px-6 py-6 text-white">
+        <div><p class="text-xs font-bold uppercase tracking-wider text-sky-300">Contractor workspace</p>
+        <h1 class="mt-1 text-2xl font-bold sm:text-3xl">@title</h1>
+        <p class="mt-2 text-sm text-slate-200">@Model.Name · Maintenance work orders</p></div>
+        @if (overview) { <a asp-action="Jobs" class="btn bg-white text-navy-900 no-underline">View All Jobs</a> }
+    </header>
+    @if (overview)
+    {
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Job summary">
+        @foreach (var metric in new[] {
+            ("New Requests", Model.NewCount, "Jobs", "new"),
+            ("Tenant Approval", Model.TenantApprovalCount, "Jobs", "tenant"),
+            ("Employee Approval", Model.EmployeeApprovalCount, "Jobs", "employee"),
+            ("In Progress", Model.UnderActionCount, "Jobs", "progress"),
+            ("Awaiting Verification", Model.VerificationCount, "Jobs", "verification"),
+            ("Completed", Model.CompletedCount, "Completed", "all") })
+        {
+            <a asp-action="@metric.Item3" asp-route-filter="@metric.Item4" class="card p-4 no-underline transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-navy-600">
+                <p class="text-xs font-semibold text-slate-500">@metric.Item1</p><p class="mt-2 text-3xl font-bold text-navy-900">@metric.Item2</p>
+            </a>
+        }
+        </section>
+    }
+    @if (!contracts)
+    {
+        <section class="card p-4 sm:p-6" aria-labelledby="jobs-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 id="jobs-heading" class="text-lg font-bold text-navy-900">@(completed ? "Completed Jobs" : overview ? "Jobs Requiring Action" : "Maintenance Jobs")</h2>
+                <p class="mt-1 text-sm text-slate-500">@(completed ? "Review finished work and completion photos." : "Review new requests, start approved work, and complete repairs.")</p></div>
+            </div>
+            @if (!completed)
+            {
+                <nav class="mt-4 flex flex-wrap gap-2" aria-label="Filter jobs">
+                @foreach (var filter in new[] { ("all", "All"), ("new", "New"), ("waiting", "Waiting Approval"), ("progress", "In Progress"), ("verification", "Verification") })
+                {
+                    var active = Model.Filter == filter.Item1 || filter.Item1 == "waiting" && Model.Filter is "tenant" or "employee";
+                    <a asp-action="@(overview ? "Index" : "Jobs")" asp-route-filter="@filter.Item1" class="btn btn-sm @(active ? "btn-primary" : "btn-outline") no-underline" aria-current="@(active ? "page" : null)">@filter.Item2</a>
+                }
+                </nav>
+                @if (Model.Filter is "tenant" or "employee") { <p class="mt-3 text-sm text-slate-500">Showing jobs waiting for @(Model.Filter == "tenant" ? "tenant" : "employee") approval.</p> }
+            }
+            @if (Model.Jobs.Count == 0) { <p class="py-8 text-center text-sm text-slate-500">No @(completed ? "completed jobs yet" : "jobs match this view").</p> }
+            <div class="mt-2 divide-y divide-slate-100">
+            @foreach (var job in Model.Jobs)
+            {
+                @await Html.PartialAsync("Components/_JobRow", job)
+            }
+            </div>
+            @if (overview) { <a asp-action="Jobs" asp-route-filter="@Model.Filter" class="mt-3 inline-block text-sm font-semibold text-navy-700">View all matching jobs →</a> }
+        </section>
+    }
+    @if (overview || contracts)
+    {
+        <section class="card p-4 sm:p-6" aria-labelledby="contracts-heading">
+            <div class="flex items-center justify-between gap-4"><h2 id="contracts-heading" class="text-lg font-bold text-navy-900">Contracts</h2>
+            @if (overview) { <a asp-action="Contract" class="text-sm font-semibold text-navy-700">View all →</a> }</div>
+            @if (Model.Contracts.Count == 0) { <p class="mt-4 text-sm text-slate-500">No linked contracts are available. Contact management if you need assistance.</p> }
+            <div class="mt-2 divide-y divide-slate-100">
+            @foreach (var contract in Model.Contracts)
+            {
+                <article class="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div><h3 class="text-sm font-bold text-navy-900">@contract.Building · Contract #@contract.Id</h3>
+                    <p class="mt-1 text-xs text-slate-500">@contract.StartDate.ToString("dd MMM yyyy") – @contract.EndDate.ToString("dd MMM yyyy")</p></div>
+                    <div class="flex items-center gap-4"><span class="text-sm font-semibold text-navy-900">AED @contract.Value.ToString("N2")</span><span class="badge badge-blue">@contract.Status</span></div>
+                </article>
+            }
+            </div>
+        </section>
+    }
+    @await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</div>
+</main>

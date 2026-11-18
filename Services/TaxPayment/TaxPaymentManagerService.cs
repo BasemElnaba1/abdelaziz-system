@@ -14,10 +14,12 @@ namespace HossamFullAuth.Services.TaxPayment
     public class TaxPaymentManagerService : ITaxPaymentManagerService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUser _currentUser;
 
-        public TaxPaymentManagerService(IUnitOfWork unitOfWork)
+        public TaxPaymentManagerService(IUnitOfWork unitOfWork, ICurrentUser currentUser)
         {
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
         }
 
         public bool CreateNew(CreateTaxPaymentViewModel newTaxPayment)
@@ -30,7 +32,7 @@ namespace HossamFullAuth.Services.TaxPayment
         public bool Delete(int id)
         {
 
-            _unitOfWork.TaxesPaymentsRepository.Remove(id);
+            _unitOfWork.TaxesPaymentsRepository.SoftDelete(id);
             return _unitOfWork.CommitChanges() > 0;
         }
 
@@ -178,7 +180,7 @@ namespace HossamFullAuth.Services.TaxPayment
                             if (!tempTaxPayment.IsPay)
                             {
                                 tempTaxPayment.Amount = tempTaxPayment.Amount + p.Amount;
-                                tempTaxPayment.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                                tempTaxPayment.UpdatedByUser = _currentUser.UserId ?? string.Empty;
                                 tempTaxPayment.UpdatedDate = DateTime.Now;
                                 _unitOfWork.CommitChanges();
                             }
@@ -230,7 +232,7 @@ namespace HossamFullAuth.Services.TaxPayment
             {
                 result.IsPay = true;
                 result.IsPayDate = DateTime.Now;
-                result.UpdatedByUser = ApplicationUserService.GetUser().Id;
+                result.UpdatedByUser = _currentUser.UserId ?? string.Empty;
                 _unitOfWork.CommitChanges();
 
             }

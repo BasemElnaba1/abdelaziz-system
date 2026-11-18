@@ -15,6 +15,7 @@ namespace HossamFullAuth.ViewModels.Contract
     public class ViewContractViewModel
     {
         public int Id { get; set; }
+        public Guid Version { get; set; }
         //
         [Display(Name = "Create Contract Date")]
         [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}", ApplyFormatInEditMode = true)]

@@ -1,6 +1,6 @@
 @model HossamFullAuth.ViewModels.UI.FooterModel
 @{
-    var brand = Model.Brand ?? "EstatePro";
+    var brand = Model.Brand ?? HossamFullAuth.ViewModels.UI.TopNavbarModel.BrandName;
     var year = Model.Year ?? DateTime.UtcNow.Year;
 }
 <footer class="app-footer">

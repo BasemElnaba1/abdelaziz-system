@@ -43,18 +43,29 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IList<Models.Entities.Request> GetAllRequest()
         {
-            return entities.Where(n => n.IsDeleted == false).Include(n => n.Supplier).Include(n => n.Project).Include(n => n.Unit).Include(n =>n.TypeOfService).ToList();
+            return entities.AsNoTracking()
+                .Where(request => !request.IsDeleted)
+                .Include(request => request.Supplier)
+                .Include(request => request.Project)
+                .Include(request => request.Unit)
+                .Include(request => request.TypeOfService)
+                .Include(request => request.Expensess)
+                    .ThenInclude(expense => expense.BankAccounts)
+                .ToList();
         }
 
-        public bool RemoveRequest(int id)
+        public bool HasActiveForSupplier(int supplierId) =>
+            entities.Any(request => !request.IsDeleted && request.SupplierId == supplierId);
+
+        public bool SoftDeleteRequest(int id)
         {
-            var entity = entities.FirstOrDefault(n => n.Id == id);
+            var entity = entities.FirstOrDefault(n => n.Id == id && !n.IsDeleted);
             if (entity == null)
             {
                 return false;
             }
 
-            entity.IsDeleted = !entity.IsDeleted;
+            entity.IsDeleted = true;
             entity.UpdatedDate = DateTime.Now;
             return true;
         }

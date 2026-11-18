@@ -1,0 +1,22 @@
+@using HossamFullAuth.ViewModels.TenantPortal
+@model TenantPortalDepositViewModel
+<section class="card p-4 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6" aria-label="Refundable Security Deposit" data-tenant-deposit>
+    <h2 class="text-lg font-bold text-navy-900">Security deposit</h2>
+    @if (Model == null)
+    {
+        <p class="mt-2 text-sm text-slate-500">No deposit information is available.</p>
+    }
+    else
+    {
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xl font-bold text-navy-900 sm:text-2xl">AED @Model.Amount.ToString("N2")</p>
+            <span class="badge @Model.StatusClasses">@Model.Status</span>
+        </div>
+        <p class="mt-2 text-sm text-slate-500">Your deposit is separate from your rent.</p>
+        <details class="mt-1" data-deposit-details>
+            <summary class="min-h-11 cursor-pointer py-3 text-sm font-semibold text-blue-700">Deposit details</summary>
+            <dl class="text-sm"><div class="flex flex-wrap justify-between gap-2"><dt class="text-slate-500">Payment method</dt><dd class="font-medium text-slate-700">@Model.PaymentMethod</dd></div></dl>
+            <p class="mt-2 text-sm leading-5 text-slate-500">This refundable security deposit is not included in rent paid or rent remaining.</p>
+        </details>
+    }
+</section>

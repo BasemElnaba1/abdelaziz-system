@@ -1,0 +1,31 @@
+@using HossamFullAuth.ViewModels.SupplierContractViewModel
+@model SupplierContractIndexViewModel
+@{ ViewData["Title"] = "Supplier Contracts"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_SupplierContractPageHeader")
+<main class="min-h-full bg-slate-50"><div class="app-container py-7 sm:py-9 lg:py-10">
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p class="text-sm font-semibold text-blue-700">Operations</p><h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Supplier Contracts</h1><p class="mt-2 text-sm text-slate-500">Agreement values, incurred Expenses, and actual paid state remain separate.</p></div><a asp-action="Create" asp-route-supplierId="@Model.SupplierId" class="btn btn-primary h-11 px-5 no-underline"><span class="text-lg">+</span> Create Contract</a></div>
+    @if (TempData["SuccessMessage"] is string message) { <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">@message</div> }
+    <form list-filter-panel method="get" aria-label="Supplier contract filters">
+        <div list-filter-grid>
+            <input list-filter-field="Search" name="q" value="@Context.Request.Query["q"]" type="search" placeholder="SC reference, supplier, service, property, unit..." />
+            <select list-filter-field="Supplier" name="supplierId"><option value="">All suppliers</option>@foreach (var item in Model.SupplierOptions) { <option value="@item.Id" selected="@(Model.SupplierId == item.Id ? "selected" : null)">@item.Name</option> }</select>
+            <input list-filter-field="Property / Unit" name="location" value="@Context.Request.Query["location"]" type="search" placeholder="Property or unit name" />
+            <input list-filter-field="Service" name="service" value="@Context.Request.Query["service"]" type="search" placeholder="Service name" />
+            <select list-filter-field="Status" name="status">
+                <option value="">All statuses</option>
+                @foreach (var option in new[] { ("active", "Active"), ("closed", "Closed"), ("archived", "Archived") })
+                { <option value="@option.Item1" selected="@(Context.Request.Query["status"] == option.Item1)">@option.Item2</option> }
+            </select>
+            <select list-filter-field="Scope" name="scope">
+                <option value="">All scopes</option>
+                <option value="property" selected="@(Context.Request.Query["scope"] == "property")">Whole property</option>
+                <option value="unit" selected="@(Context.Request.Query["scope"] == "unit")">Unit-specific</option>
+            </select>
+            @await Html.PartialAsync("~/Views/Shared/Components/UI/_ContractRangeFilters.cshtml", false)
+            <div list-filter-actions>@await Html.PartialAsync("~/Views/Shared/Components/UI/_ExportExcel.cshtml", true)<button list-filter-button="submit" type="submit">Apply Filters</button><a list-filter-button="clear" asp-action="Index">Clear Filters</a></div>
+        </div>
+    </form>
+    @if (Model.Contracts.Count == 0) { <section class="mt-6 card px-6 py-16 text-center"><h2 class="text-lg font-bold text-navy-900">No supplier contracts found.</h2><p class="mt-2 text-sm text-slate-500">Create a contract after configuring a supplier and its services.</p><a asp-action="Create" asp-route-supplierId="@Model.SupplierId" class="btn btn-primary mt-6 no-underline">Create Contract</a></section> }
+    else { <section class="mt-6 overflow-hidden card"><div class="overflow-x-auto"><table class="app-table w-full min-w-300 text-left"><thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase"><tr><th class="px-6 py-4">Reference</th><th class="px-4 py-4">Supplier / Service</th><th class="px-4 py-4">Property / Scope</th><th class="px-4 py-4">Period</th><th class="px-4 py-4 text-right">Agreement</th><th class="px-4 py-4 text-right">Expenses</th><th class="px-4 py-4 text-right">Paid</th><th class="px-4 py-4 text-right">Outstanding</th><th class="px-6 py-4">Status</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach (var contract in Model.Contracts) { <tr class="hover:bg-slate-50"><td class="px-6 py-4"><a asp-action="Details" asp-route-id="@contract.Id" class="font-bold text-blue-700 no-underline hover:underline">@contract.Reference</a></td><td class="px-4 py-4"><p class="font-semibold text-slate-700">@contract.SupplierName</p><p class="mt-1 text-xs text-slate-400">@contract.ServiceName</p></td><td class="px-4 py-4"><p class="font-medium text-slate-700">@contract.ProjectName</p><p class="mt-1 text-xs text-slate-400">@contract.Scope</p></td><td class="px-4 py-4 text-sm text-slate-500">@contract.StartDate.ToString("dd MMM yyyy")<br />@contract.EndDate.ToString("dd MMM yyyy")</td><td class="px-4 py-4 text-right font-semibold text-slate-700">@FinancialUiPresentation.Aed(contract.ContractAmount)</td><td class="px-4 py-4 text-right text-slate-700">@FinancialUiPresentation.Aed(contract.IncurredExpenses)</td><td class="px-4 py-4 text-right text-emerald-700">@FinancialUiPresentation.Aed(contract.Paid)</td><td class="px-4 py-4 text-right text-amber-700">@FinancialUiPresentation.Aed(contract.Outstanding)</td><td class="px-6 py-4"><span class="badge  @(contract.IsArchived ? "bg-slate-100 text-slate-600" : contract.IsClosed ? "bg-blue-50 text-blue-700" : "bg-emerald-50 text-emerald-700")">@(contract.IsArchived ? "Archived" : contract.IsClosed ? "Closed" : "Active")</span></td></tr> }</tbody></table></div></section> }
+</div>@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>

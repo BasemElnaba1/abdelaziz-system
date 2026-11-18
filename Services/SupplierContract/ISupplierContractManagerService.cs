@@ -1,26 +1,20 @@
-﻿using HossamFullAuth.ViewModels.Project;
 using HossamFullAuth.ViewModels.SupplierContractViewModel;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace HossamFullAuth.Services.SupplierContract
+namespace HossamFullAuth.Services.SupplierContract;
+
+public interface ISupplierContractManagerService
 {
-    public interface ISupplierContractManagerService
-    {
-        Models.Entities.SupplierContract CreateContractForSupplier(CreateSupplierContractViewModel supplierContract , string serverPath);
-        List<ViewSupplierContractViewModel> GetAllContractForSupplier(int id);
-        void EditNoOfPayment(int? id, int noOfPayment);
-        ViewSupplierContractViewModel? Get(int id);
-        ViewSupplierContractViewModel? Details(int? id);
-        IReadOnlyList<ViewProjectViewModel> GetProjectOptions();
-        bool EditSupplierContract(ViewSupplierContractViewModel supplierContract, string serverPath);
-        bool RemoveSupplierContract(int? id);
-
-        bool CloseContract(int? id);
-
-        List<ViewSupplierContractViewModel> GetSupplierContractToClose(DateTime now, DateTime addMonths);
-    }
+    Task<SupplierContractIndexViewModel> GetIndexAsync(int? supplierId, CancellationToken cancellationToken = default);
+    Task<CreateSupplierContractPageViewModel> GetCreateAsync(int? supplierId, CancellationToken cancellationToken = default);
+    Task<EditSupplierContractPageViewModel?> GetEditAsync(int contractId, CancellationToken cancellationToken = default);
+    Task<SupplierContractDetailsViewModel?> GetDetailsAsync(int contractId, CancellationToken cancellationToken = default);
+    Task PopulateOptionsAsync(SupplierContractFormViewModel model, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SupplierContractOptionViewModel>> GetSupplierServicesAsync(int supplierId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SupplierContractOptionViewModel>> GetProjectUnitsAsync(int projectId, CancellationToken cancellationToken = default);
+    Task<SupplierContractOperationResult> CreateAsync(CreateSupplierContractPageViewModel model, CancellationToken cancellationToken = default);
+    Task<SupplierContractOperationResult> EditAsync(EditSupplierContractPageViewModel model, CancellationToken cancellationToken = default);
+    SupplierContractOperationResult Close(int contractId);
+    SupplierContractOperationResult Delete(int contractId);
+    Task<string?> GetAttachmentKeyAsync(int contractId, CancellationToken cancellationToken = default);
+    List<ViewSupplierContractViewModel> GetSupplierContractToClose(DateTime now, DateTime addMonths);
 }

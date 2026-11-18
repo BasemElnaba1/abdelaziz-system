@@ -7,33 +7,33 @@
     var ownerships = Model.ProjectOwnerships;
 }
 @await Html.PartialAsync("Components/_OwnerPageHeader")
-<main class="min-h-full bg-[#F7F9FC]"><div class="app-container py-7 sm:py-9 lg:py-10">
-    <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-action="Index" class="hover:text-[#0B2545]">Owners</a><span>/</span><span class="truncate font-medium text-slate-700">@Model.Name</span></nav>
+<main class="min-h-full bg-slate-50"><div class="app-container py-7 sm:py-9 lg:py-10">
+    <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb"><a asp-action="Index" class="hover:text-navy-900">Owners</a><span>/</span><span class="truncate font-medium text-slate-700">@Model.Name</span></nav>
     @await Html.PartialAsync("Components/_OwnerProfileHeader", Model)
 
     <section class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Owner portfolio summary">
-        <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Properties</p><p class="mt-3 text-2xl font-bold text-[#0B2545]">@projects.Count</p></article>
-        <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Unit Capacity</p><p class="mt-3 text-2xl font-bold text-[#0B2545]">@Model.UnitCapacity</p></article>
-        <article class="rounded-2xl border border-[#E5EAF1] bg-white p-5 shadow-sm"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Configured Units</p><p class="mt-3 text-2xl font-bold text-[#0B2545]">@Model.ConfiguredUnits</p></article>
+        <article class="card p-5 shadow-sm"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Properties</p><p class="mt-3 text-2xl font-bold text-navy-900">@projects.Count</p></article>
+        <article class="card p-5 shadow-sm"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Unit Capacity</p><p class="mt-3 text-2xl font-bold text-navy-900">@Model.UnitCapacity</p></article>
+        <article class="card p-5 shadow-sm"><p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Configured Units</p><p class="mt-3 text-2xl font-bold text-navy-900">@Model.ConfiguredUnits</p></article>
     </section>
 
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]">
-        <section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="owner-information-title">
-            <h2 id="owner-information-title" class="text-lg font-bold text-[#0B2545]">Owner Information</h2><p class="mt-1 text-sm text-slate-500">Registered profile and business reference.</p>
+        <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="owner-information-title">
+            <h2 id="owner-information-title" class="text-lg font-bold text-navy-900">Owner Information</h2><p class="mt-1 text-sm text-slate-500">Registered profile and business reference.</p>
             <dl class="mt-6 divide-y divide-slate-100"><div class="flex justify-between gap-4 py-4 first:pt-0"><dt class="text-sm text-slate-500">Owner Name</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.Name</dd></div><div class="flex justify-between gap-4 py-4"><dt class="text-sm text-slate-500">Record Reference</dt><dd class="text-right text-sm font-semibold text-slate-800">Owner #@Model.Id.ToString("D5")</dd></div><div class="flex justify-between gap-4 py-4"><dt class="text-sm text-slate-500">TRN Number</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.TrnNo</dd></div><div class="flex justify-between gap-4 py-4 last:pb-0"><dt class="text-sm text-slate-500">Properties</dt><dd class="text-right text-sm font-semibold text-slate-800">@projects.Count</dd></div></dl>
         </section>
         <aside class="space-y-6">
-            <section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"><h2 class="text-lg font-bold text-[#0B2545]">Contact Information</h2><dl class="mt-5 space-y-4"><div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Primary Phone</dt><dd class="mt-1 text-sm font-semibold text-slate-800"><a href="tel:@Model.PhoneNumber" class="no-underline hover:text-[#0B2545]">@Model.PhoneNumber</a></dd></div><div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Office Number</dt><dd class="mt-1 text-sm font-semibold text-slate-800"><a href="tel:@Model.OfficeNumber" class="no-underline hover:text-[#0B2545]">@Model.OfficeNumber</a></dd></div></dl></section>
-            <section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"><div class="flex items-center justify-between gap-3"><h2 class="text-lg font-bold text-[#0B2545]">Portal Access</h2>@if (Model.PortalActivationPending) { <span class="badge badge-amber">Pending activation</span> } else { <span class="badge @(Model.EnablePortalAccess ? "badge-green" : "badge-slate")">@(Model.EnablePortalAccess ? "Enabled" : "Disabled")</span> }</div><dl class="mt-5"><div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Email</dt><dd class="mt-1 text-sm font-semibold text-slate-800">@if (!string.IsNullOrWhiteSpace(Model.PortalEmail)) { <a href="mailto:@Model.PortalEmail" class="no-underline hover:text-[#0B2545]">@Model.PortalEmail</a> } else { <span>—</span> }</dd></div></dl></section>
-            <section class="rounded-[20px] border border-[#E5EAF1] bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"><h2 class="text-lg font-bold text-[#0B2545]">Address</h2><p class="mt-4 text-sm leading-6 text-slate-600">@Model.Address</p></section>
+            <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"><h2 class="text-lg font-bold text-navy-900">Contact Information</h2><dl class="mt-5 space-y-4"><div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Primary Phone</dt><dd class="mt-1 text-sm font-semibold text-slate-800"><a href="tel:@Model.PhoneNumber" class="no-underline hover:text-navy-900">@Model.PhoneNumber</a></dd></div><div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Office Number</dt><dd class="mt-1 text-sm font-semibold text-slate-800"><a href="tel:@Model.OfficeNumber" class="no-underline hover:text-navy-900">@Model.OfficeNumber</a></dd></div></dl></section>
+            <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"><div class="flex items-center justify-between gap-3"><h2 class="text-lg font-bold text-navy-900">Portal Access</h2>@if (Model.PortalActivationPending) { <span class="badge badge-amber">Pending activation</span> } else { <span class="badge @(Model.EnablePortalAccess ? "badge-green" : "badge-slate")">@(Model.EnablePortalAccess ? "Enabled" : "Disabled")</span> }</div><dl class="mt-5"><div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Email</dt><dd class="mt-1 text-sm font-semibold text-slate-800">@if (!string.IsNullOrWhiteSpace(Model.PortalEmail)) { <a href="mailto:@Model.PortalEmail" class="no-underline hover:text-navy-900">@Model.PortalEmail</a> } else { <span>—</span> }</dd></div></dl></section>
+            <section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"><h2 class="text-lg font-bold text-navy-900">Address</h2><p class="mt-4 text-sm leading-6 text-slate-600">@Model.Address</p></section>
         </aside>
     </div>
 
-    <section class="mt-6 overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]" aria-labelledby="owner-properties-title">
-        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div><h2 id="owner-properties-title" class="text-lg font-bold text-[#0B2545]">Properties</h2><p class="mt-1 text-sm text-slate-500">Real estate assets assigned to this owner.</p></div><a asp-controller="Project" asp-action="Create" class="btn btn-outline btn-sm no-underline">Add Property</a></div>
+    <section class="mt-6 overflow-hidden card" aria-labelledby="owner-properties-title">
+        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div><h2 id="owner-properties-title" class="text-lg font-bold text-navy-900">Properties</h2><p class="mt-1 text-sm text-slate-500">Real estate assets assigned to this owner.</p></div><a asp-controller="Project" asp-action="Create" class="btn btn-outline btn-sm no-underline">Add Property</a></div>
         @if (projects.Count == 0)
         {
-            <div class="px-6 py-12 text-center"><h3 class="font-bold text-[#0B2545]">No properties assigned.</h3><p class="mt-2 text-sm text-slate-500">Assign this owner when creating or editing a property.</p></div>
+            <div class="px-6 py-12 text-center"><h3 class="font-bold text-navy-900">No properties assigned.</h3><p class="mt-2 text-sm text-slate-500">Assign this owner when creating or editing a property.</p></div>
         }
         else
         {

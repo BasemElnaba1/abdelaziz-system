@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
 using HossamFullAuth .Models.Enums;
@@ -8,6 +8,8 @@ using HossamFullAuth .ViewModels.Installment;
 
 namespace HossamFullAuth .Controllers.Installment
 {
+    // Requires the later legacy upload/view migration before it can be safely exposed.
+    [NonController]
     [Authorize]
     public class InstallmentController : Controller
     {

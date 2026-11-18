@@ -1,0 +1,93 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using HossamFullAuth.ViewModels.Project
+@model PropertyBroadcastEmailViewModel
+@{
+    ViewData["Title"] = "Email Residents";
+    ViewData["HideTopNavbar"] = true;
+    var recipientCount = Model.Recipients.Count;
+}
+@await Html.PartialAsync("Components/_PropertyPageHeader")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
+            <a asp-action="Index" class="hover:text-navy-900">Properties</a><span>/</span>
+            <a asp-action="Get" asp-route-id="@Model.PropertyId" class="hover:text-navy-900">@Model.PropertyName</a><span>/</span>
+            <span class="font-medium text-slate-700">Email Residents</span>
+        </nav>
+
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-blue-700">Resident Communication</p>
+                <h1 class="mt-1 text-3xl font-bold text-navy-900">Email Residents</h1>
+                <p class="mt-2 text-sm text-slate-500">Send an individual announcement to every current resident with a valid email.</p>
+            </div>
+            <a asp-action="Get" asp-route-id="@Model.PropertyId" class="btn btn-outline no-underline">Back to Property</a>
+        </div>
+
+        @if (TempData["BroadcastResult"] is string resultMessage)
+        {
+            var succeeded = TempData["BroadcastSucceeded"] as bool? == true;
+            <div class="mt-6 rounded-xl border px-4 py-3 text-sm font-semibold @(succeeded ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800")">@resultMessage</div>
+        }
+
+        <section class="mt-6 card p-5 sm:p-7">
+            <form asp-action="EmailResidents" method="get" class="max-w-xl">
+                <label for="propertyId" class="form-label">Building / Property</label>
+                <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                    <select id="propertyId" name="propertyId" asp-items="@(new SelectList(Model.PropertyOptions, "Id", "Name", Model.PropertyId))" class="select flex-1"></select>
+                    <button type="submit" class="btn btn-outline">Preview Residents</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <section class="card px-5 py-6 sm:px-7 sm:py-8">
+                <div class="flex items-start justify-between gap-4">
+                    <div><h2 class="text-lg font-bold text-navy-900">Announcement</h2><p class="mt-1 text-sm text-slate-500">Available variables: {TenantName}, {PropertyName}, {UnitNumber}</p></div>
+                    <span class="badge badge-blue">@recipientCount recipients</span>
+                </div>
+                <form asp-action="EmailResidents" method="post" class="mt-7 space-y-6" onsubmit="return confirm('Send this announcement individually to @recipientCount resident email address(es)?');">
+                    @Html.AntiForgeryToken()
+                    <input asp-for="PropertyId" type="hidden" />
+                    <div class="form-field">
+                        <label asp-for="Subject" class="form-label">Subject <span class="form-required">*</span></label>
+                        <input asp-for="Subject" class="input" maxlength="200" required />
+                        <span asp-validation-for="Subject" class="form-error"></span>
+                    </div>
+                    <div class="form-field">
+                        <label asp-for="Message" class="form-label">Message <span class="form-required">*</span></label>
+                        <textarea asp-for="Message" class="textarea w-full" style="min-height: 360px; resize: vertical;" rows="16" maxlength="10000" required></textarea>
+                        <span asp-validation-for="Message" class="form-error"></span>
+                    </div>
+                    @if (recipientCount == 0)
+                    {
+                        <button type="button" class="btn btn-primary w-full opacity-50 sm:w-auto" disabled>Send to 0 Residents</button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="btn btn-primary w-full sm:w-auto">Send to @recipientCount Residents</button>
+                    }
+                </form>
+            </section>
+
+            <section class="overflow-hidden card">
+                <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-bold text-navy-900">Recipient Preview</h2><p class="mt-1 text-xs text-slate-500">Each address receives a separate email. @Model.SkippedCount duplicate or missing/invalid address(es) will be skipped.</p></div><span class="text-sm font-semibold text-slate-600">@recipientCount unique</span></div>
+                </div>
+                @if (recipientCount == 0)
+                {
+                    <div class="px-6 py-14 text-center"><h3 class="font-semibold text-navy-900">No eligible residents</h3><p class="mt-2 text-sm text-slate-500">This property has no current active contracts with a valid tenant email.</p></div>
+                }
+                else
+                {
+                    <div class="overflow-x-auto">
+                        <table class="app-table w-full min-w-150 text-left">
+                            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Tenant</th><th class="px-5 py-3">Unit</th><th class="px-5 py-3">Email</th></tr></thead>
+                            <tbody class="divide-y divide-slate-100">@foreach (var recipient in Model.Recipients) { <tr><td class="px-5 py-3 text-sm font-semibold text-slate-700">@recipient.TenantName</td><td class="px-5 py-3 text-sm text-slate-600">@recipient.UnitNumber</td><td class="px-5 py-3 text-sm text-slate-600">@recipient.Email</td></tr> }</tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+</main>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
@@ -7,6 +7,8 @@ namespace HossamFullAuth.Models.Entities
 {
     public class Supplier : BaseModel
     {
+        public string? ApplicationUserId { get; set; }
+        public Users? ApplicationUser { get; set; }
         public string Name { get; set; }
         public string AccNO { get; set; }
         public string PhoneNumber { get; set; }

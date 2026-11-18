@@ -1,0 +1,18 @@
+@using HossamFullAuth.ViewModels.TenantPortal
+@model TenantPortalDashboardViewModel
+
+@if (Model.Contracts.Count > 1)
+{
+    <form method="get" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div class="form-field min-w-0 flex-1">
+            <label for="portal-contract" class="form-label text-white/80">Viewing contract</label>
+            <select id="portal-contract" name="contractId" class="select border-white/20 bg-white text-slate-800">
+                @foreach (var contract in Model.Contracts)
+                {
+                    <option value="@contract.ContractId" selected="@contract.IsSelected">@contract.ContractNumber · @contract.PropertyName / @contract.UnitName · @contract.Status</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn border-white/25 bg-white/10 text-white hover:bg-white/20">Switch</button>
+    </form>
+}

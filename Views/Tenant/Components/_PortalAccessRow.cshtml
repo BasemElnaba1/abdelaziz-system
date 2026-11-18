@@ -1,0 +1,50 @@
+@using HossamFullAuth.ViewModels.Tenant
+@model TenantPortalAccessAccountViewModel
+@{
+    var statusLabel = Model.Status.ToString();
+    var statusClasses = Model.Status switch
+    {
+        TenantPortalAccessStatus.Approved => "border-emerald-200 bg-emerald-50 text-emerald-700",
+        TenantPortalAccessStatus.Rejected => "border-red-200 bg-red-50 text-red-700",
+        _ => "border-amber-200 bg-amber-50 text-amber-700"
+    };
+}
+<tr id="portal-account-@Model.ApplicationUserId"
+    data-portal-access-row
+    data-portal-access-status="@statusLabel.ToLowerInvariant()"
+    class="border-b border-slate-100 last:border-0">
+    <td class="px-5 py-5 align-top sm:px-6">
+        <p class="font-semibold text-navy-900">@Model.DisplayName</p>
+        <p class="mt-1 break-all text-sm text-slate-500">@Model.Email</p>
+    </td>
+    <td class="px-4 py-5 align-top text-sm text-slate-600">
+        <time datetime="@Model.RequestedAt.ToString("O")">@Model.RequestedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</time>
+    </td>
+    <td class="px-4 py-5 align-top">
+        <span class="badge  @statusClasses">@statusLabel</span>
+    </td>
+    <td class="px-4 py-5 align-top text-sm text-slate-600">
+        @(Model.Status == TenantPortalAccessStatus.Approved ? Model.TenantName : "Not linked")
+    </td>
+    <td class="px-5 py-5 align-top sm:px-6">
+        <div class="flex flex-wrap justify-end gap-2">
+            @if (Model.Status != TenantPortalAccessStatus.Approved)
+            {
+                <button type="button"
+                        class="btn btn-primary btn-sm"
+                        data-portal-review
+                        data-review-url="@Url.Action("PortalAccessReview", "Tenant", new { applicationUserId = Model.ApplicationUserId })">
+                    Review &amp; Link
+                </button>
+            }
+            @if (Model.Status != TenantPortalAccessStatus.Rejected)
+            {
+                <form asp-action="RejectPortalAccess" method="post" data-portal-access-form>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="applicationUserId" value="@Model.ApplicationUserId" />
+                    <button type="submit" class="btn btn-outline btn-sm text-red-700 hover:border-red-200 hover:bg-red-50">Reject</button>
+                </form>
+            }
+        </div>
+    </td>
+</tr>

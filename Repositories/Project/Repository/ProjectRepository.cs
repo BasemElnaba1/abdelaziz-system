@@ -19,14 +19,14 @@ using Project = HossamFullAuth.Models.Entities.Project;
 
         public bool InRelations(int id)
         {
-            // ReSharper disable once PossibleNullReferenceException
-            return entities.FirstOrDefault(p => p.Id == id && p.IsDeleted == false).Units
-                       .Count(u => u.IsDeleted == false) > 0;
+            return entities.Any(project => project.Id == id
+                                           && !project.IsDeleted
+                                           && project.Units.Any(unit => !unit.IsDeleted));
         }
 
         public IEnumerable<Project> GetRecentProjects()
         {
-            return entities.Include(d => d.Owner).Where(w => !w.IsDeleted).OrderBy(o => o.CreateDate).ToList();
+            return entities.AsNoTracking().Include(d => d.Owner).Where(w => !w.IsDeleted).OrderBy(o => o.CreateDate).ToList();
 
         }
 
@@ -46,7 +46,7 @@ using Project = HossamFullAuth.Models.Entities.Project;
 
         public IEnumerable<Project> GetAllIncludeOwners()
         {
-            return entities.Include(o => o.Owner).Where(p => p.IsDeleted == false).ToList();
+            return entities.AsNoTracking().Include(o => o.Owner).Where(p => !p.IsDeleted).ToList();
         }
 
         public void RemoveOwnership(ProjectOwner ownership)
@@ -61,5 +61,19 @@ using Project = HossamFullAuth.Models.Entities.Project;
             .Where(project => !project.IsDeleted)
             .OrderBy(project => project.Name)
             .ToList();
+
+        public Task<int> CountActiveAsync(CancellationToken cancellationToken = default) =>
+            entities.AsNoTracking().CountAsync(project => !project.IsDeleted, cancellationToken);
+
+        public async Task<IReadOnlyList<ViewModels.Report.MainReportProjectOptionViewModel>>
+            GetMainReportOptionsAsync(CancellationToken cancellationToken = default) =>
+            await entities.AsNoTracking()
+                .Where(project => !project.IsDeleted)
+                .OrderBy(project => project.Name)
+                .ThenBy(project => project.Id)
+                .Select(project => new ViewModels.Report.MainReportProjectOptionViewModel(
+                    project.Id,
+                    project.Name))
+                .ToListAsync(cancellationToken);
     }
 }

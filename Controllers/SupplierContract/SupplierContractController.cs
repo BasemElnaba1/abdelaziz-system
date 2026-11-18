@@ -1,135 +1,139 @@
-﻿using HossamFullAuth .Services.SupplierContract;
-using HossamFullAuth .ViewModels.SupplierContractViewModel;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Web;
+using HossamFullAuth.Security;
+using HossamFullAuth.Services.FileStorage;
+using HossamFullAuth.Services.SupplierContract;
+using HossamFullAuth.ViewModels.SupplierContractViewModel;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
-namespace HossamFullAuth .Controllers.SupplierContract
+namespace HossamFullAuth.Controllers.SupplierContract;
+
+[Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+public sealed class SupplierContractController(
+    ISupplierContractManagerService contracts,
+    IFileStorageService fileStorage) : Controller
 {
-    public class SupplierContractController : Controller
+    [HttpGet]
+    public async Task<IActionResult> ExportExcel(int? supplierId,
+        [FromServices] ISupplierContractQueryService query, CancellationToken cancellationToken)
     {
-        private readonly ISupplierContractManagerService _SupplierContractService;
+        var page = await query.GetIndexAsync(supplierId, cancellationToken, paginate: false);
+        return File(HossamFullAuth.Services.Export.ListExcelExport.SupplierContracts(page.Contracts),
+            HossamFullAuth.Services.Export.ListExcelExport.ContentType, "Supplier-Contracts.xlsx");
+    }
 
-        public SupplierContractController(ISupplierContractManagerService supplierContractService)
-        {
-            _SupplierContractService = supplierContractService;
-        }
-        [HttpGet]
-        public ActionResult GetAllForSupplier(int id)
-        {
+    [HttpGet]
+    public async Task<IActionResult> Index(int? supplierId, CancellationToken cancellationToken) =>
+        View(await contracts.GetIndexAsync(supplierId, cancellationToken));
 
-            return PartialView(_SupplierContractService.GetAllContractForSupplier(id));
-        }
-        [HttpGet]
-        public ActionResult CreateContractForSupplier(int id)
-        {
-            ViewBag.supplierId = id;
-            ViewBag.listProjects = new SelectList(_SupplierContractService.GetProjectOptions(), "Id", "Name", 1);
-            return View(new CreateSupplierContractViewModel { SupplierId = id });
-        }
+    [HttpGet]
+    public async Task<IActionResult> Create(int? supplierId, CancellationToken cancellationToken) =>
+        View(await contracts.GetCreateAsync(supplierId, cancellationToken));
 
-        [HttpPost]
-        public ActionResult CreateContractForSupplier(CreateSupplierContractViewModel supplierContract)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CreateSupplierContractPageViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
         {
-            if (!ModelState.IsValid)
-            {
-                ViewBag.supplierId = supplierContract.SupplierId;
-                ViewBag.listProjects = new SelectList(
-                    _SupplierContractService.GetProjectOptions(),
-                    "Id",
-                    "Name",
-                    supplierContract.ProjectId);
-                return View(supplierContract);
-            }
-
-            var newSupplierContract = _SupplierContractService.CreateContractForSupplier(supplierContract, Server.MapPath("~/Attachments/SupplierContract"));
-            return RedirectToAction("EditExpensesForContractOrRequest", "Expenses", new { id = newSupplierContract.Id, type = "contract" });
+            await contracts.PopulateOptionsAsync(model, cancellationToken);
+            return View(model);
         }
 
-        [HttpGet]
-        public ActionResult Details(int id)
+        var result = await contracts.CreateAsync(model, cancellationToken);
+        if (!result.Succeeded)
         {
-            var contract = _SupplierContractService.Details(id);
-            return contract == null ? NotFound() : View(contract);
+            ModelState.AddModelError(string.Empty, result.Error!);
+            await contracts.PopulateOptionsAsync(model, cancellationToken);
+            return View(model);
         }
 
-        public ActionResult DetailsPartialView(int id)
+        TempData["SuccessMessage"] = "Supplier contract created successfully.";
+        return RedirectToAction(nameof(Details), new { id = result.ContractId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    {
+        var model = await contracts.GetDetailsAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
+    {
+        var model = await contracts.GetEditAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, EditSupplierContractPageViewModel model, CancellationToken cancellationToken)
+    {
+        if (id != model.Id) return BadRequest();
+        if (!ModelState.IsValid)
         {
-            var contract = _SupplierContractService.Details(id);
-            return contract == null ? NotFound() : PartialView("_DetailsPartialView", contract);
+            await contracts.PopulateOptionsAsync(model, cancellationToken);
+            return View(model);
         }
 
-        [HttpGet]
-        public ActionResult Edit(int id)
+        var result = await contracts.EditAsync(model, cancellationToken);
+        if (!result.Succeeded)
         {
-            var supplierContract = _SupplierContractService.Get(id);
-            if (supplierContract == null)
-            {
-                return NotFound();
-            }
-
-            ViewBag.listProjects = new SelectList(
-                _SupplierContractService.GetProjectOptions(),
-                "Id",
-                "Name",
-                supplierContract.ProjectId);
-            return View(supplierContract);
+            ModelState.AddModelError(string.Empty, result.Error!);
+            await contracts.PopulateOptionsAsync(model, cancellationToken);
+            return View(model);
         }
 
-        [HttpPost]
-        public ActionResult Edit(ViewSupplierContractViewModel supplierContract)
+        TempData["SuccessMessage"] = "Supplier contract updated successfully.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Close(int id, CancellationToken cancellationToken)
+    {
+        var model = await contracts.GetDetailsAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost, ActionName(nameof(Close))]
+    [ValidateAntiForgeryToken]
+    public IActionResult CloseConfirmed(int id)
+    {
+        var result = contracts.Close(id);
+        if (!result.Succeeded) return NotFound();
+        TempData["SuccessMessage"] = "Supplier contract closed successfully.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult Delete(int id, int supplierId)
+    {
+        var result = contracts.Delete(id);
+        if (!result.Succeeded)
         {
-            if (!ModelState.IsValid)
-            {
-                ViewBag.listProjects = new SelectList(
-                    _SupplierContractService.GetProjectOptions(),
-                    "Id",
-                    "Name",
-                    supplierContract.ProjectId);
-                return View(supplierContract);
-            }
-
-            if (!_SupplierContractService.EditSupplierContract(supplierContract, Server.MapPath("~/Attachments/SupplierContract")))
-            {
-                return NotFound();
-            }
-
-            return RedirectToAction("EditExpensesForContractOrRequest", "Expenses", new { id = supplierContract.SupplierContractId, type = "contract" });
-            //return RedirectToAction("Edit", new { supplierContract.SupplierContractId });
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id });
         }
+        TempData["SuccessMessage"] = "Supplier contract deleted successfully.";
+        return RedirectToAction("Details", "Supplier", new { id = supplierId });
+    }
 
-        [HttpGet]
-        public ActionResult Delete(int? contractid, int supplierId)
-        {
-            if (!_SupplierContractService.RemoveSupplierContract(contractid))
-            {
-                return NotFound();
-            }
+    [HttpGet]
+    public async Task<IActionResult> Services(int supplierId, CancellationToken cancellationToken) =>
+        Json(await contracts.GetSupplierServicesAsync(supplierId, cancellationToken));
 
-            return RedirectToAction("Details", "Supplier", new { id = supplierId });
-        }
+    [HttpGet]
+    public async Task<IActionResult> Units(int projectId, CancellationToken cancellationToken) =>
+        Json(await contracts.GetProjectUnitsAsync(projectId, cancellationToken));
 
-        [HttpGet]
-        public ActionResult CloseContract(int? id)
-        {
-            if (!_SupplierContractService.CloseContract(id))
-            {
-                return NotFound();
-            }
-
-            return RedirectToAction(actionName: "Index", controllerName: "Home");
-        }
-
-        [HttpGet]
-        public ActionResult Renew(int? supplierContractId , int SupplierId)
-        {
-            if (!_SupplierContractService.CloseContract(supplierContractId))
-            {
-                return NotFound();
-            }
-
-            return RedirectToAction("CreateContractForSupplier",new { id = SupplierId });
-        }
+    [HttpGet]
+    public async Task<IActionResult> DownloadAttachment(int id, CancellationToken cancellationToken)
+    {
+        var key = await contracts.GetAttachmentKeyAsync(id, cancellationToken);
+        if (string.IsNullOrWhiteSpace(key)) return NotFound();
+        var file = fileStorage.OpenRead(key);
+        if (file is null) return NotFound();
+        return File(file.Stream, file.ContentType, $"supplier-contract-SC-{id}{Path.GetExtension(file.FileName)}");
     }
 }

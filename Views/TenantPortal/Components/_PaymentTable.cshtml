@@ -1,0 +1,29 @@
+@using HossamFullAuth.ViewModels.TenantPortal
+@model IReadOnlyList<TenantPortalPaymentItemViewModel>
+
+@if (Model.Count == 0)
+{
+    <div class="px-5 py-10 text-center text-sm text-slate-500">No scheduled payments are available for this contract.</div>
+}
+else
+{
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Scheduled payments — scroll horizontally to view all columns">
+        <table class="app-table w-full min-w-[720px] text-left">
+            <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <tr><th class="px-5 py-3">Due date</th><th class="px-4 py-3">Type</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Amount</th><th class="px-5 py-3">Status</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var payment in Model)
+                {
+                    <tr class="border-t border-slate-100">
+                        <td class="px-5 py-4"><p class="table-value font-semibold text-slate-800">@payment.DueDate.ToString("dd MMM yyyy")</p><p class="mt-0.5 text-xs @(payment.DaysUntilDue < 0 ? "text-red-600" : payment.DaysUntilDue <= 14 ? "text-amber-600" : "text-slate-500")">@payment.DueLabel</p></td>
+                        <td class="px-4 py-4 text-sm text-slate-600">@payment.PaymentType</td>
+                        <td class="px-4 py-4 text-sm text-slate-600">@payment.PaymentMethod</td>
+                        <td class="table-value px-4 py-4 font-semibold text-navy-900">AED @payment.Amount.ToString("N2")</td>
+                        <td class="px-5 py-4"><span class="badge  @payment.StatusClasses">@payment.Status</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

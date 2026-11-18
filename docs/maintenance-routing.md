@@ -1,0 +1,13 @@
+# Maintenance requests
+
+Tenant submissions resolve a single active rental contract and unit on the server. Ambiguous tenancy is rejected with the existing guidance instead of guessing. Routing matches property, service, contract dates, optional unit scope and an approved supplier portal account. Unit-specific contracts take precedence, followed by latest start date and contract ID. An unspecified legacy service contract cannot auto-route a new request. Reassignment uses the same explicit coverage restriction.
+
+Priority is stored separately from financial-compatible request state. Urgent requests sort first in all three request lists. Assignment sends email through the existing IEmailService; unassigned and urgent requests also notify staff. Delivery failures are logged without rolling back a saved request. The existing employee queue remains the visible source of unassigned and urgent work. Supplier first-view timestamps and timeline events record response time.
+
+Suppliers inspect, select tenant or landlord responsibility when quoting, or start work already covered by their assigned maintenance contract. Tenant-paid quotations require the submitting tenant's decision. Landlord extra charges use existing management approval. Approval starts work. Completion requires a work description, before/after proof (a previous supplier progress photo can serve as the before photo), parts text when applicable and an invoice for paid work. Cumulative work cost cannot exceed the approved quotation. Existing expense creation and settlement remain separate.
+
+New routed requests complete when the supplier submits valid evidence; employee verification is retained for legacy requests. Staff can reopen routed completed/rejected requests with a reason; old evidence and expenses remain intact and fresh inspection/approval is required. Reassignment with existing expenses is blocked until those expenses are resolved.
+
+RequestEvents is an append-only timeline and ticket-message history. Internal notes are staff-only. Every message/file endpoint authorizes the current tenant, assigned supplier or staff. Supplier event visibility is restricted to its own assignment. Existing SupplierJobEntries and verification history are reused for work evidence.
+
+Apply the AddRequestSupervision EF migration using the normal deployment migration procedure. It adds nullable response timestamps and quotation attachment reference, Normal priority by default, and the timeline table. It does not rewrite historical completed requests or financial state. The preceding AddMaintenanceAutoRouting migration must already be included in the migration chain.

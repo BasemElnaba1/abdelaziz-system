@@ -1,9 +1,9 @@
 @using HossamFullAuth.ViewModels.Dashboard
 @model DashboardStatCardModel
 
-<a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-fragment="@Model.Fragment" class="block rounded-[20px] border border-[#E5EAF1] bg-white p-5 text-inherit no-underline shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,0.07)]">
-    <div class="flex items-start justify-between gap-4">
-        <span class="flex h-11 w-11 items-center justify-center rounded-xl @Model.AccentClass" aria-hidden="true">
+<a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-fragment="@Model.Fragment" class="dashboard-stat block card p-5 text-inherit no-underline shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,0.07)]">
+    <div class="dashboard-stat-heading flex items-start justify-between gap-4">
+        <span class="dashboard-stat-icon flex h-11 w-11 items-center justify-center rounded-xl @Model.AccentClass" aria-hidden="true">
             @if (Model.Icon == "building")
             {
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M5.25 21V5.25A2.25 2.25 0 0 1 7.5 3h6.75a2.25 2.25 0 0 1 2.25 2.25V21m0-12.75h1.875A1.875 1.875 0 0 1 20.25 10.125V21M8.25 7.5h3m-3 3.75h3m-3 3.75h3m0 6v-2.625a1.875 1.875 0 0 1 3.75 0V21" /></svg>
@@ -23,15 +23,15 @@
         </span>
         @if (!string.IsNullOrWhiteSpace(Model.Trend))
         {
-            <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold @(Model.IsPositiveTrend ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")">
+            <span class="dashboard-stat-trend badge gap-1 @(Model.IsPositiveTrend ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-3 w-3" aria-hidden="true"><path fill-rule="evenodd" d="M8 12a.75.75 0 0 0 .75-.75V6.56l2.72 2.72a.75.75 0 1 0 1.06-1.06l-4-4a.75.75 0 0 0-1.06 0l-4 4a.75.75 0 0 0 1.06 1.06l2.72-2.72v4.69A.75.75 0 0 0 8 12Z" clip-rule="evenodd" /></svg>
                 @Model.Trend
             </span>
         }
     </div>
-    <p class="mt-5 text-sm font-medium text-slate-500">@Model.Title</p>
-    <div class="mt-1.5 flex items-end gap-2">
-        <p class="text-[1.7rem] font-bold leading-none tracking-tight text-[#0B2545]">@Model.Value</p>
+    <p class="dashboard-stat-label mt-5 text-sm font-medium text-slate-500">@Model.Title</p>
+    <div class="dashboard-stat-value mt-1.5 flex items-end gap-2">
+        <p class="text-[1.7rem] font-bold leading-none tracking-tight text-navy-900">@Model.Value</p>
         @if (!string.IsNullOrWhiteSpace(Model.SecondaryValue))
         {
             <span class="pb-0.5 text-sm font-semibold text-slate-400">@Model.SecondaryValue</span>

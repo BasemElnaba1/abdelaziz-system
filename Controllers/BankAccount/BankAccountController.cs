@@ -3,37 +3,60 @@ using System.Linq;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
 using HossamFullAuth .ViewModels.Account;
+using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Security;
 
 namespace HossamFullAuth .Controllers.BankAccount
 {
-    [Authorize]
+    [Authorize(Roles = RoleName.All)]
     public class BankAccountController : Controller
     {
         private readonly IBankAccountServiceManager _bankAccountManagerService;
+        private readonly IBankAccountLedgerQueryService _ledgerQueryService;
+        private readonly IBankAccountLedgerIntegrityService _ledgerIntegrityService;
 
         public BankAccountController(
-            IBankAccountServiceManager bankAccountManagerService)
+            IBankAccountServiceManager bankAccountManagerService,
+            IBankAccountLedgerQueryService ledgerQueryService,
+            IBankAccountLedgerIntegrityService ledgerIntegrityService)
         {
             _bankAccountManagerService = bankAccountManagerService;
+            _ledgerQueryService = ledgerQueryService;
+            _ledgerIntegrityService = ledgerIntegrityService;
         }
 
 
         #region Actions
 
         [HttpGet]
-        [Authorize(Roles = RoleName.All)]
-        public ActionResult GetAll(int id)
+        public ActionResult Index()
         {
-            var model = _bankAccountManagerService.GetAccountsPage(id);
-            return model == null ? NotFound() : View(model);
+            return View(_bankAccountManagerService.GetIndexPage());
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Create(int id)
+        public ActionResult GetAll(int id)
         {
-            var model = _bankAccountManagerService.BuildCreateViewModel(id);
-            return model == null ? NotFound() : View(model);
+            // Keep the legacy route shape, but account listing is no longer owner-scoped.
+            _ = id;
+            return View(_bankAccountManagerService.GetAccountsPage());
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RoleName.All)]
+        public ActionResult Create(int id = 0, int? projectId = null, bool modal = false)
+        {
+            // Keep /BankAccount/Create/{id} reachable for existing bookmarks; id no longer identifies an owner.
+            _ = id;
+            var model = projectId.HasValue
+                ? _bankAccountManagerService.BuildCreateViewModelForProject(projectId.Value)
+                : _bankAccountManagerService.BuildCreateViewModel();
+            if (model == null) return NotFound();
+            model.Modal = modal;
+            return modal
+                ? PartialView("~/Views/BankAccount/Components/_BankAccountCreateModal.cshtml", model)
+                : View(model);
         }
 
         [HttpPost]
@@ -46,28 +69,46 @@ namespace HossamFullAuth .Controllers.BankAccount
 
                 if (_bankAccountManagerService.Create(viewModel))
                 {
-                    return RedirectToAction("GetAll", new {id = viewModel.OwnerId});
+                    if (viewModel.Modal)
+                    {
+                        var account = _bankAccountManagerService.Get(viewModel.Id);
+                        return Json(new
+                        {
+                            succeeded = true,
+                            account = new
+                            {
+                                account!.Id,
+                                account.AccountName
+                            }
+                        });
+                    }
+                    if (viewModel.ProjectId.HasValue)
+                        return RedirectToAction("Get", "Project", new { id = viewModel.ProjectId.Value });
+                    return RedirectToAction("Index");
                 }
 
-                ModelState.AddModelError(nameof(viewModel.AccountName), "The bank account could not be created. Check that the owner exists and the account name is unique.");
+                ModelState.AddModelError(nameof(viewModel.AccountName), "The bank account could not be created. Check the Property context and use a unique account name.");
             }
 
-            viewModel.OwnerName = _bankAccountManagerService.BuildCreateViewModel(viewModel.OwnerId)?.OwnerName ?? string.Empty;
-            return View(viewModel);
+            if (viewModel.ProjectId.HasValue)
+            {
+                var context = _bankAccountManagerService.BuildCreateViewModelForProject(viewModel.ProjectId.Value);
+                if (context == null) return NotFound();
+                viewModel.ProjectName = context.ProjectName;
+            }
+            return viewModel.Modal
+                ? PartialView("~/Views/BankAccount/Components/_BankAccountCreateModal.cshtml", viewModel)
+                : View(viewModel);
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Edit(int id)
+        public ActionResult Edit(int id, int? projectId)
         {
-            var bankAccount = _bankAccountManagerService.Get(id);
-            if (bankAccount != null)
-            {
-                return View(bankAccount);
-
-            }
-
-            return RedirectToAction("Index", "Owner", new { });
+            var bankAccount = projectId.HasValue
+                ? _bankAccountManagerService.BuildEditViewModelForProject(id, projectId.Value)
+                : _bankAccountManagerService.BuildEditViewModel(id);
+            return bankAccount == null ? NotFound() : View(bankAccount);
 
         }
         [HttpPost]
@@ -75,36 +116,82 @@ namespace HossamFullAuth .Controllers.BankAccount
         [ValidateAntiForgeryToken]
         public ActionResult Edit(EditBankAccountViewModel viewModel)
         {
-            if (ModelState.IsValid)
-            {
-
-                if (_bankAccountManagerService.Edit(viewModel))
-                {
-                    return RedirectToAction("GetAll", new { id = viewModel.OwnerId });
-                }
-
+            if (viewModel.ProjectId.HasValue
+                && !_bankAccountManagerService.IsLinkedToProject(viewModel.Id, viewModel.ProjectId.Value))
                 return NotFound();
+
+            if (!ModelState.IsValid)
+            {
+                PopulateEditDisplayValues(viewModel);
+                return View(viewModel);
             }
 
-            viewModel.OwnerName = _bankAccountManagerService.Get(viewModel.Id)?.OwnerName ?? string.Empty;
+            var result = _bankAccountManagerService.Edit(viewModel);
+            if (result.Succeeded)
+            {
+                if (viewModel.ProjectId.HasValue)
+                    return RedirectToAction("Get", "Project", new { id = viewModel.ProjectId.Value });
+                return RedirectToAction("Get", new { id = viewModel.Id });
+            }
+            if (result.Status == BankAccountEditStatus.NotFound)
+                return NotFound();
+            if (result.Status == BankAccountEditStatus.ConcurrencyConflict)
+                return Conflict(result.Error);
+
+            ModelState.AddModelError(nameof(viewModel.AccountName), result.Error ?? "The account could not be updated.");
+            PopulateEditDisplayValues(viewModel);
             return View(viewModel);
         }
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Get(int id)
+        public async Task<ActionResult> Get(int id, int? projectId, CancellationToken cancellationToken)
         {
-            var bankAccount = _bankAccountManagerService.Get(id);
-            if (bankAccount != null)
+            if (projectId.HasValue && !_bankAccountManagerService.IsLinkedToProject(id, projectId.Value))
+                return NotFound();
+            var bankAccount = _bankAccountManagerService.GetDetails(id);
+            if (bankAccount == null) return NotFound();
+            ViewBag.ProjectId = projectId;
+            return View(bankAccount with
             {
-                return View(bankAccount);
-            }
-
-            return RedirectToAction("Index", "Owner", new { });
+                LedgerIntegrity = await _ledgerIntegrityService.EvaluateAsync(id, cancellationToken)
+            });
 
         }
 
+        [HttpGet]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsOnly)]
+        public async Task<ActionResult> Transactions(
+            int id,
+            BankAccountTransactionType? type,
+            BankAccountTransactionDirection? direction,
+            DateTime? fromDate,
+            DateTime? toDate,
+            CancellationToken cancellationToken)
+        {
+            var model = await _ledgerQueryService.GetAsync(
+                id, type, direction, fromDate, toDate, cancellationToken);
+            return model == null ? NotFound() : View(model);
+        }
+
+        [HttpGet]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsOnly)]
+        public async Task<ActionResult> LedgerIntegrity(CancellationToken cancellationToken) =>
+            View(new BankAccountLedgerIntegrityPageViewModel(
+                await _ledgerIntegrityService.EvaluateAllAsync(cancellationToken)));
+
         #endregion
+
+        private void PopulateEditDisplayValues(EditBankAccountViewModel viewModel)
+        {
+            var current = viewModel.ProjectId.HasValue
+                ? _bankAccountManagerService.BuildEditViewModelForProject(viewModel.Id, viewModel.ProjectId.Value)
+                : _bankAccountManagerService.BuildEditViewModel(viewModel.Id);
+            if (current == null) return;
+            viewModel.AccountValue = current.AccountValue;
+            viewModel.Version = current.Version;
+            viewModel.ProjectName = current.ProjectName;
+        }
 
         #region PartialView
 
@@ -118,6 +205,7 @@ namespace HossamFullAuth .Controllers.BankAccount
             return Json(_bankAccountManagerService.GetAllAccounts());
         }
 
+        [HttpGet]
         public JsonResult GetAllAccountsWithSelectedProject(int id)
         {
             return Json(_bankAccountManagerService.GetAllAccountsWithSelectedProject(id));

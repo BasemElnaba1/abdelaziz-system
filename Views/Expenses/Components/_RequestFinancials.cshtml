@@ -1,0 +1,25 @@
+@model HossamFullAuth.ViewModels.Expenses.RequestExpensePageViewModel
+<section class="mt-6 border-t border-slate-100 pt-6" aria-label="Request financials">
+    <h2 class="text-lg font-bold text-navy-900">Expense / Financials</h2>
+    @if (Model.Submission != null)
+    {
+        <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <span>Estimated repair cost: <strong>@FinancialUiPresentation.Aed(Model.Form.Amount)</strong></span>
+            @if (!string.IsNullOrWhiteSpace(Model.Submission.InvoiceKey)) { <a asp-controller="RequestQueue" asp-action="WorkAttachment" asp-route-id="@Model.RequestId" asp-route-entryId="@Model.Submission.Id" asp-route-invoice="true" class="text-blue-700">Supplier invoice evidence</a> }
+        </div>
+        <p class="mt-1 text-xs text-slate-500">Supplier evidence requires employee confirmation before it becomes an accounting expense.</p>
+    }
+    @if (Model.Expenses.Count > 0)
+    {
+        <div class="mt-4 overflow-x-auto"><table class="app-table w-full text-left text-sm">
+            <thead class="text-xs text-slate-500"><tr><th class="py-2">Expense</th><th>Amount</th><th>Status</th><th>Payment date</th></tr></thead>
+            <tbody>@foreach (var expense in Model.Expenses) { <tr class="border-t border-slate-100"><td class="py-3"><a asp-controller="Expenses" asp-action="Details" asp-route-id="@expense.Id" class="font-semibold text-blue-700">View Expense · EXP-@expense.Id</a></td><td>@FinancialUiPresentation.Aed(expense.Amount)</td><td>@expense.StatusLabel</td><td>@(expense.IsPaid ? expense.PaymentDate?.ToString("dd MMM yyyy") : "—")</td></tr> }</tbody>
+        </table></div>
+        <p class="mt-3 text-sm font-semibold text-slate-700">Recorded: @FinancialUiPresentation.Aed(Model.Total) · Paid: @FinancialUiPresentation.Aed(Model.Paid)</p>
+    }
+    else if (Model.CanRecord)
+    {
+        <a asp-controller="Expenses" asp-action="FromRequest" asp-route-requestId="@Model.RequestId" class="btn btn-primary mt-4 no-underline">Record Expense</a>
+    }
+    else { <p class="mt-3 text-sm text-slate-500">@Model.UnavailableReason</p> }
+</section>

@@ -1,0 +1,81 @@
+@using HossamFullAuth.ViewModels.Expenses
+@model ExpenseIndexViewModel
+@{
+    ViewData["Title"] = "Expenses";
+    ViewData["HideTopNavbar"] = true;
+    var filters = Model.Filters;
+}
+@await Html.PartialAsync("Components/_ExpensesPageHeader")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div>
+            <p class="text-sm font-semibold text-blue-700">Operations</p>
+            <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Expenses</h1>
+            <p class="mt-2 text-sm text-slate-500">Track supplier and service expenses across properties and units.</p>
+        </div>
+
+        <section class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Expense financial summary">
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Total Expenses</p><p class="mt-2 text-2xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Summary.TotalExpenses)</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Total Paid</p><p class="mt-2 text-2xl font-bold text-emerald-700">@FinancialUiPresentation.Aed(Model.Summary.TotalPaid)</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Outstanding</p><p class="mt-2 text-2xl font-bold text-amber-700">@FinancialUiPresentation.Aed(Model.Summary.Outstanding)</p></div>
+            <div class="card p-5"><p class="text-sm font-medium text-slate-500">Expense Count</p><p class="mt-2 text-2xl font-bold text-navy-900">@Model.Summary.ExpenseCount</p></div>
+        </section>
+
+        <form list-filter-panel method="get" aria-label="Expense filters">
+            @if (filters.TenantId.HasValue) { <input type="hidden" name="TenantId" value="@filters.TenantId" /> }
+            <div asp-validation-summary="All" class="px-5 pt-5 text-sm font-medium text-red-600"></div>
+            <div list-filter-grid>
+                <input list-filter-field="Search" type="search" name="Search" value="@filters.Search" placeholder="Request reference, tenant, supplier, service, property, unit..." />
+                <select list-filter-field="Property" name="ProjectId"><option value="">All properties</option>@foreach (var item in Model.Projects) { <option value="@item.Id" selected="@(filters.ProjectId == item.Id ? "selected" : null)">@item.Name</option> }</select>
+                <select list-filter-field="Unit" name="UnitId"><option value="">All units</option>@foreach (var item in Model.Units) { <option value="@item.Id" selected="@(filters.UnitId == item.Id ? "selected" : null)">@item.Name</option> }</select>
+                <select list-filter-field="Supplier" name="SupplierId"><option value="">All suppliers</option>@foreach (var item in Model.Suppliers) { <option value="@item.Id" selected="@(filters.SupplierId == item.Id ? "selected" : null)">@item.Name</option> }</select>
+                <select list-filter-field="Service" name="ServiceId"><option value="">All services</option>@foreach (var item in Model.Services) { <option value="@item.Id" selected="@(filters.ServiceId == item.Id ? "selected" : null)">@item.Name</option> }</select>
+                <select list-filter-field="Source" name="Source"><option value="All" selected="@(filters.Source == ExpenseSourceFilter.All ? "selected" : null)">All sources</option><option value="SupplierContract" selected="@(filters.Source == ExpenseSourceFilter.SupplierContract ? "selected" : null)">Supplier Contract</option><option value="Request" selected="@(filters.Source == ExpenseSourceFilter.Request ? "selected" : null)">Request</option></select>
+                <select list-filter-field="Payment Status" name="Status"><option value="All" selected="@(filters.Status == ExpensePaymentStatusFilter.All ? "selected" : null)">All statuses</option><option value="Paid" selected="@(filters.Status == ExpensePaymentStatusFilter.Paid ? "selected" : null)">Paid</option><option value="Pending" selected="@(filters.Status == ExpensePaymentStatusFilter.Pending ? "selected" : null)">Pending</option><option value="PaymentReversed" selected="@(filters.Status == ExpensePaymentStatusFilter.PaymentReversed ? "selected" : null)">Payment Reversed</option><option value="RequiresReview" selected="@(filters.Status == ExpensePaymentStatusFilter.RequiresReview ? "selected" : null)">Requires Review</option></select>
+                <input list-filter-field="From Date" type="date" name="FromDate" value="@filters.FromDate?.ToString("yyyy-MM-dd")" />
+                <input list-filter-field="To Date" type="date" name="ToDate" value="@filters.ToDate?.ToString("yyyy-MM-dd")" />
+            <div list-filter-actions>@await Html.PartialAsync("~/Views/Shared/Components/UI/_ExportExcel.cshtml", true)<a list-filter-button="clear" asp-action="Index">Clear Filters</a><button list-filter-button="submit" type="submit">Apply Filters</button></div>
+            </div>
+        </form>
+
+        @if (Model.Expenses.Count == 0)
+        {
+            <section class="mt-6 card px-6 py-16 text-center shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-xl font-bold text-navy-900">E</span>
+                <h2 class="mt-5 text-lg font-bold text-navy-900">@(Model.HasFilters ? "No expenses match the selected filters." : "No expenses recorded yet.")</h2>
+                <p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">Expenses appear here when they are generated by a supplier contract or request.</p>
+                @if (Model.HasFilters) { <a asp-action="Index" class="btn btn-outline mt-6 no-underline">Reset Filters</a> }
+            </section>
+        }
+        else
+        {
+            <section class="mt-6 overflow-hidden card">
+                <div class="overflow-x-auto">
+                    <table class="app-table w-full min-w-300 text-left">
+                        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"><tr><th class="px-6 py-4">Reference</th><th class="px-4 py-4">Supplier</th><th class="px-4 py-4">Service</th><th class="px-4 py-4">Property / Unit</th><th class="px-4 py-4">Source</th><th class="px-4 py-4">Date</th><th class="px-4 py-4">Due Date</th><th class="px-4 py-4">Bank / Cheque Details</th><th class="px-4 py-4 text-right">Amount</th><th class="px-4 py-4">Status</th><th class="px-6 py-4 text-right">Actions</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">
+                        @foreach (var expense in Model.Expenses)
+                        {
+                            <tr class="transition-colors hover:bg-slate-50">
+                                <td class="px-6 py-4"><a asp-action="Details" asp-route-id="@expense.Id" class="font-bold text-blue-700 no-underline hover:underline">@expense.Reference</a>@if (expense.SourceArchived) { <span class="badge mt-1 block w-fit bg-slate-100 text-slate-600">Archived Source</span> }</td>
+                                <td class="px-4 py-4 text-sm font-semibold text-slate-700">@expense.SupplierName</td>
+                                <td class="px-4 py-4 text-sm text-slate-600">@expense.ServiceName</td>
+                                <td class="px-4 py-4">@if (expense.CanOpenProject) { <a asp-controller="Project" asp-action="Get" asp-route-id="@expense.ProjectId" class="font-medium text-blue-700 no-underline hover:underline">@expense.ProjectName</a> } else { <span class="font-medium text-slate-700">@expense.ProjectName</span> }<p class="mt-1 text-xs text-slate-400">@if (expense.UnitId.HasValue) { if (expense.CanOpenUnit) { <a asp-controller="Unit" asp-action="Get" asp-route-id="@expense.UnitId" class="text-slate-500 no-underline hover:text-blue-700">Unit @expense.UnitName</a> } else { <span>Unit @expense.UnitName</span> } } else { <span>Whole Property</span> }</p></td>
+                                <td class="px-4 py-4"><span class="badge bg-blue-50 text-blue-700">@(expense.SourceType == ExpenseSourceType.SupplierContract ? "Supplier Contract" : "Request")</span></td>
+                                <td class="px-4 py-4 text-sm text-slate-500">@expense.Date.ToString("dd MMM yyyy")</td>
+                                <td class="px-4 py-4 text-sm text-slate-500">@(expense.DueDate?.ToString("dd MMM yyyy") ?? "—")</td>
+                                <td class="px-4 py-4 text-sm text-slate-600"><p>@(expense.BankName ?? "—")</p>@if (!string.IsNullOrWhiteSpace(expense.BankAccountNumber)) { <p>Account: @expense.BankAccountNumber</p> }@if (!string.IsNullOrWhiteSpace(expense.ChequeNumber)) { <p>Cheque: @expense.ChequeNumber</p> }</td>
+                                <td class="px-4 py-4 text-right font-semibold text-slate-700">@FinancialUiPresentation.Aed(expense.Amount)</td>
+                                <td class="px-4 py-4"><span class="badge  @(expense.IsPaid ? "bg-emerald-50 text-emerald-700" : expense.IsPending ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")">@expense.StatusLabel</span></td>
+                                <td class="px-6 py-4 text-right"><div class="flex justify-end gap-2"><a asp-action="Details" asp-route-id="@expense.Id" class="btn btn-ghost btn-sm no-underline">View</a>@if (expense.IsPending && !expense.SourceArchived) { <a asp-action="Edit" asp-route-id="@expense.Id" class="btn btn-outline btn-sm no-underline">Edit</a> }</div></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+            </section>
+        }
+    </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>

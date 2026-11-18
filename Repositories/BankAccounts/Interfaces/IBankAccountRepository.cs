@@ -8,12 +8,10 @@ namespace HossamFullAuth.Repositories.BankAccounts.Interfaces
 using BankAccounts = HossamFullAuth.Models.Entities.BankAccounts;
     public interface IBankAccountRepository : IRepository<Models.Entities.BankAccounts>
     {
-        void SubtractFromAccount(int AccId, decimal value);
-        void AddToAccount(int AccId, decimal value);
-        IEnumerable<Models.Entities.BankAccounts> GetAllByOwnerId(int id);
-        bool BelongsToOwner(int accountId, int ownerId);
+        Models.Entities.BankAccounts? GetIncludingDeleted(int accountId);
+        bool IsAllowedForProject(int accountId, int projectId);
+        bool IsActive(int accountId);
         bool IsNameExist(string viewModelAccountName);
-        IEnumerable<Models.Entities.BankAccounts> GetAllIncludeOwner();
-        IEnumerable<Models.Log.BankAccountLog> GetHistoryFor(int id);
+        bool IsNameExist(string accountName, int excludingAccountId);
     }
 }

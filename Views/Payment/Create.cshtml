@@ -1,13 +1,28 @@
 @using HossamFullAuth.ViewModels.Payment
+@using HossamFullAuth.ViewModels.UI
 @model IReadOnlyList<CustomizeViewPaymentViewModel>
 @{
-    ViewData["Title"] = "Record Payment";
+    ViewData["Title"] = "Record Collection / Cheque Receipt";
     ViewData["HideTopNavbar"] = true;
     var contractId = ViewBag.ContractId as int?;
 }
 @await Html.PartialAsync("Components/_PaymentPageHeader")
-<main class="min-h-full bg-[#F7F9FC]"><div class="app-container py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-[#0B2545]">Payments</a><span>/</span><span class="font-medium text-slate-700">Record Payment</span></nav>
-<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-[#0B2545]">Record Payment</h1><p class="mt-2 text-sm text-slate-500">Select an existing scheduled payment to record against its tenant contract.</p></div>
-<section class="overflow-hidden rounded-[20px] border border-[#E5EAF1] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]"><div class="border-b border-slate-100 p-4"><input id="pendingPaymentSearch" type="search" class="input max-w-xl" placeholder="Search by tenant, contract, property, or unit..." /></div>
-@if(Model.Count>0){@await Html.PartialAsync("Components/_PaymentTable",Model)}else{<div class="px-6 py-16 text-center"><h2 class="text-lg font-bold text-[#0B2545]">No pending payments found.</h2><p class="mt-2 text-sm text-slate-500">@(contractId.HasValue ? "This contract has no payment waiting to be recorded." : "All scheduled payments have already been recorded, or no contract schedule exists.")</p><a asp-action="Index" class="btn btn-outline mt-5 no-underline">Back to Payments</a></div>}</section></div></main>
-<script>document.getElementById('pendingPaymentSearch')?.addEventListener('input',function(){var query=this.value.trim().toLowerCase();document.querySelectorAll('.payment-row').forEach(function(row){row.classList.toggle('hidden',query&&!row.dataset.search.includes(query));});});</script>
+<main class="min-h-full bg-slate-50"><div class="app-container py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-navy-900">Payments</a><span>/</span><span class="font-medium text-slate-700">Record Collection / Cheque Receipt</span></nav>
+<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-navy-900">Record Collection / Cheque Receipt</h1><p class="mt-2 text-sm text-slate-500">Select a scheduled payment to record its collection or cheque receipt against the tenant contract.</p></div>
+@if (TempData["SuccessMessage"] is string success) { <div class="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" role="status">@success</div> }
+@if (TempData["ErrorMessage"] is string error) { <div class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">@error</div> }
+<section class="overflow-hidden card"><div class="border-b border-slate-100 p-4"><input id="pendingPaymentSearch" type="search" class="input max-w-xl" placeholder="Search by tenant, contract, property, or unit..." /></div><div id="collectionChequeReceiptContent">@await Html.PartialAsync("Components/_CollectionChequeReceiptContent", Model, new ViewDataDictionary(ViewData) { ["ContractId"] = contractId })</div></section></div></main>
+<script>
+(function(){
+    var content=document.getElementById('collectionChequeReceiptContent'),search=document.getElementById('pendingPaymentSearch');
+    function bind(){
+        var form=document.getElementById('bulkChequeReceiptForm');if(!form)return;
+        var all=document.getElementById('selectAllReceivableCheques'),boxes=Array.from(form.querySelectorAll('.receivable-cheque:not(:disabled)')),button=document.getElementById('receiveSelectedCheques'),summary=document.getElementById('bulkChequeSelectionSummary');
+        function sync(){var selected=boxes.filter(function(box){return box.checked;});if(all){all.checked=boxes.length>0&&selected.length===boxes.length;all.indeterminate=selected.length>0&&selected.length<boxes.length;}button.disabled=selected.length===0;summary.textContent=selected.length+' selected';boxes.forEach(function(box){var active=box.checked;box.closest('tr').querySelectorAll('[data-selected-cheque-field]').forEach(function(input){input.disabled=!active;});});}
+        all?.addEventListener('change',function(){boxes.forEach(function(box){box.checked=all.checked;});sync();});boxes.forEach(function(box){box.addEventListener('change',sync);});sync();
+        form.addEventListener('submit',async function(event){event.preventDefault();if(button.disabled)return;button.disabled=true;button.setAttribute('aria-busy','true');try{var response=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'XMLHttpRequest'}});var html=await response.text();content.innerHTML=html;bind();filter();content.querySelector('[role="status"],[role="alert"]')?.focus();}catch(_){button.disabled=false;button.removeAttribute('aria-busy');alert('The selected cheques could not be received. Check your connection and try again.');}});
+    }
+    function filter(){var query=search.value.trim().toLowerCase();document.querySelectorAll('.payment-row').forEach(function(row){row.classList.toggle('hidden',query&&!row.dataset.search.includes(query));});}
+    search?.addEventListener('input',filter);bind();
+}());
+</script>

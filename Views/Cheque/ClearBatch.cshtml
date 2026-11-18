@@ -1,0 +1,19 @@
+@using HossamFullAuth.ViewModels.Cheque
+@using HossamFullAuth.ViewModels.UI
+@model BatchClearanceViewModel
+@{ ViewData["Title"] = "Clear Batch Cheques"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_ChequePageHeader")
+<main class="app-container py-8"><h1 class="text-3xl font-bold text-navy-900">Confirm Cheque Clearance</h1><p class="mt-2 text-slate-600">@Model.BatchNumber · @Model.Cheques.Count cheque(s) · @FinancialUiPresentation.Aed(Model.TotalAmount)</p>
+<form asp-action="ClearBatch" method="post" enctype="multipart/form-data" class="mt-6 card p-6">
+    @Html.AntiForgeryToken()<input asp-for="BatchId" type="hidden" />
+    <ul class="mb-6 divide-y divide-slate-100">
+    @for(var i = 0; i < Model.Cheques.Count; i++)
+    {
+        <li class="flex justify-between py-3"><span>Cheque #@Model.Cheques[i].ChequeNo</span><strong>@FinancialUiPresentation.Aed(Model.Cheques[i].Amount)</strong></li>
+        <input asp-for="Cheques[i].Id" type="hidden" /><input asp-for="Cheques[i].Version" type="hidden" /><input asp-for="Cheques[i].LinkedPaymentVersion" type="hidden" /><input asp-for="Cheques[i].BankAccountVersion" type="hidden" />
+    }
+    </ul>
+    <div class="grid gap-5 sm:grid-cols-2"><label class="form-field"><span class="form-label">Clearance Date</span><input asp-for="ClearanceDate" type="date" required class="input" /></label><label class="form-field"><span class="form-label">Clearance Proof (optional)</span><input asp-for="ProofAttachment" type="file" accept="image/jpeg,image/png,application/pdf" class="input py-2" /><span class="text-xs text-slate-500">JPG, PNG, or PDF up to 10 MB. Attached to every selected cheque.</span></label></div>
+    <p class="mt-5 text-sm text-slate-600">Confirm only cheques cleared by the bank. All selected cheques will be processed together using the existing settlement rules.</p>
+    <div class="mt-6 flex justify-end gap-3"><a asp-action="BankBatchDetails" asp-route-id="@Model.BatchId" class="btn btn-outline">Cancel</a><button type="submit" class="btn btn-primary">Confirm Clearance of @Model.Cheques.Count Cheque(s)</button></div>
+</form></main>

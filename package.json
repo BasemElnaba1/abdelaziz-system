@@ -5,10 +5,12 @@
   "description": "Tailwind UI foundation for the ASP.NET Core MVC app",
   "scripts": {
     "tailwind:build": "tailwindcss -i ./src/styles/app.css -o ./wwwroot/css/app.css --minify",
-    "tailwind:watch": "tailwindcss -i ./src/styles/app.css -o ./wwwroot/css/app.css --watch"
+    "tailwind:watch": "tailwindcss -i ./src/styles/app.css -o ./wwwroot/css/app.css --watch",
+    "test:js": "node --test HossamFullAuth.Tests/JavaScript/*.test.cjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",
+    "jsdom": "^30.0.1",
     "tailwindcss": "^4.1.0"
   }
 }

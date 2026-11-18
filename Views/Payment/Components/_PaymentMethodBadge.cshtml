@@ -1,6 +1,4 @@
 @using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.UI
 @model TypeOfPayment
-@{
-    var label = Model switch { TypeOfPayment.BankTransfer => "Bank Transfer", TypeOfPayment.Cheque => "Cheque", _ => "Cash" };
-}
-<span class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700"><span class="h-2 w-2 rounded-full bg-blue-400"></span>@label</span>
+<span class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700"><span class="h-2 w-2 rounded-full bg-blue-400"></span>@FinancialUiPresentation.PaymentMethod(Model)</span>

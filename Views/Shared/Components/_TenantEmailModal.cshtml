@@ -1,0 +1,43 @@
+@model HossamFullAuth.ViewModels.Tenant.SendTenantEmailViewModel
+@{
+    var modalId = Model.ContractId.HasValue
+        ? $"tenant-email-contract-{Model.ContractId.Value}"
+        : $"tenant-email-{Model.TenantId}";
+}
+<div id="@modalId"
+     class="modal-overlay hidden flex"
+     data-app-modal
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="@(modalId)-title">
+    <div class="modal-panel max-w-xl">
+        <div class="modal-header">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Tenant communication</p>
+                <h2 id="@(modalId)-title" class="modal-title text-navy-900">Send Email</h2>
+            </div>
+            <button type="button" class="modal-close" data-app-modal-close aria-label="Close">×</button>
+        </div>
+        <form asp-controller="Tenant" asp-action="SendEmail" method="post">
+            @Html.AntiForgeryToken()
+            <input asp-for="TenantId" type="hidden" />
+            <input asp-for="ContractId" type="hidden" />
+            <div class="modal-body space-y-5">
+                <div class="form-field">
+                    <label asp-for="Subject" class="form-label">Subject <span class="form-required">*</span></label>
+                    <input asp-for="Subject" class="input" maxlength="200" required autofocus />
+                    <span asp-validation-for="Subject" class="form-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Message" class="form-label">Message <span class="form-required">*</span></label>
+                    <textarea asp-for="Message" class="textarea min-h-40" maxlength="10000" required></textarea>
+                    <span asp-validation-for="Message" class="form-error"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-app-modal-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Send Email</button>
+            </div>
+        </form>
+    </div>
+</div>

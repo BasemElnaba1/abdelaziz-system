@@ -23,12 +23,12 @@
     <Content Remove="package-lock.json" />
     <Content Remove="tailwind.config.js" />
     <Content Remove="src\**" />
+    <Content Remove="HossamFullAuth.Tests\**" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- TODO: EPPlus-based legacy Excel generation is excluded until migrated. -->
     <Compile Remove="Services\Core\ExcelService.cs" />
-    <Compile Remove="Services\Core\MainReportExcel.cs" />
     <Compile Remove="ViewModels\Expenses\DebitsExpensesExcel.cs" />
     <Compile Remove="ViewModels\Expenses\ExpensesExel.cs" />
     <Compile Remove="ViewModels\Expenses\ProjectExpensesExel.cs" />
@@ -42,6 +42,7 @@
          already covers Login/Register/VerifyEmail/ChangePassword/Logout and matches Views\Account. -->
     <Compile Remove="Controllers\Account\AccountController.cs" />
     <Compile Remove="Controllers\Account\ManageController.cs" />
+    <Compile Remove="HossamFullAuth.Tests\**\*.cs" />
   </ItemGroup>
 
 </Project>

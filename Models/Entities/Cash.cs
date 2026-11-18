@@ -10,6 +10,7 @@ namespace HossamFullAuth.Models.Entities
         [DataType(DataType.Date)] public DateTime ReceivedDate { get; set; }
         [DataType(DataType.Date)] public DateTime? DateInsideAccount { get; set; }
         public decimal Amount { get; set; }
+        public bool RequiresBankAccountTransaction { get; set; }
         public string BankStateAtt { get; set; }
         public string DepositRecAtt { get; set; }
 

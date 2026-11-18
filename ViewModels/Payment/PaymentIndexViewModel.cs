@@ -3,13 +3,19 @@ namespace HossamFullAuth.ViewModels.Payment;
 public sealed record PaymentIndexViewModel(
     IReadOnlyList<CustomizeViewPaymentViewModel> Payments,
     IReadOnlyList<PaymentPropertyFilterViewModel> Properties,
-    PaymentSummaryViewModel Summary);
+    PaymentSummaryViewModel Summary)
+{
+    public string Stage { get; init; } = "all";
+    public HossamFullAuth.ViewModels.Cheque.ChequeIndexViewModel? Cheques { get; init; }
+    public IReadOnlyList<HossamFullAuth.ViewModels.Cheque.ChequeBankBatchListItemViewModel> BankBatches { get; init; } = [];
+}
 
 public sealed record PaymentPropertyFilterViewModel(int ProjectId, string ProjectName);
 
 public sealed record PaymentSummaryViewModel(
     decimal CollectedThisMonth,
     decimal Outstanding,
-    int Received,
+    int AwaitingChequeClearance,
     int Overdue,
-    int Bounced);
+    int Returned,
+    int RequiresReview);

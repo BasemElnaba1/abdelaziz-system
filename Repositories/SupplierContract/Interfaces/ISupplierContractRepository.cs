@@ -12,10 +12,13 @@ using SupplierContract = HossamFullAuth.Models.Entities.SupplierContract;
     public interface ISupplierContractRepository : IRepository<Models.Entities.SupplierContract>
     {
         IEnumerable<Models.Entities.SupplierContract> GetAllForSupplier(int id);
+        void RemoveService(Models.Entities.SupplierContractService service);
+        SupplierContract? GetWithServices(int id);
         void EditNoOfPayment(int? id, int noOfPayment);
-        bool RemoveSupplierContract(int id);
+        bool SoftDeleteSupplierContract(int id);
         bool CloseContract(int id);
 
         IEnumerable<Models.Entities.SupplierContract> GetSupplierContractToClose(DateTime now, DateTime addMonths);
+        bool HasActiveForSupplier(int supplierId);
     }
 }

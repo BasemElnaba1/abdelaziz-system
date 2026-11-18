@@ -66,4 +66,14 @@ ASP.NET Core policies provide the equivalent of route guards:
 // Equivalent to: requireRole(["Admin", "Employee", "User"])
 ```
 
-At startup, the application applies pending EF Core migrations, creates the `Admin`, `Employee`, and `User` roles, then creates the configured initial accounts when they do not already exist. If either step fails, startup stops and the failure is logged.
+At startup, the application applies pending EF Core migrations, creates the `Admin`, `Employee`, `User`, `Owner`, and `Supplier` roles, then creates the configured initial accounts when they do not already exist. If either step fails, startup stops and the failure is logged.
+
+## Supplier / Contractor portal
+
+Suppliers use the existing `/Account/Register` and `/Account/Login` Identity flow. Select **Register as a Supplier / Contractor** during registration. The account remains **Pending** until an employee or administrator opens **Supplier approvals** in the navbar (`/SupplierAccess`) and links it to an existing supplier record. Approval does not create a supplier record or automatically match by email. Staff can reject pending requests or revoke approved access from the same page.
+
+Approved accounts land on `/SupplierPortal`, with **Overview**, **My Contract**, **Complaints / Jobs**, and **Completed Jobs** sections. Staff assign complaints through the existing service-request queue. Only requests explicitly assigned to the linked supplier and contracts owned by that supplier are shown. All job reads, updates, and image downloads recheck the current Identity role and active supplier link; stale sessions cannot retain access after revocation.
+
+Saving work adds an immutable history entry and moves the job **Under Action**. Suppliers can record actions, spare parts, a cost for that update, and JPG/PNG invoice and work images using the existing private attachment storage. Completion preserves all entries and images. Recorded work costs do not create payments or change the existing financial obligation. Previously paid requests retain their payment state when completed.
+
+The `AddSupplierPortal` migration adds the account type, unique Identity-to-supplier link, and job-history table. The existing startup migration routine applies it. Build the stylesheet with Node 24 and `npm run tailwind:build` when deploying the new views.

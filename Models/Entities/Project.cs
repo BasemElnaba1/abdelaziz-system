@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -8,6 +8,7 @@ namespace HossamFullAuth.Models.Entities
     public class Project : BaseModel
     {
         public string Name { get; set; }
+        public string? ImagePath { get; set; }
         public string Address { get; set; }
         public Emirate Emirates { get; set; }
         public string PrpNo { get; set; }
@@ -16,9 +17,13 @@ namespace HossamFullAuth.Models.Entities
         public string PlotNo { get; set; }
         public string ElectricityAndWaterAcoount { get; set; }
         public TypeOfProject TypeOfProject { get; set; }
+        // Planned/capacity value entered for the property. It is not the current row count.
         public int NoofUnits { get; set; }
+        // Legacy denormalized compatibility value. New read models should count active Unit rows.
         public int UnitsCount { get; set; }
         //relation//
+        // Compatibility mirror of the first/primary ProjectOwner. ProjectOwner is the
+        // authoritative model for modern ownership and percentage calculations.
         [ForeignKey("Owner")]
         public int? OwnerId { get; set; }
         public Owner? Owner { get; set; }

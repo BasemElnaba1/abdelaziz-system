@@ -1,5 +1,6 @@
 using HossamFullAuth.Models;
 using HossamFullAuth.Services.Dashboard;
+using HossamFullAuth.ViewModels.Dashboard;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,13 +20,29 @@ public class DashboardController : Controller
         _userManager = userManager;
     }
 
-    public async Task<IActionResult> Index()
+    [HttpGet]
+    public async Task<IActionResult> Index(DashboardTrendPeriod? period)
     {
         var user = await _userManager.GetUserAsync(User);
         var displayName = !string.IsNullOrWhiteSpace(user?.FullName)
             ? user.FullName
             : User.Identity?.Name ?? "User";
 
-        return View(_dashboardManagerService.GetDashboard(displayName, DateTime.Today));
+        return View(await _dashboardManagerService.GetDashboardAsync(
+            displayName,
+            DateTime.Today,
+            period ?? DashboardTrendPeriod.Year,
+            HttpContext.RequestAborted));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> FinancialTrendChart(DashboardTrendPeriod? period)
+    {
+        var trend = await _dashboardManagerService.GetExpenseTrendAsync(
+            DateTime.Today,
+            period ?? DashboardTrendPeriod.Year,
+            HttpContext.RequestAborted);
+
+        return PartialView("~/Views/Dashboard/Components/_FinancialTrendChart.cshtml", trend);
     }
 }

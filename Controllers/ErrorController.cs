@@ -6,14 +6,16 @@ namespace HossamFullAuth .Controllers
     public class ErrorController : Controller
     {
         // GET: Error
+        [HttpGet]
         public ActionResult Error()
         {
             return View("Error");
         }
 
-        public ActionResult NotFound()
+        [HttpGet]
+        public new ActionResult NotFound()
         {
-            return View();
+            return base.NotFound();
         }
 
         //public ActionResult Get()

@@ -1,0 +1,419 @@
+using System.Data;
+using HossamFullAuth.Models.Entities;
+using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Repositories.Interfaces;
+using HossamFullAuth.Services.Core;
+using HossamFullAuth.Services.FileStorage;
+using HossamFullAuth.Services.Accounts;
+using HossamFullAuth.ViewModels.Payment;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace HossamFullAuth.Services.Payment;
+
+public sealed class PaymentRecordingService(
+    IUnitOfWork unitOfWork,
+    IFileStorageService fileStorageService,
+    ICurrentUser currentUser,
+    ILogger<PaymentRecordingService> logger,
+    IPaymentFinancialCollectionEvaluator? financialCollectionEvaluator = null,
+    IPropertyBankAccountResolver? propertyBankAccountResolver = null) : IPaymentRecordingService
+{
+    private readonly IPropertyBankAccountResolver _propertyBankAccountResolver =
+        propertyBankAccountResolver ?? new PropertyBankAccountResolver(unitOfWork);
+
+    public PaymentOperationResult RecordSelectedCheques(BulkChequeReceiptViewModel receipt)
+    {
+        var selected = (receipt.Cheques ?? []).Where(cheque => cheque.Selected).ToList();
+        if (selected.Count == 0)
+            return PaymentOperationResult.Failure(string.Empty, "Select at least one eligible cheque.");
+        if (selected.Any(cheque => cheque.PaymentId <= 0)
+            || selected.GroupBy(cheque => cheque.PaymentId).Any(group => group.Count() != 1))
+            return PaymentOperationResult.Failure(string.Empty,
+                "Each selected cheque must appear exactly once. Nothing was received.");
+        if (!receipt.ReceivedDate.HasValue)
+            return PaymentOperationResult.Failure(nameof(receipt.ReceivedDate), "Select the received date.");
+        if (selected.Any(cheque => cheque.PaymentVersion == Guid.Empty))
+            return PaymentOperationResult.Failure(string.Empty,
+                "Every selected cheque must include its current version. Reload and try again.");
+        using var transaction = unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            if (financialCollectionEvaluator == null)
+            {
+                transaction.Rollback();
+                return PaymentOperationResult.Failure(string.Empty,
+                    "Cheque eligibility validation is unavailable. Nothing was received.");
+            }
+            var eligibility = financialCollectionEvaluator.EvaluateManyAsync(
+                    selected.Select(cheque => cheque.PaymentId).ToArray())
+                .GetAwaiter().GetResult();
+            if (selected.Any(cheque => !eligibility.TryGetValue(cheque.PaymentId, out var evaluation)
+                                       || evaluation.Status != FinancialCollectionStatus.Outstanding))
+            {
+                transaction.Rollback();
+                return PaymentOperationResult.Failure(string.Empty,
+                    "One or more selected cheques are no longer eligible to be received. Nothing was received.");
+            }
+
+            var contractId = 0;
+            var validated = new List<(ViewPaymentViewModel Submitted,
+                Models.Entities.Payment Scheduled, BankAccounts PostingAccount)>();
+            foreach (var entry in selected)
+            {
+                var scheduled = unitOfWork.PaymentRepository.GetPaymnetIncludeAll(entry.PaymentId);
+                var submitted = new ViewPaymentViewModel
+                {
+                    Id = entry.PaymentId,
+                    Version = entry.PaymentVersion,
+                    TypeOfPayment = TypeOfPayment.Cheque,
+                    Cash = null,
+                    Transfer = null,
+                    Chqeue = new HossamFullAuth.ViewModels.Cheque.ViewChequeViewModel
+                    {
+                        Amount = scheduled?.Amount ?? 0,
+                        ReceivedDate = receipt.ReceivedDate.Value.Date,
+                        BankName = (entry.BankName ?? string.Empty).Trim(),
+                        ChequeNo = (entry.ChequeNo ?? string.Empty).Trim()
+                    }
+                };
+                var validation = Validate(submitted, scheduled);
+                if (validation != null)
+                {
+                    transaction.Rollback();
+                    return PaymentOperationResult.Failure(string.Empty,
+                        $"Cheque for Payment #{entry.PaymentId:D5} was not received. " +
+                        (validation.Errors.FirstOrDefault()?.Message ?? "It is no longer eligible."));
+                }
+
+                var postingAccount = _propertyBankAccountResolver.ResolveForPayment(scheduled!);
+                if (postingAccount == null)
+                {
+                    transaction.Rollback();
+                    return PaymentOperationResult.Failure(
+                        string.Empty,
+                        IPropertyBankAccountResolver.MissingAccountMessage);
+                }
+
+                validated.Add((submitted, scheduled!, postingAccount));
+            }
+
+            // Validate every selected row before mutating any tracked financial entity.
+            // This keeps the bulk operation all-or-nothing even when a later row is stale.
+            foreach (var item in validated)
+            {
+                unitOfWork.PaymentRepository.SetOriginalVersion(item.Scheduled, item.Submitted.Version);
+                ApplyPayment(item.Submitted, item.Scheduled, item.PostingAccount, []);
+                contractId = item.Scheduled.ContractId;
+            }
+
+            unitOfWork.CommitChanges();
+            transaction.Commit();
+            return PaymentOperationResult.Success(contractId);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return PaymentOperationResult.Failure(string.Empty,
+                "One or more selected cheques changed during receipt. Nothing was received; reload and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return PaymentOperationResult.Failure(string.Empty,
+                "The selected cheques could not be received. Nothing was received.");
+        }
+        catch (Exception exception)
+        {
+            transaction.Rollback();
+            logger.LogError(exception,
+                "Bulk cheque receipt rolled back for payments {PaymentIds} by user {UserId}",
+                selected.Select(cheque => cheque.PaymentId).ToArray(), currentUser.UserId);
+            throw;
+        }
+    }
+
+    public PaymentOperationResult QueueContractChequeReceipt(Models.Entities.Payment payment, DateTime receivedDate)
+    {
+        var submitted = new ViewPaymentViewModel
+        {
+            Id = payment.Id, Version = payment.Version, TypeOfPayment = TypeOfPayment.Cheque,
+            Cash = null, Transfer = null,
+            Chqeue = new ViewModels.Cheque.ViewChequeViewModel
+            {
+                Amount = payment.Amount, ReceivedDate = receivedDate.Date,
+                BankName = payment.ScheduledChequeBankName, ChequeNo = payment.ScheduledChequeNumber
+            }
+        };
+        var validation = Validate(submitted, payment);
+        if (validation != null) return validation;
+        var postingValidation = ResolveRequiredPostingAccount(payment, out var postingAccount);
+        if (postingValidation != null) return postingValidation;
+        ApplyPayment(submitted, payment, postingAccount, []);
+        return PaymentOperationResult.Success(payment.ContractId);
+    }
+
+    public PaymentOperationResult Record(ViewPaymentViewModel payment)
+    {
+        var savedFiles = new List<string>();
+        using var transaction = unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var scheduled = unitOfWork.PaymentRepository.GetPaymnetIncludeAll(payment.Id);
+            var validation = Validate(payment, scheduled);
+            if (validation != null)
+            {
+                transaction.Rollback();
+                return validation;
+            }
+
+            var postingValidation = ResolveRequiredPostingAccount(scheduled!, out var postingAccount);
+            if (postingValidation != null)
+            {
+                transaction.Rollback();
+                return postingValidation;
+            }
+
+            unitOfWork.PaymentRepository.SetOriginalVersion(scheduled!, payment.Version);
+            ApplyPayment(payment, scheduled!, postingAccount, savedFiles);
+            unitOfWork.CommitChanges();
+            transaction.Commit();
+            return PaymentOperationResult.Success(scheduled!.ContractId);
+        }
+        catch (FileValidationException exception)
+        {
+            transaction.Rollback();
+            Cleanup(savedFiles);
+            return PaymentOperationResult.Failure(string.Empty, exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            Cleanup(savedFiles);
+            return PaymentOperationResult.Failure(string.Empty,
+                "The payment or its Bank Account was changed by another user. " +
+                "Reload the latest data and try again.");
+        }
+        catch (Exception exception)
+        {
+            transaction.Rollback();
+            Cleanup(savedFiles);
+            logger.LogError(exception,
+                "Payment operation rolled back for scheduled payment {PaymentId} by user {UserId}",
+                payment.Id, currentUser.UserId);
+            throw;
+        }
+    }
+
+    private static PaymentOperationResult? Validate(
+        ViewPaymentViewModel submitted,
+        Models.Entities.Payment? scheduled)
+    {
+        if (scheduled == null)
+            return PaymentOperationResult.Failure(string.Empty,
+                "This scheduled payment no longer exists.");
+
+        if (scheduled.State != State.PendingPayment)
+            return PaymentOperationResult.Failure(string.Empty,
+                "Only an unrecorded pending payment can be recorded.");
+
+        if (HasMethodRecord(scheduled))
+            return PaymentOperationResult.Failure(string.Empty,
+                "This payment already has payment method details and cannot be recorded again.");
+
+        if (submitted.TypeOfPayment != scheduled.TypeOfPayment)
+            return PaymentOperationResult.Failure(nameof(submitted.TypeOfPayment),
+                "The recorded payment method must match the scheduled payment method.");
+
+        var hasOnlySelectedDetails = submitted.TypeOfPayment switch
+        {
+            TypeOfPayment.Cash => submitted.Cash != null
+                                  && submitted.Transfer == null
+                                  && submitted.Chqeue == null,
+            TypeOfPayment.BankTransfer => submitted.Transfer != null
+                                          && submitted.Cash == null
+                                          && submitted.Chqeue == null,
+            TypeOfPayment.Cheque => submitted.Chqeue != null
+                                    && submitted.Cash == null
+                                    && submitted.Transfer == null,
+            _ => false
+        };
+        if (!hasOnlySelectedDetails)
+            return PaymentOperationResult.Failure(nameof(submitted.TypeOfPayment),
+                "Enter details only for the scheduled payment method.");
+
+        var receivedAmount = submitted.TypeOfPayment switch
+        {
+            TypeOfPayment.Cheque => submitted.Chqeue!.Amount,
+            TypeOfPayment.BankTransfer => submitted.Transfer!.Amount,
+            TypeOfPayment.Cash => submitted.Cash!.Amount,
+            _ => 0
+        };
+        if (receivedAmount != scheduled.Amount)
+            return PaymentOperationResult.Failure(nameof(submitted.Amount),
+                "The received amount must exactly match the scheduled payment amount.");
+
+        return null;
+    }
+
+    private static bool HasMethodRecord(Models.Entities.Payment payment) =>
+        payment.CashId.HasValue
+        || payment.TransferId.HasValue
+        || payment.ChqeueId.HasValue
+        || payment.Cash != null
+        || payment.Transfer != null
+        || payment.Chqeue != null;
+
+    private void ApplyPayment(
+        ViewPaymentViewModel submitted,
+        Models.Entities.Payment current,
+        BankAccounts? postingAccount,
+        ICollection<string> savedFiles)
+    {
+        var userId = currentUser.UserId ?? string.Empty;
+        current.Notes = submitted.Notes ?? string.Empty;
+        switch (current.TypeOfPayment)
+        {
+            case TypeOfPayment.Cash:
+                var cashInput = submitted.Cash!;
+                var cash = cashInput.CashViewModelToModel();
+                cash.Id = 0;
+                cash.BankStateAtt = SaveOptional(cashInput.BankStateAtt, string.Empty, savedFiles);
+                cash.DepositRecAtt = SaveOptional(cashInput.DepositRecAtt, string.Empty, savedFiles);
+                cash.CreatedByUser = userId;
+                cash.UpdatedByUser = userId;
+                unitOfWork.CashRepository.Add(cash);
+                current.Cash = cash;
+                current.State = State.ClearPayment;
+                PostRentPayment(current, postingAccount, cash, null);
+                break;
+
+            case TypeOfPayment.BankTransfer:
+                var transferInput = submitted.Transfer!;
+                var transfer = new Transfer
+                {
+                    TransferApprovalAtt = SaveOptional(
+                        transferInput.TransferApprovalAttachment, string.Empty, savedFiles),
+                    BankStateAtt = SaveOptional(
+                        transferInput.BankStateAttachment, string.Empty, savedFiles),
+                    DateOfCollect = transferInput.DateOfCollect,
+                    Amount = transferInput.Amount,
+                    CreatedByUser = userId,
+                    UpdatedByUser = userId
+                };
+                unitOfWork.BankTransferRepository.Add(transfer);
+                current.Transfer = transfer;
+                current.State = State.ClearPayment;
+                PostRentPayment(current, postingAccount, null, transfer);
+                break;
+
+            case TypeOfPayment.Cheque:
+                var chequeInput = submitted.Chqeue!;
+                var cheque = new Cheque
+                {
+                    ChequeNo = chequeInput.ChequeNo ?? string.Empty,
+                    BankName = chequeInput.BankName ?? string.Empty,
+                    CopyAtt = SaveOptional(chequeInput.CopyAttachment, string.Empty, savedFiles),
+                    BankStateAtt = SaveOptional(chequeInput.BankStateAttachment, string.Empty, savedFiles),
+                    DateOfCollectAtt = SaveOptional(
+                        chequeInput.DateOfCollectAttachment, string.Empty, savedFiles),
+                    ReceivedDate = chequeInput.ReceivedDate,
+                    Amount = chequeInput.Amount,
+                    Status = ChequeStatus.Received,
+                    BankAccountsId = postingAccount!.Id,
+                    DateInsideAccount = null,
+                    DateOfCollect = null,
+                    ReturnedDate = null,
+                    ReturnReason = string.Empty,
+                    CreatedByUser = userId,
+                    UpdatedByUser = userId
+                };
+                unitOfWork.ChequeRepository.Add(cheque);
+                current.Chqeue = cheque;
+                current.State = State.PendingPayment;
+                break;
+
+            default:
+                throw new InvalidOperationException("The scheduled payment method is invalid.");
+        }
+
+        current.UpdatedByUser = userId;
+        current.UpdatedDate = DateTime.Now;
+        unitOfWork.PaymentRepository.Edit(current);
+    }
+
+    private PaymentOperationResult? ResolveRequiredPostingAccount(
+        Models.Entities.Payment payment,
+        out BankAccounts? postingAccount)
+    {
+        postingAccount = null;
+        if (payment.Type != PaymentType.RentPayment
+            && payment.TypeOfPayment != TypeOfPayment.Cheque)
+            return null;
+
+        postingAccount = _propertyBankAccountResolver.ResolveForPayment(payment);
+        if (postingAccount == null)
+        {
+            return PaymentOperationResult.Failure(
+                string.Empty,
+                IPropertyBankAccountResolver.MissingAccountMessage);
+        }
+
+        return null;
+    }
+
+    private void PostRentPayment(
+        Models.Entities.Payment payment,
+        BankAccounts? postingAccount,
+        Cash? cash,
+        Transfer? transfer)
+    {
+        // VAT/non-rent rows use their existing collection-evidence workflow and are
+        // intentionally not posted to the Project's rent-income account.
+        if (payment.Type != PaymentType.RentPayment) return;
+        if (postingAccount == null)
+            throw new InvalidOperationException("The required Project Bank Account was not validated.");
+
+        var balanceBefore = postingAccount.AccountValue;
+        postingAccount.AccountValue += payment.Amount;
+        if (cash != null) cash.RequiresBankAccountTransaction = true;
+        if (transfer != null) transfer.RequiresBankAccountTransaction = true;
+        unitOfWork.BankAccountRepository.Edit(postingAccount);
+        unitOfWork.BankAccountTransactionRepository.Add(
+            new BankAccountTransaction
+            {
+                BankAccount = postingAccount,
+                BankAccountId = postingAccount.Id,
+                TransactionType = cash != null
+                    ? BankAccountTransactionType.CashPaymentReceipt
+                    : BankAccountTransactionType.TransferPaymentReceipt,
+                Direction = BankAccountTransactionDirection.Credit,
+                Amount = payment.Amount,
+                BalanceBefore = balanceBefore,
+                BalanceAfter = postingAccount.AccountValue,
+                TransactionDate = cash?.ReceivedDate
+                                  ?? transfer?.DateOfCollect
+                                  ?? DateTime.UtcNow,
+                Description = $"Rent collection for Payment #{payment.Id}",
+                Payment = payment,
+                PaymentId = payment.Id,
+                Cash = cash,
+                Transfer = transfer,
+                CreatedByUser = currentUser.UserId!,
+                UpdatedByUser = currentUser.UserId!
+            });
+    }
+
+    private string SaveOptional(IFormFile? file, string? existingKey, ICollection<string> savedFiles)
+    {
+        if (file == null) return existingKey ?? string.Empty;
+        var key = fileStorageService.Save(file, "payments");
+        savedFiles.Add(key);
+        return key;
+    }
+
+    private void Cleanup(IEnumerable<string> keys)
+    {
+        foreach (var key in keys) fileStorageService.Delete(key);
+    }
+}

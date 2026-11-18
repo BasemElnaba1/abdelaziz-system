@@ -1,0 +1,57 @@
+@using HossamFullAuth.ViewModels.Account
+@using HossamFullAuth.ViewModels.UI
+@model BankAccountStaffIndexViewModel
+@{
+    ViewData["Title"] = "Bank Accounts";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("Components/_BankAccountPageHeader")
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
+            <a asp-controller="Dashboard" asp-action="Index" class="hover:text-navy-900">Dashboard</a>
+            <span>/</span>
+            <span class="font-medium text-slate-700">Bank Accounts</span>
+        </nav>
+
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight text-navy-900">Bank Accounts</h1>
+                <p class="mt-2 text-sm text-slate-500">Review current balances and open the authoritative transaction ledger for each account.</p>
+            </div>
+            <div class="flex gap-2"><a asp-controller="Project" asp-action="Index" class="btn btn-primary no-underline">Manage from Properties</a><a asp-action="LedgerIntegrity" class="btn btn-outline no-underline">Ledger Integrity</a></div>
+        </div>
+
+        @await Html.PartialAsync("~/Views/Shared/Components/UI/_ListSearch.cshtml")
+@if (Model.Accounts.Count == 0)
+        {
+            <section class="mt-6 card">
+                @await Html.PartialAsync("~/Views/Shared/Components/Feedback/_EmptyState.cshtml", new EmptyStateModel("No bank accounts found", "Open a Property to create its first bank account."))
+            </section>
+        }
+        else
+        {
+            <section class="mt-6 overflow-hidden card" aria-label="Bank accounts table">
+                <div class="overflow-x-auto">
+                    <table class="app-table min-w-full divide-y divide-slate-100 text-left text-sm">
+                        <thead class="bg-slate-50/80 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            <tr><th class="px-6 py-4">Account</th><th class="px-4 py-4 text-right">Current Balance</th><th class="px-6 py-4 text-right">Actions</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                        @foreach (var account in Model.Accounts)
+                        {
+                            <tr class="transition-colors hover:bg-slate-50/70">
+                                <td class="px-6 py-4 font-semibold text-slate-800">@account.AccountName</td>
+                                <td class="px-4 py-4 text-right font-semibold text-navy-900">@FinancialUiPresentation.Aed(account.AccountValue)</td>
+                                <td class="px-6 py-4"><div class="flex justify-end gap-2"><a asp-action="Transactions" asp-route-id="@account.Id" class="btn btn-primary btn-sm no-underline">View Transactions</a><a asp-action="Get" asp-route-id="@account.Id" class="btn btn-ghost btn-sm no-underline">Account Details</a><a asp-action="Edit" asp-route-id="@account.Id" class="btn btn-outline btn-sm no-underline">Edit</a></div></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    </div>
+@await Html.PartialAsync("~/Views/Shared/Components/UI/_Pagination.cshtml")
+</main>

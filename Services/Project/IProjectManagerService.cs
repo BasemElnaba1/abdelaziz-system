@@ -1,6 +1,4 @@
-﻿using System.Collections;
 using System.Collections.Generic;
-using HossamFullAuth.ViewModels.Account;
 using HossamFullAuth.ViewModels.Owner;
 using HossamFullAuth.ViewModels.Project;
 
@@ -19,6 +17,5 @@ namespace HossamFullAuth.Services.Project
         EditProjectViewModel? GetForEdit(int id);
         ProjectOperationResult Edit(EditProjectViewModel project);
         bool Delete(int id);
-        IEnumerable<ViewAccountViewModel> GetBankAccountsByOwnersId(int id);
     }
 }

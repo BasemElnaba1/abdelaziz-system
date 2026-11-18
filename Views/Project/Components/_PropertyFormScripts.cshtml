@@ -52,27 +52,9 @@
         }
 
         var owner = document.getElementById('propertyOwner');
-        var account = document.getElementById('propertyBankAccount');
         var ownershipRows = document.querySelector('[data-project-owner-rows]');
         var managePrimaryFromRows = @(Model is CreateProjectViewModel ? "true" : "false");
-        if (!owner || !account) return;
-
-        function updateAccountState() {
-            account.disabled = !owner.value;
-        }
-
-        function loadAccounts() {
-            if (!owner.value) {
-                account.innerHTML = '<option value="">No bank account assigned</option>';
-                updateAccountState();
-                return;
-            }
-            account.disabled = true;
-            fetch('@Url.Action("GetAccounts", "Project")?id=' + encodeURIComponent(owner.value), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(function (response) { if (!response.ok) throw new Error(); return response.text(); })
-                .then(function (html) { account.innerHTML = '<option value="">No bank account assigned</option>' + html; updateAccountState(); })
-                .catch(function () { account.innerHTML = '<option value="">Unable to load accounts</option>'; account.disabled = false; });
-        }
+        if (!owner) return;
 
         function synchronizePrimaryOwner() {
             if (!managePrimaryFromRows || !ownershipRows) return;
@@ -81,10 +63,8 @@
             var nextOwnerId = firstOwner ? firstOwner.value : '';
             if (owner.value === nextOwnerId) return;
             owner.value = nextOwnerId;
-            loadAccounts();
         }
 
-        updateAccountState();
         if (managePrimaryFromRows && ownershipRows) {
             ownershipRows.addEventListener('change', function (event) {
                 if (event.target.matches('[data-owner-select]')) synchronizePrimaryOwner();
@@ -96,5 +76,148 @@
             });
             synchronizePrimaryOwner();
         }
+
+        var bankAccountSelect = document.getElementById('propertyBankAccount');
+        var createBankAccountButton = document.querySelector('[data-open-bank-account-modal]');
+        var bankAccountModal = document.querySelector('[data-bank-account-modal]');
+        var bankAccountModalContent = bankAccountModal?.querySelector('[data-bank-account-modal-content]');
+        var bankAccountCreateError = document.querySelector('[data-bank-account-create-error]');
+        if (!bankAccountSelect || !createBankAccountButton || !bankAccountModal || !bankAccountModalContent) return;
+
+        var propertyFormState = history.state?.propertyFormBankAccount;
+        if (propertyFormState?.path === window.location.pathname
+            && Array.from(bankAccountSelect.options).some(function (option) {
+                return option.value === propertyFormState.value;
+            })) {
+            bankAccountSelect.value = propertyFormState.value;
+        }
+
+        function preserveBankAccountFormState() {
+            var state = Object.assign({}, history.state || {}, {
+                propertyFormBankAccount: {
+                    path: window.location.pathname,
+                    value: bankAccountSelect.value
+                }
+            });
+            history.replaceState(state, '', window.location.href);
+        }
+
+        bankAccountSelect.addEventListener('change', preserveBankAccountFormState);
+
+        function showBankAccountError(message) {
+            bankAccountCreateError.textContent = message;
+            bankAccountCreateError.classList.toggle('hidden', !message);
+        }
+
+        function closeBankAccountModal() {
+            if (bankAccountModal.open) bankAccountModal.close();
+            bankAccountModalContent.replaceChildren();
+        }
+
+        function initializeModalValidation() {
+            if (window.jQuery?.validator?.unobtrusive) {
+                window.jQuery.validator.unobtrusive.parse(bankAccountModalContent);
+            }
+        }
+
+        createBankAccountButton.addEventListener('click', async function () {
+            showBankAccountError('');
+            var projectId = createBankAccountButton.dataset.projectId;
+            createBankAccountButton.disabled = true;
+            try {
+                var url = new URL(createBankAccountButton.dataset.createUrl, window.location.origin);
+                url.searchParams.set('modal', 'true');
+                if (projectId) url.searchParams.set('projectId', projectId);
+                var response = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                if (!response.ok) throw new Error('The Bank Account form could not be loaded.');
+                bankAccountModalContent.innerHTML = await response.text();
+                initializeModalValidation();
+                bankAccountModal.showModal();
+                bankAccountModalContent.querySelector('[name="AccountName"]')?.focus();
+            } catch (error) {
+                showBankAccountError(error.message || 'The Bank Account form could not be loaded.');
+            } finally {
+                createBankAccountButton.disabled = false;
+            }
+        });
+
+        bankAccountModal.addEventListener('click', function (event) {
+            if (event.target === bankAccountModal || event.target.closest('[data-close-bank-account-modal]')) {
+                closeBankAccountModal();
+            }
+        });
+
+        bankAccountModal.addEventListener('cancel', function (event) {
+            event.preventDefault();
+            closeBankAccountModal();
+        });
+
+        async function createBankAccount(form) {
+            if (window.jQuery?.fn?.valid && !window.jQuery(form).valid()) return;
+
+            var submit = form.querySelector('[data-bank-account-modal-submit]');
+            if (!submit || submit.disabled) return;
+            submit.disabled = true;
+            try {
+                var response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json, text/html' },
+                    credentials: 'same-origin'
+                });
+                var contentType = response.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    var result = await response.json();
+                    var account = result.account;
+                    var option = new Option(account.accountName, account.id, true, true);
+                    bankAccountSelect.add(option);
+                    bankAccountSelect.value = String(account.id);
+                    // BankAccountId is the Property form field itself. Updating both the
+                    // selected and default-selected state keeps normal form serialization
+                    // and browser form restoration aligned without submitting the Property.
+                    option.selected = true;
+                    option.defaultSelected = true;
+                    preserveBankAccountFormState();
+                    bankAccountSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    showBankAccountError('');
+                    closeBankAccountModal();
+                    return;
+                }
+                if (!response.ok) throw new Error('The Bank Account could not be created.');
+                bankAccountModalContent.innerHTML = await response.text();
+                initializeModalValidation();
+            } catch (error) {
+                var modalError = bankAccountModalContent.querySelector('[data-bank-account-modal-error]');
+                if (modalError) {
+                    modalError.textContent = error.message;
+                    modalError.classList.remove('hidden');
+                } else {
+                    showBankAccountError(error.message || 'The Bank Account could not be created.');
+                    closeBankAccountModal();
+                }
+            } finally {
+                if (submit.isConnected) submit.disabled = false;
+            }
+        }
+
+        bankAccountModal.addEventListener('click', function (event) {
+            var submit = event.target.closest('[data-bank-account-modal-submit]');
+            if (!submit) return;
+            event.preventDefault();
+            event.stopPropagation();
+            var form = submit.closest('[data-bank-account-modal-form]');
+            if (form) createBankAccount(form);
+        });
+
+        bankAccountModal.addEventListener('submit', function (event) {
+            var form = event.target.closest('[data-bank-account-modal-form]');
+            if (!form) return;
+            event.preventDefault();
+            event.stopPropagation();
+            createBankAccount(form);
+        });
     }());
 </script>

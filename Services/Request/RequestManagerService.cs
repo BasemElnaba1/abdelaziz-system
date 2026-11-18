@@ -9,17 +9,24 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HossamFullAuth.Data;
+using Microsoft.Extensions.Logging;
+using System.Data;
 
 namespace HossamFullAuth.Services.Request
 {
     public class RequestManagerService : IRequestManagerService
     {
-        private readonly IExpensesManagerServices _ExpensesServices;
+        private readonly IExpenseScheduleService _expenseScheduleService;
         private readonly IUnitOfWork _unitOfWork;
-        public RequestManagerService(IUnitOfWork unitOfWork, IExpensesManagerServices expensesServices)
+        private readonly ILogger<RequestManagerService> _logger;
+        public RequestManagerService(
+            IUnitOfWork unitOfWork,
+            IExpenseScheduleService expenseScheduleService,
+            ILogger<RequestManagerService> logger)
         {
             _unitOfWork = unitOfWork;
-            _ExpensesServices = expensesServices;
+            _expenseScheduleService = expenseScheduleService;
+            _logger = logger;
         }
 
         public Models.Entities.Request CreateRequestForSupplier(CreateRequestViewModel request)
@@ -59,15 +66,31 @@ namespace HossamFullAuth.Services.Request
                 UnitId = request.UnitId,
                 Amount = request.Amount,
                 TypeOfServiceId = request.TypeOfServiceId,
-                State = request.State
+                State = request.State,
+                CompletedDate = request.State == Models.Enums.StateOfRequest.completed
+                    ? DateTime.Now
+                    : null
             };
 
-            var dbNewRequest = _unitOfWork.RequestRepository.Add(newRequest);
-            _unitOfWork.CommitChanges();
-
-            _ExpensesServices.CreateExpensesForRequest(dbNewRequest.Id);
-
-            return dbNewRequest;
+            using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                var dbNewRequest = _unitOfWork.RequestRepository.Add(newRequest);
+                // The generated request ID is required by the expense schedule rows.
+                _unitOfWork.CommitChanges();
+                if (!_expenseScheduleService.QueueForRequest(dbNewRequest.Id))
+                    throw new InvalidOperationException("The request expense schedule could not be created.");
+                _unitOfWork.CommitChanges();
+                transaction.Commit();
+                return dbNewRequest;
+            }
+            catch (Exception exception)
+            {
+                transaction.Rollback();
+                _logger.LogError(exception,
+                    "Supplier request creation rolled back for supplier {SupplierId}", request.SupplierId);
+                throw;
+            }
         }
 
         public List<ViewRequestViewModel> GetAllRequestForSupplier(int id)
@@ -100,8 +123,8 @@ namespace HossamFullAuth.Services.Request
                     Unit = u,
                     State = item.State,
                     Type = item.Type,
-                    SupplierId = item.SupplierId,
-                    Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = item.Supplier.Name }
+                    SupplierId = item.SupplierId ?? 0,
+                    Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = item.Supplier?.Name ?? "Unassigned" }
 
                 });
             }
@@ -118,7 +141,7 @@ namespace HossamFullAuth.Services.Request
                 Date = request.Date,
                 ProjectId = request.ProjectId,
                 UnitId = request.UnitId,
-                SupplierId = request.SupplierId,
+                SupplierId = request.SupplierId ?? 0,
                 Description = request.Description,
                 Id = request.Id,
                 State = request.State
@@ -138,14 +161,21 @@ namespace HossamFullAuth.Services.Request
                     }).ToList());
         }
 
-        public bool EditRequest(ViewRequestViewModel request)
+        public RequestEditResult EditRequest(ViewRequestViewModel request)
         {
             string serviceState = request.ServiceState;
             var dbRequest = _unitOfWork.RequestRepository.Get(request.Id);
             if (dbRequest == null)
             {
-                return false;
+                return RequestEditResult.Missing();
             }
+            if (dbRequest.CoverageType != null) return RequestEditResult.Failure("Use the maintenance supervision workflow to change this request.");
+            var previousState = dbRequest.State;
+
+            if (dbRequest.ProjectId != request.ProjectId
+                && _unitOfWork.ExpensesRepository.HasFinancialPostingHistoryForRequest(dbRequest.Id))
+                return RequestEditResult.Failure(
+                    "This source cannot be changed because one or more related expenses already have financial posting history.");
 
             dbRequest.Amount = request.Amount;
             dbRequest.Date = request.Date;
@@ -185,8 +215,9 @@ namespace HossamFullAuth.Services.Request
             {
                 dbRequest.State = Models.Enums.StateOfRequest.EmailSent;
             }
+            RequestCompletionTracking.ApplyTransition(dbRequest, previousState, DateTime.Now);
             _unitOfWork.CommitChanges();
-            return true;
+            return RequestEditResult.Success();
         }
 
         public void EditNoOfPayment(int? id, int noOfPayment)
@@ -197,21 +228,32 @@ namespace HossamFullAuth.Services.Request
 
         public bool RemoveRequest(int id)
         {
-            if (!_unitOfWork.RequestRepository.IsExist(id))
+            if (!_unitOfWork.RequestRepository.IsExist(id) || _unitOfWork.RequestRepository.Get(id)?.CoverageType != null)
             {
                 return false;
             }
 
-            using var transaction = _unitOfWork.BeginTransaction(System.Data.IsolationLevel.Serializable);
-            _ExpensesServices.ChangeDeleteSatatforExpensesByRequest(id);
-            if (!_unitOfWork.RequestRepository.RemoveRequest(id))
+            using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+            try
             {
-                return false;
-            }
+                _unitOfWork.ExpensesRepository.SoftDeleteForRequest(id);
+                if (!_unitOfWork.RequestRepository.SoftDeleteRequest(id))
+                {
+                    transaction.Rollback();
+                    return false;
+                }
 
-            _unitOfWork.CommitChanges();
-            transaction.Commit();
-            return true;
+                _unitOfWork.CommitChanges();
+                transaction.Commit();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                transaction.Rollback();
+                _logger.LogError(exception,
+                    "Supplier request removal rolled back for request {RequestId}", id);
+                throw;
+            }
         }
 
         public ViewRequestViewModel? Details(int? id)
@@ -248,7 +290,7 @@ namespace HossamFullAuth.Services.Request
                 State = request.State,
                 Id = request.Id,
                 Expenses = request.Expensess,
-                Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = request.Supplier.Name }
+                Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = request.Supplier?.Name ?? "Unassigned" }
             };
         }
 
@@ -271,6 +313,8 @@ namespace HossamFullAuth.Services.Request
         {
             var notDoneExp = _unitOfWork.ExpensesRepository.GetExpensesForRequest(id).Where(n => n.IsDone == false).ToList();
             var req = _unitOfWork.RequestRepository.Get(id);
+            if (req.CoverageType != null) return;
+            var previousState = req.State;
             if (notDoneExp.Count() == 0)
             {
                 if (req.State == Models.Enums.StateOfRequest.CompletedNotPaid)
@@ -294,6 +338,7 @@ namespace HossamFullAuth.Services.Request
                     req.State = Models.Enums.StateOfRequest.CompletedNotPaid;
                 }
             }
+            RequestCompletionTracking.ApplyTransition(req, previousState, DateTime.Now);
             _unitOfWork.CommitChanges();
         }
 
@@ -364,9 +409,11 @@ namespace HossamFullAuth.Services.Request
             var i = 0;
             foreach (var item in dbList)
             {
-                var expList = (from exp in _unitOfWork.ExpensesRepository.GetAll().AsQueryable().Where(n => n.RequestId == item.Id)
-                               join account in _unitOfWork.BankAccountRepository.GetAll().AsQueryable() on exp.BankAccountsId equals account.Id
-                               select new { AccountName = account.AccountName }).Select(n => n.AccountName).ToList();
+                var accountNames = item.Expensess
+                    .Where(expense => !expense.IsDeleted && expense.BankAccounts != null)
+                    .Select(expense => expense.BankAccounts?.AccountName)
+                    .OfType<string>()
+                    .ToList();
 
                 if (item.Unit != null)
                 {
@@ -393,10 +440,10 @@ namespace HossamFullAuth.Services.Request
                     Unit = u,
                     State = item.State,
                     Type = item.Type,
-                    Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = item.Supplier.Name },
-                    SupplierId = item.SupplierId,
+                    Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = item.Supplier?.Name ?? "Unassigned" },
+                    SupplierId = item.SupplierId ?? 0,
                     TypeOfService = new ViewModels.TypeOfService.ViewTypeOfServiceViewModel { Name = item.TypeOfService.Name },
-                    BankAccount = expList.Any() ? expList.Aggregate((current, next) => current + "," + next) : "",
+                    BankAccount = string.Join(",", accountNames),
                     Incrment = ++i
                 });
             }
@@ -434,8 +481,8 @@ namespace HossamFullAuth.Services.Request
                     Unit = u,
                     State = item.State,
                     Type = item.Type,
-                    Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = item.Supplier.Name, Email = item.Supplier.Email },
-                    SupplierId = item.SupplierId
+                    Supplier = new ViewModels.Supplier.ViewSupplierViewModel { Name = item.Supplier?.Name ?? "Unassigned", Email = item.Supplier?.Email ?? string.Empty },
+                    SupplierId = item.SupplierId ?? 0
                 });
             }
             return vmRequestList;
@@ -461,7 +508,7 @@ namespace HossamFullAuth.Services.Request
                     Id = item.Id,
                     Date = item.Date,
                     ProjectName = item.Project.Name,
-                    SupplierName = item.Supplier.Name,
+                    SupplierName = item.Supplier?.Name ?? "Unassigned",
                     UniqueColm = item.UniqueColm,
                     State = item.State,
                     UnitName = unitName,

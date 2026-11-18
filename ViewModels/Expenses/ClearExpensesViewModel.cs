@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace HossamFullAuth.ViewModels.Expenses
 {
@@ -17,14 +17,15 @@ namespace HossamFullAuth.ViewModels.Expenses
     {
         public string ProjectName { get; set; }
         public int Id { get; set; }
+        public Guid Version { get; set; }
         public string ExpensesType { get; set; }
         public string Path { get; set; }
 
         [Display(Name = "Receipt Attachment")]
-        public HttpPostedFileBase UploadReceiptAtt { get; set; }
+        public IFormFile? UploadReceiptAtt { get; set; }
 
         [Display(Name = "Approval Attachment")]
-        public HttpPostedFileBase UploadApprovalAtt { get; set; }
+        public IFormFile? UploadApprovalAtt { get; set; }
 
         public int? BankAccountId { get; set; }
 

@@ -1,0 +1,19 @@
+@using HossamFullAuth.ViewModels.Expenses
+@model ExpenseReversePaymentPageViewModel
+@{ ViewData["Title"] = $"Reverse {Model.Expense.ExpenseReference}"; ViewData["HideTopNavbar"] = true; }
+@await Html.PartialAsync("Components/_ExpensesPageHeader")
+<main class="min-h-full bg-slate-50"><div class="app-container-narrow py-7 sm:py-9 lg:py-10">
+    @{ ViewData["CurrentExpensePage"] = "Reverse Payment"; }
+    @await Html.PartialAsync("Components/_ExpenseBreadcrumbs", Model.Expense)
+    <div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden" role="alert"></div>
+    <div class="mb-6"><h1 class="text-3xl font-bold tracking-tight text-navy-900">Reverse Payment</h1><p class="mt-2 text-sm text-slate-500">Review the financial impact before marking this expense as Payment Reversed while preserving its financial history.</p></div>
+    @await Html.PartialAsync("Components/_ExpenseWorkflowContext", Model.Expense)
+    @if (!Model.CanReverse)
+    {
+        <section class="mt-6 rounded-[20px] border border-amber-200 bg-white p-6"><h2 class="font-bold text-navy-900">No confirmed payment available to reverse</h2><p class="mt-2 text-sm text-amber-800">@(Model.Expense.RequiresLegacyReversalReview ? "This historical expense does not have confirmed bank posting evidence and requires financial review before reversal." : Model.Expense.IsPaymentReversed ? "This payment has already been reversed. Its historical financial facts are read-only." : "This expense is already pending.")</p><a asp-action="Details" asp-route-id="@Model.Expense.Id" class="btn btn-outline mt-5 no-underline">Return to Details</a></section>
+    }
+    else
+    {
+        <section class="mt-6 overflow-hidden rounded-[20px] border border-red-200 bg-white"><div class="bg-red-50/70 p-6"><h2 class="text-xl font-bold text-navy-900">Confirm payment reversal</h2><p class="mt-2 text-sm leading-6 text-red-800">The original bank account will be credited by <strong>@FinancialUiPresentation.Aed(Model.Expense.Amount)</strong>. The Expense will be marked Payment Reversed and its financial history will remain protected.</p></div><form asp-action="ReversePayment" asp-route-id="@Model.Expense.Id" method="post" class="flex flex-col-reverse gap-3 px-6 py-5 sm:flex-row sm:justify-end">@Html.AntiForgeryToken()<input asp-for="Form.Id" type="hidden" /><input asp-for="Form.Version" type="hidden" /><a asp-action="Details" asp-route-id="@Model.Expense.Id" class="btn btn-outline no-underline">Cancel</a><button type="submit" class="btn btn-danger">Reverse Payment</button></form></section>
+    }
+</div></main>

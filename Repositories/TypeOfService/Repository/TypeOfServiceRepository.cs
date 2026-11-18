@@ -18,7 +18,12 @@ using TypeOfService = HossamFullAuth.Models.Entities.TypeOfService;
 
         public List<Models.Entities.TypeOfService> GetAllServices()
         {
-            return entities.Where(n => n.IsDeleted == false).Include(n => n.SupplierServices).ToList();
+            return entities.AsNoTracking()
+                .Where(n => !n.IsDeleted)
+                .Include(n => n.SupplierServices)
+                .ThenInclude(link => link.Supplier)
+                .OrderBy(n => n.Name)
+                .ToList();
         }
     }
 }

@@ -1,0 +1,87 @@
+@model HossamFullAuth.ViewModels.SupplierPortal.SupplierPortalJob
+@using HossamFullAuth.Services.Request
+@using HossamFullAuth.Models.Enums
+<section id="contractor-action" class="card scroll-mt-6 overflow-hidden">
+    <header class="bg-navy-900 px-5 py-4 text-white"><p class="text-xs font-semibold uppercase tracking-wider text-sky-300">Your next step</p><h2 class="mt-1 text-lg font-bold">Contractor Action</h2></header>
+    <div class="space-y-4 p-5">
+        <div asp-validation-summary="All" class="text-sm text-red-700 [&.validation-summary-valid]:hidden" role="alert"></div>
+        @if (Model.QuotationAmount != null)
+        {
+            <dl class="rounded-xl bg-slate-50 p-4 text-sm">
+                <dt class="text-slate-500">Payment responsibility</dt><dd class="mt-1 font-semibold text-navy-900">@RequestLifecycle.PaymentLabel(Model.Coverage)</dd>
+                <dt class="mt-3 text-slate-500">Full repair cost</dt><dd class="mt-1 text-xl font-bold text-navy-900">AED @(Model.QuotationAmount?.ToString("N2"))</dd>
+            </dl>
+        }
+        @if (Model.QuotationAmount == null && Model.Lifecycle is RequestLifecycleStatus.SupplierAssigned or RequestLifecycleStatus.Inspection)
+        {
+            <h3 class="font-bold text-navy-900">Review Request</h3>
+            <p class="text-sm text-slate-500">Choose who pays and enter the repair estimate once.</p>
+            <form asp-action="Quote" asp-route-id="@Model.Id" method="post" class="space-y-4">
+                <input name="version" type="hidden" value="@Model.Version" />
+                <label class="form-field"><span class="form-label">Payment responsibility</span><select name="coverage" required class="select" aria-describedby="responsibility-help"><option value="">Select one</option><option value="IncludedInContract">Covered by Contract</option><option value="TenantPaid">Tenant Responsibility</option><option value="OwnerExtraCharge">Company Extra Expense</option></select></label>
+                <ul id="responsibility-help" class="space-y-1 text-xs text-slate-500">
+                    <li>Covered by Contract: ready to start after review.</li>
+                    <li>Tenant Responsibility: tenant approves the cost.</li>
+                    <li>Company Extra Expense: employee approves the cost.</li>
+                </ul>
+                <fieldset><legend class="form-label">Required Goods</legend><p class="mb-2 text-xs text-slate-500">Select parts and quantities without individual prices. Include all goods and labor in the full repair cost below.</p>
+                <div id="required-goods" class="max-h-64 space-y-2 overflow-y-auto" data-next-index="@Model.AvailableGoods.Count">
+                @for (var i = 0; i < Model.AvailableGoods.Count; i++)
+                {
+                    var good = Model.AvailableGoods[i];
+                    <div class="flex items-center gap-2 rounded-lg bg-slate-50 p-2">
+                        <input type="hidden" name="goods[@i].GoodId" value="@good.Id" />
+                        <label class="flex min-w-0 flex-1 items-center gap-2 text-sm"><input type="checkbox" name="goods[@i].Selected" value="true" /><span>@good.Name</span></label>
+                        <input type="number" name="goods[@i].Quantity" value="1" min="1" max="10000" aria-label="Quantity for @good.Name" class="input w-20" />
+                    </div>
+                }
+                </div></fieldset>
+                <label class="form-field"><span class="form-label">Full repair cost (AED)</span><input class="input" name="amount" type="number" min="0" max="999999999.99" step="0.01" required /></label>
+                <label class="form-field"><span class="form-label">Repair description</span><textarea class="textarea" name="description" rows="3" maxlength="2000" required></textarea></label>
+                <p class="text-xs text-slate-500">The payment responsibility and estimated cost are fixed after submission.</p>
+                <button class="btn btn-primary w-full">Submit Review</button>
+            </form>
+            <details class="rounded-xl bg-slate-50 p-3"><summary class="cursor-pointer text-sm font-semibold text-navy-700">+ Add Good</summary>
+                <form asp-action="SaveGood" method="post" id="quick-good-form" class="mt-3 space-y-3">
+                    <input name="requestId" value="@Model.Id" type="hidden" />
+                    <label class="form-field">Name<input class="input" name="Name" required maxlength="200" /></label>
+                    <p class="text-xs text-slate-500">Added to your catalog for @Model.Issue.</p><p data-good-error class="text-sm text-red-700" role="alert"></p>
+                    <button class="btn btn-outline w-full">Add Good</button>
+                </form>
+            </details>
+        }
+        else if (Model.Lifecycle == RequestLifecycleStatus.Approved && Model.CostApproved)
+        {
+            <h3 class="font-bold text-navy-900">Ready to start</h3>
+            <p class="text-sm text-slate-500">@(Model.Coverage == CoverageType.IncludedInContract ? "Auto-approved under the contract." : Model.Coverage == CoverageType.TenantPaid ? "The tenant approved the repair cost." : "An employee approved the repair cost.") Start work when you begin the repair.</p>
+            <form asp-action="Start" asp-route-id="@Model.Id" method="post"><input name="version" type="hidden" value="@Model.Version" /><button class="btn btn-primary w-full">Start Work</button></form>
+        }
+        else if (Model.Lifecycle == RequestLifecycleStatus.AwaitingApproval)
+        {
+            <div class="rounded-xl bg-amber-50 p-4"><h3 class="font-semibold text-amber-900">@Model.DisplayStatus</h3><p class="mt-2 text-sm text-amber-800">Work can start once the estimated cost is approved. No action is needed from you yet.</p></div>
+        }
+        else if (Model.Lifecycle == RequestLifecycleStatus.InProgress)
+        {
+            <h3 class="font-bold text-navy-900">Complete Work</h3>
+            <p class="text-sm text-slate-500">Add completion photos and describe the repair. Submission marks this job Completed and cannot be repeated.</p>
+            <form asp-action="Update" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="space-y-4">
+                <input name="Version" value="@Model.Version" type="hidden" /><input name="Complete" value="true" type="hidden" />
+                <label class="form-field"><span class="form-label">Completion caption / work description</span><textarea name="ActionsTaken" class="textarea" rows="4" required maxlength="2000">@(ViewData.ModelState["ActionsTaken"]?.AttemptedValue)</textarea></label>
+                <label class="form-field"><span class="form-label">Completion photos</span><input name="Photos" type="file" multiple required accept="image/jpeg,image/png" class="input" /><span class="text-xs text-slate-500">Upload 1–10 JPG or PNG photos.</span></label>
+                <button class="btn btn-primary w-full">Complete Work</button>
+            </form>
+        }
+        else if (Model.Lifecycle == RequestLifecycleStatus.AwaitingVerification)
+        {
+            <h3 class="font-bold text-navy-900">Awaiting Verification</h3><p class="text-sm text-slate-500">Work was submitted for verification under the previous process. No further submission is available.</p>
+        }
+        else if (Model.Lifecycle == RequestLifecycleStatus.Completed)
+        {
+            <h3 class="font-bold text-emerald-700">Work Completed</h3><p class="text-sm text-slate-500">This job is complete. Your completion photos and work description are saved below.</p>
+        }
+        else
+        {
+            <p class="text-sm text-slate-500">No contractor action is available at this stage.</p>
+        }
+    </div>
+</section>

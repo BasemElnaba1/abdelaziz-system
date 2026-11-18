@@ -1,0 +1,23 @@
+@model bool
+@inject HossamFullAuth.Services.Payment.PaymentWorkspaceQuery Workspace
+<div list-filter-grid data-filter-controls>
+    <input list-filter-field="Search" data-filter="q" type="search" placeholder="Tenant, contract, unit, cheque…" />
+    <input list-filter-field="Tenant" data-filter="tenant" type="search" placeholder="Name or tenant ID" />
+    <input list-filter-field="Contract" data-filter="contract" type="search" placeholder="Reference or contract ID" />
+    <input list-filter-field="Property / Unit" data-filter="location" type="search" placeholder="Property or unit" />
+    <input list-filter-field="Cheque Number" data-filter="cheque" type="search" placeholder="Cheque number" />
+    <input list-filter-field="Minimum Amount (AED)" data-filter="min" type="number" min="0" step="0.01" placeholder="Any amount" />
+    <input list-filter-field="Maximum Amount (AED)" data-filter="max" type="number" min="0" step="0.01" placeholder="Any amount" />
+    <select list-filter-field="Status" data-filter="status">
+        <option value="">All statuses</option>
+        @if(Model){<option value="ReadyForBank">Ready to Submit</option><option value="Received">Received (all due dates)</option><option value="SentToBank">Sent to Bank</option><option value="Withdrawn">Cleared</option><option value="Returned">Returned</option>}
+        else {<option value="Upcoming">Upcoming</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option><option value="ChequeReceived">Cheque Received</option><option value="AwaitingBankClearance">Awaiting Bank Clearance</option><option value="Collected">Collected</option><option value="Returned">Returned</option><option value="ReviewRequired">Requires Review</option>}
+    </select>
+    <input list-filter-field="Due From" data-filter="from" type="date" />
+    <input list-filter-field="Due Through" data-filter="to" type="date" />
+    @if(Model){<select list-filter-field="Project Bank Account" data-filter="account" data-account-options><option value="">All accounts</option>@foreach(var account in await Workspace.AccountOptionsAsync(Context.RequestAborted)){<option value="@account.Id">@account.Name</option>}</select>}
+    else {<select list-filter-field="Payment Method" data-filter="method"><option value="">All methods</option><option value="Cheque">Cheque</option><option value="Cash">Cash</option><option value="BankTransfer">Bank Transfer</option></select>}
+    <div list-filter-actions><button list-filter-button="clear" type="button" data-reset-filters>Clear Filters</button></div>
+</div>
+<p data-filter-error role="alert" class="hidden px-5 pt-3 text-sm text-red-600"></p>
+<p data-result-count role="status" aria-live="polite" class="px-5 py-3 text-sm text-slate-500"></p>

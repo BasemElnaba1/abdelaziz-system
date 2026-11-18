@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using HossamFullAuth.ViewModels.Account;
 using HossamFullAuth.ViewModels.ApplicationLog;
 using HossamFullAuth.ViewModels.Cash;
@@ -81,9 +81,9 @@ namespace HossamFullAuth.Services.Core
             return new Models.Entities.BankAccounts()
             {
                 Id =viewModel.Id,
+                Version = viewModel.Version == Guid.Empty ? Guid.NewGuid() : viewModel.Version,
                 AccountName = viewModel.AccountName,
-                AccountValue = viewModel.AccountValue,
-                OwnerId = viewModel.OwnerId 
+                AccountValue = viewModel.AccountValue
             };
         }
 
@@ -154,15 +154,15 @@ namespace HossamFullAuth.Services.Core
             return new Models.Entities.Cheque
             {
                 Id = cheque.Id,
+                Version = cheque.Version == Guid.Empty ? Guid.NewGuid() : cheque.Version,
                 Amount = cheque.Amount,
                 BankStateAtt = cheque.BankStateAtt,
-                DateInsideAccount = cheque.DateInsideAccount,
                 ReceivedDate = cheque.ReceivedDate,
-                BankName = cheque.BankName,
-                ChequeNo = cheque.ChequeNo,
+                BankName = cheque.BankName ?? string.Empty,
+                ChequeNo = cheque.ChequeNo ?? string.Empty,
                 CopyAtt = cheque.CopyAtt,
-                DateOfCollect = cheque.DateOfCollect,
-                DateOfCollectAtt = cheque.DateOfCollectAtt
+                DateOfCollectAtt = cheque.DateOfCollectAtt,
+                ReturnReason = string.Empty
             };
         }
 
@@ -226,6 +226,11 @@ namespace HossamFullAuth.Services.Core
             {
                 Amount = payment.Amount,
                 Date = payment.Date,
+                Version = payment.Version == Guid.Empty ? Guid.NewGuid() : payment.Version,
+                ScheduledChequeBankName = payment.ScheduledChequeBankName,
+                ScheduledChequeNumber = payment.ScheduledChequeNumber,
+                ObligationPeriodStart = payment.ObligationPeriodStart ?? payment.Date.Date,
+                ObligationPeriodEnd = payment.ObligationPeriodEnd ?? payment.Date.Date,
                 State = payment.State,
                 Type = payment.Type,
                 TypeOfPayment = payment.TypeOfPayment,
@@ -240,6 +245,7 @@ namespace HossamFullAuth.Services.Core
             return new Models.Entities.Contract
             {
                 ContractAmount = contract.ContractAmount,
+                Version = contract.Version == Guid.Empty ? Guid.NewGuid() : contract.Version,
                 ContractState = contract.ContractState,
                 UnitId = contract.UnitId,
                 EndDate = contract.EndDate,
@@ -271,14 +277,14 @@ namespace HossamFullAuth.Services.Core
                 Name = project.Name,
                 Address = project.Address,
                 TypeOfProject = project.TypeOfProject,
-                PrpNo = project.PRPNo,
+                PrpNo = project.PRPNo?.Trim() ?? string.Empty,
                 Id = project.Id,
-                LandNo = project.LandNo,
+                LandNo = project.LandNo?.Trim() ?? string.Empty,
                 Emirates = project.Emirates,
                 ElectricityAndWaterAcoount = utilityAccounts,
                 NoofUnits = project.NoofUnits,
                 OwnerId = project.OwnerId,
-                PlotNo = project.PlotNo,
+                PlotNo = project.PlotNo?.Trim() ?? string.Empty,
                 UnitsCount = project.UnitsCount,
                 BankAccountsId = project.BankAccountId
             };

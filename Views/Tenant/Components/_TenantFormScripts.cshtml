@@ -6,6 +6,14 @@
             var person = type.value === '1';
             document.querySelectorAll('[data-person-fields]').forEach(function (el) { el.classList.toggle('hidden', !person); });
             document.querySelectorAll('[data-company-fields]').forEach(function (el) { el.classList.toggle('hidden', person); });
+            ['PassportNo', 'IdNo'].forEach(function (id) {
+                var field = document.getElementById(id);
+                if (field) field.required = person;
+            });
+            ['TrnNo', 'LicinseNo'].forEach(function (id) {
+                var field = document.getElementById(id);
+                if (field) field.required = !person;
+            });
         }
         type.addEventListener('change', updateFields);
         updateFields();

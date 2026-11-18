@@ -1,0 +1,141 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.UI
+@model HossamFullAuth.ViewModels.FinancialReconciliation.FinancialReconciliationExecutionPreviewViewModel
+@{
+    ViewData["Title"] = $"Review Approved Execution — Case #{Model.CaseId}";
+    ViewData["HideTopNavbar"] = true;
+    var approvedStatus = FinancialUiPresentation.ReconciliationCase(FinancialReconciliationCaseStatus.Approved);
+}
+@await Html.PartialAsync("~/Views/Dashboard/Components/_DashboardHeader.cshtml", Model.Navigation)
+@await Html.PartialAsync("~/Views/Shared/Components/Navigation/_ReconciliationWorkspaceNavigation.cshtml")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <a asp-controller="FinancialReconciliation" asp-action="Index">Financial Reconciliation</a>
+            <span>/</span>
+            <a asp-action="Details" asp-route-id="@Model.CaseId">Case #@Model.CaseId</a>
+            <span>/</span>
+            <span class="font-medium text-slate-700">Execution Review</span>
+        </nav>
+
+        <header class="card p-6 shadow-[0_8px_24px_rgba(15,23,42,0.04)] lg:p-8">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <p class="text-sm font-semibold text-blue-700">Final financial review</p>
+                    <h1 class="mt-2 text-3xl font-bold text-navy-900">Review Approved Execution</h1>
+                    <p class="mt-2 text-sm text-slate-500">Case #@Model.CaseId · Confirm the approved outcome and its financial effect before execution.</p>
+                </div>
+                @await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", approvedStatus)
+            </div>
+        </header>
+
+        @if (!Model.CanExecute)
+        {
+            <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-5 text-sm font-semibold text-red-900">@Model.BlockReason</div>
+        }
+
+        <section class="mt-6 card p-6" aria-labelledby="summary-heading">
+            <h2 id="summary-heading" class="text-lg font-bold text-navy-900">Case / Payment Summary</h2>
+            <dl class="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                <div class="rounded-xl bg-slate-50 p-4"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Case</dt><dd class="mt-2 font-bold text-slate-800">#@Model.CaseId</dd></div>
+                <div class="rounded-xl bg-slate-50 p-4"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment</dt><dd class="mt-2"><a asp-controller="Payment" asp-action="GetPayment" asp-route-id="@Model.PaymentId" class="font-bold text-blue-700 no-underline hover:underline">Payment #@Model.PaymentId</a></dd></div>
+                <div class="rounded-xl bg-slate-50 p-4"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Cheque</dt><dd class="mt-2">@if (Model.ChequeId.HasValue) { <a asp-controller="Cheque" asp-action="Details" asp-route-id="@Model.ChequeId" class="font-bold text-blue-700 no-underline hover:underline">Cheque #@Model.ChequeId</a> } else { <span class="font-semibold text-slate-600">Not linked</span> }</dd></div>
+                <div class="rounded-xl bg-slate-50 p-4"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Amount</dt><dd class="mt-2 font-bold text-slate-800">@FinancialUiPresentation.Aed(Model.Amount)</dd></div>
+                <div class="rounded-xl bg-slate-50 p-4 sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Bank Account</dt><dd class="mt-2 font-bold text-slate-800">@(Model.BankAccountName ?? "No Bank Account selected")</dd></div>
+                <div class="rounded-xl bg-slate-50 p-4 sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Current State</dt><dd class="mt-2 font-semibold text-slate-700">@ReconciliationFilterPresentation.PaymentState(Model.CurrentPaymentState)@if (Model.CurrentChequeStatus.HasValue) { <span> · @FinancialUiPresentation.ChequeLabel(Model.CurrentChequeStatus)</span> }</dd></div>
+            </dl>
+        </section>
+
+        <section class="mt-6 card p-6" aria-labelledby="decision-heading">
+            <div class="flex flex-wrap items-center gap-3"><h2 id="decision-heading" class="text-lg font-bold text-navy-900">Approved Decision</h2>@await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", approvedStatus)</div>
+            <dl class="mt-5 grid grid-cols-1 gap-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <div><dt class="text-slate-400">Decision</dt><dd class="mt-1 font-bold text-slate-800">@ReconciliationCasePresentation.Decision(Model.Decision)</dd></div>
+                <div><dt class="text-slate-400">Approved Outcome</dt><dd class="mt-1 font-bold text-slate-800">@(Model.Outcome.HasValue ? ReconciliationCasePresentation.ExecutionReviewOutcome(Model.Outcome.Value) : "No executable outcome")</dd></div>
+                <div><dt class="text-slate-400">Approved By</dt><dd class="mt-1 font-semibold text-slate-700">Employee · @Model.ApprovedDate.ToString("dd MMM yyyy HH:mm")</dd></div>
+                <div><dt class="text-slate-400">Payment State</dt><dd class="mt-1 font-semibold text-slate-700">@ReconciliationFilterPresentation.PaymentState(Model.CurrentPaymentState) → @ReconciliationFilterPresentation.PaymentState(Model.ProposedPaymentState)</dd></div>
+                <div><dt class="text-slate-400">Cheque Status</dt><dd class="mt-1 font-semibold text-slate-700">@FinancialUiPresentation.ChequeLabel(Model.CurrentChequeStatus) → @(Model.ProposedChequeStatus.HasValue ? FinancialUiPresentation.ChequeLabel(Model.ProposedChequeStatus) : "Unlinked; original preserved")</dd></div>
+                <div><dt class="text-slate-400">Confirmed Date</dt><dd class="mt-1 font-semibold text-slate-700">@(Model.ConfirmedSettlementDate?.ToString("dd MMM yyyy") ?? Model.ConfirmedReturnDate?.ToString("dd MMM yyyy") ?? "—")</dd></div>
+                @if (!string.IsNullOrWhiteSpace(Model.ConfirmedReturnReason))
+                {
+                    <div class="sm:col-span-2 lg:col-span-3"><dt class="text-slate-400">Return Reason</dt><dd class="mt-1 font-semibold text-slate-700">@Model.ConfirmedReturnReason</dd></div>
+                }
+            </dl>
+        </section>
+
+        <section class="mt-6 rounded-[20px] border-2 @(Model.BankBalanceChange == 0 ? "border-blue-300 bg-blue-50" : "border-amber-300 bg-amber-50") p-6 lg:p-8" aria-labelledby="effect-heading">
+            <p class="text-xs font-bold uppercase tracking-wider @(Model.BankBalanceChange == 0 ? "text-blue-700" : "text-amber-700")">Expected Financial Effect</p>
+            <h2 id="effect-heading" class="mt-2 text-2xl font-bold @(Model.BankBalanceChange == 0 ? "text-blue-950" : "text-amber-900")">@(Model.Outcome.HasValue ? ReconciliationCasePresentation.ExecutionReviewOutcome(Model.Outcome.Value) : "Execution unavailable")</h2>
+            <p class="mt-3 text-base font-bold @(Model.BankBalanceChange == 0 ? "text-blue-900" : "text-amber-900")">@(Model.Outcome.HasValue ? ReconciliationCasePresentation.ExecutionReviewEffect(Model.Outcome.Value) : Model.BlockReason)</p>
+            @if (Model.BankBalanceChange != 0)
+            {
+                <div class="mt-5 rounded-xl border border-amber-300 bg-white p-5">
+                    <p class="text-sm font-bold text-amber-950">Bank Account credit</p>
+                    <p class="mt-2 text-lg font-bold text-amber-900">@FinancialUiPresentation.Aed(Model.BankBalanceChange) → @Model.BankAccountName</p>
+                    <p class="mt-2 text-sm text-amber-900">Current balance: @(Model.CurrentBankBalance.HasValue ? FinancialUiPresentation.Aed(Model.CurrentBankBalance.Value) : "Unavailable")</p>
+                    @if (Model.WillCreateSettlementJournal) { <p class="mt-1 text-sm text-amber-900">A matching settlement journal will be created.</p> }
+                </div>
+            }
+            else
+            {
+                <div class="mt-5 inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-bold text-blue-800">No money movement</div>
+            }
+        </section>
+
+        <section class="mt-6 card p-6" aria-labelledby="evidence-heading">
+            <h2 id="evidence-heading" class="text-lg font-bold text-navy-900">Evidence</h2>
+            <p class="mt-1 text-sm text-slate-500">Evidence attached to the approved case.</p>
+            @if (Model.EvidenceTypes.Count == 0)
+            {
+                <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-5 py-7 text-center"><p class="font-bold text-slate-700">No manual evidence attached</p><p class="mt-1 text-sm text-slate-500">Execution eligibility remains determined by the existing server-side validation.</p></div>
+            }
+            else
+            {
+                <ul class="mt-5 flex flex-wrap gap-2" aria-label="Approved evidence types">
+                    @foreach (var evidenceType in Model.EvidenceTypes)
+                    {
+                        <li class="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">@ReconciliationCasePresentation.EvidenceType(evidenceType)</li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="mt-6 card p-6" aria-labelledby="confirmation-heading">
+            <h2 id="confirmation-heading" class="text-lg font-bold text-navy-900">Final Confirmation</h2>
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-900">This action records an append-only reconciliation execution and cannot be edited afterward.</div>
+            @if (Model.CanExecute)
+            {
+                <form asp-action="Execute" asp-route-id="@Model.CaseId" method="post" class="mt-5">
+                    @Html.AntiForgeryToken()
+                    <input asp-for="Form.CaseVersion" type="hidden" />
+                    <input asp-for="Form.PaymentVersion" type="hidden" />
+                    <input asp-for="Form.ChequeVersion" type="hidden" />
+                    <input asp-for="Form.BankAccountVersion" type="hidden" />
+                    <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm font-semibold leading-6 text-slate-800"><input asp-for="Form.ConfirmExecution" id="executionConfirmation" type="checkbox" class="mt-1 h-4 w-4 shrink-0" /><span>I reviewed the approved evidence and understand the exact state and financial changes above.</span></label>
+                    <span asp-validation-for="Form.ConfirmExecution" class="form-error mt-2 block"></span>
+                    <div class="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        <a asp-action="Details" asp-route-id="@Model.CaseId" class="btn btn-outline no-underline">Back to Case</a>
+                        <button id="executeReconciliationButton" type="submit" class="btn bg-red-700 text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50" disabled>Execute Approved Reconciliation</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p class="text-sm font-semibold text-red-800">Execution is unavailable: @Model.BlockReason</p><a asp-action="Details" asp-route-id="@Model.CaseId" class="btn btn-outline no-underline">Back to Case</a></div>
+            }
+        </section>
+    </div>
+</main>
+@if (Model.CanExecute)
+{
+    <script>
+        (function () {
+            var confirmation = document.getElementById('executionConfirmation');
+            var executeButton = document.getElementById('executeReconciliationButton');
+            function syncExecutionButton() {
+                executeButton.disabled = !confirmation.checked;
+            }
+            confirmation.addEventListener('change', syncExecutionButton);
+            syncExecutionButton();
+        }());
+    </script>
+}

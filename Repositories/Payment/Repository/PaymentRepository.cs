@@ -9,6 +9,7 @@ using HossamFullAuth.Services.Contract;
 using HossamFullAuth.Services.Core;
 using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Payment.Interfaces;
+using System.Linq.Expressions;
 
 // ReSharper disable once CheckNamespace
 namespace HossamFullAuth.Repositories.Payment.Repository
@@ -31,13 +32,13 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Payment> GetAllPaymentsInDate(int month, int nowMonth, int ProjectId)
         {
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
+            var cutoff = DateTime.Today.AddMonths(1);
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
                 .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
-                .AsEnumerable()
                 .Where(p => p.IsDeleted == false && p.Contract.Unit.ProjectId == ProjectId &&
-                            p.Date <= DateTime.Parse(DateTime.Now.AddMonths(1).ToShortDateString()))
+                            p.Date <= cutoff)
                 //&& ((p.State == State.BouncePayment) ||
                 //             (p.Date.Month <= nowMonth &&
                 //              p.Date.Month >= month)))
@@ -46,11 +47,10 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Payment> GetInRange(int id, DateTime from, DateTime to)
         {
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
                 .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
-                .AsEnumerable()
                 .Where(p => p.IsDeleted == false && p.Type == PaymentType.VatPayment &&
                             p.Contract.Unit.Project.OwnerId == id && p.Date <= to &&
                             p.Date >= from)
@@ -66,82 +66,46 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Payment> GetAllPaymentsInFullDate(DateTime startDate, DateTime endDate, int projectId)
         {
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
+            var from = startDate.Date;
+            var to = endDate.Date;
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
                 .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
                 .Include(e => e.Cash).Include(e => e.Chqeue)
                 .Include(e => e.Transfer)
-                .AsEnumerable()
-                .Where(p => p.IsDeleted == false && p.Type == PaymentType.RentPayment &&
-                             p.Contract.Unit.ProjectId == projectId 
-                            ||
-                             p.Date >= DateTime.Parse(startDate.ToShortDateString()) &&
-                             p.Date <= DateTime.Parse(endDate.ToShortDateString())
-                            ||
-                            p.TypeOfPayment == TypeOfPayment.Cash &&
-                             p.Cash.DateInsideAccount != null
-                             &&
-                             p.Cash.DateInsideAccount >= DateTime.Parse(startDate.ToShortDateString()) &&
-                             p.Cash.DateInsideAccount <= DateTime.Parse(endDate.ToShortDateString())
-                            ||
-                            p.TypeOfPayment == TypeOfPayment.BankTransfer
+                .Where(p => !p.IsDeleted &&
+                            (p.Type == PaymentType.RentPayment &&
+                             p.Contract.Unit.ProjectId == projectId
+                             || p.Date >= from && p.Date <= to
+                             || p.TypeOfPayment == TypeOfPayment.Cash
+                             && p.Cash != null
+                             && p.Cash.DateInsideAccount != null
+                             && p.Cash.DateInsideAccount >= from
+                             && p.Cash.DateInsideAccount <= to
+                             || p.TypeOfPayment == TypeOfPayment.BankTransfer
+                             && p.Transfer != null
                              && p.Transfer.DateOfCollect != null
-                             &&
-                             p.Transfer.DateOfCollect >= DateTime.Parse(startDate.ToShortDateString()) &&
-                             p.Transfer.DateOfCollect <= DateTime.Parse(endDate.ToShortDateString())
-                            ||
-                            p.TypeOfPayment == TypeOfPayment.Cheque &&
-                             p.Chqeue.DateInsideAccount != null
-                             &&
-                             p.Chqeue.DateInsideAccount >= DateTime.Parse(startDate.ToShortDateString()) &&
-                             p.Chqeue.DateInsideAccount <= DateTime.Parse(endDate.ToShortDateString())
-                ).OrderBy(l => l.CreateDate)
-                .Where(l=>!l.IsDeleted).ToList();
-        }
-
-        public bool CheckAllPayments(int id)
-        {
-            var temp = entities.Where(c => c.ContractId == id && c.IsDeleted == false).ToList();
-            bool falg = true;
-            for (int i = 0; i < temp.Count; i++)
-            {
-                if (temp[i].State != State.ClearPayment)
-                {
-                    falg = false;
-                    break;
-                }
-            }
-
-            return falg;
-        }
-
-        public bool CheckPayment(int id)
-        {
-            var temp = entities.Where(c => c.ContractId == id && c.IsDeleted == false && c.Date <= DateTime.Now)
+                             && p.Transfer.DateOfCollect >= from
+                             && p.Transfer.DateOfCollect <= to
+                             || p.TypeOfPayment == TypeOfPayment.Cheque
+                             && p.Chqeue != null
+                             && p.Chqeue.DateInsideAccount != null
+                             && p.Chqeue.DateInsideAccount >= from
+                             && p.Chqeue.DateInsideAccount <= to))
+                .OrderBy(payment => payment.CreateDate)
                 .ToList();
-            bool falg = true;
-            for (int i = 0; i < temp.Count; i++)
-            {
-                if (temp[i].State != Models.Enums.State.ClearPayment)
-                {
-                    falg = false;
-                    break;
-                }
-            }
-
-            return falg;
         }
 
-        public IEnumerable<CustomizeViewContractViewModel> FindPayment(Func<Payment, bool> p)
+        public IEnumerable<CustomizeViewContractViewModel> FindPayment(
+            Expression<Func<Payment, bool>> predicate)
         {
             CustomizeViewContractViewModelCompare equalityComparer = new CustomizeViewContractViewModelCompare();
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
                 .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
-                .AsEnumerable()
-                .Where(p).OrderBy(o => o.CreateDate)
+                .Where(predicate).OrderBy(o => o.CreateDate)
                 .ToList()
                 .Select(c => c.Contract.CustomizeContractModelToViewModel("")).Distinct(equalityComparer).ToList();
             //.Select(
@@ -166,14 +130,14 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Payment> GetAllPendingAndBouncePaymnets()
         {
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
+            var today = DateTime.Today;
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
                 .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
-                .AsEnumerable()
                 .Where(p => p.IsDeleted == false && (p.State == State.BouncePayment ||
                                                      p.State == State.PendingPayment && p.Date <
-                                                      DateTime.Parse(DateTime.Now.ToShortDateString())))
+                                                      today))
                 .ToList();
         }
 
@@ -191,26 +155,28 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public IEnumerable<Payment> GetAllPaymentsIncludeAllDetails()
         {
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
-                .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
+                .Include(r => r.Contract.Unit.Project).ThenInclude(project => project.BankAccounts)
+                .Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
-                .AsEnumerable()
-                .Where(p => p.IsDeleted ==
-                            false)
+                .Include(e => e.Chqeue)
+                .Include(e => e.Cash)
+                .Include(e => e.Transfer)
+                .Where(p => !p.IsDeleted)
                 .ToList();
         }
 
         public IEnumerable<Payment> GetAllPendingToToday()
         {
-            return entities.Include(e => e.Contract).Include(e => e.Contract.Unit)
+            var today = DateTime.Today;
+            return entities.AsNoTracking().Include(e => e.Contract).Include(e => e.Contract.Unit)
                 .Include(r => r.Contract.Unit.Project).Include(r => r.Contract.Unit.Project.Owner)
                 .Include(e => e.Contract.Tenant)
                 .Include(e => e.Contract.Deposit)
-                .AsEnumerable()
                 .Where(p => p.IsDeleted ==
                             false && p.State == State.PendingPayment &&
-                            p.Date <= DateTime.Parse(DateTime.Now.ToShortDateString()))
+                            p.Date <= today)
                 .ToList();
         }
 
@@ -240,6 +206,178 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
                               && !payment.Contract.Unit.Project.IsDeleted
                               && projectIds.Contains(payment.Contract.Unit.ProjectId))
             .ToListAsync();
+
+        public async Task<IReadOnlyList<ViewModels.Report.MainReportPaymentQueryRow>> GetMainReportCandidatesAsync(
+            int projectId,
+            CancellationToken cancellationToken = default, IReadOnlyCollection<int>? unitIds = null) => await entities
+            .AsNoTracking()
+            .Where(payment => unitIds == null || unitIds.Contains(payment.Contract.UnitId))
+                .Where(payment => !payment.IsDeleted
+                              && payment.Type == PaymentType.RentPayment
+                              && !payment.Contract.IsDeleted
+                              && !payment.Contract.Unit.IsDeleted
+                              && payment.Contract.Unit.ProjectId == projectId)
+            .Select(payment => new ViewModels.Report.MainReportPaymentQueryRow(
+                payment.Id,
+                payment.Contract.UnitId,
+                payment.Amount,
+                payment.Date,
+                payment.ObligationPeriodStart,
+                payment.ObligationPeriodEnd))
+            .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<ViewModels.Report.UnitFinancialPaymentQueryRow>>
+            GetForUnitFinancialHistoryAsync(
+                IReadOnlyCollection<int> contractIds,
+                CancellationToken cancellationToken = default) => await entities.AsNoTracking()
+            .Where(payment => !payment.IsDeleted
+                              && payment.Type == PaymentType.RentPayment
+                              && contractIds.Contains(payment.ContractId)
+                              && !payment.Contract.IsDeleted
+                              && !payment.Contract.Tenant.IsDeleted)
+            .OrderBy(payment => payment.Date)
+            .ThenBy(payment => payment.Id)
+            .Select(payment => new ViewModels.Report.UnitFinancialPaymentQueryRow(
+                payment.Id,
+                payment.ContractId,
+                payment.Date,
+                payment.Amount,
+                payment.TypeOfPayment,
+                payment.Contract.Tenant.FirstName + " " + payment.Contract.Tenant.LastName,
+                payment.Contract.StartDate,
+                payment.Contract.EndDate,
+                payment.Contract.ContractAmount,
+                payment.ObligationPeriodStart,
+                payment.ObligationPeriodEnd))
+            .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<ViewModels.Dashboard.DashboardRevenueCandidateRow>>
+            GetDashboardRevenueCandidatesAsync(
+                DateTime fromInclusive,
+                DateTime toExclusive,
+                CancellationToken cancellationToken = default) => await entities.AsNoTracking()
+            .Where(payment => !payment.IsDeleted
+                              && (payment.TypeOfPayment == TypeOfPayment.Cash
+                                  && payment.Cash != null
+                                  && payment.Cash.ReceivedDate >= fromInclusive
+                                  && payment.Cash.ReceivedDate < toExclusive
+                                  || payment.TypeOfPayment == TypeOfPayment.BankTransfer
+                                  && payment.Transfer != null
+                                  && payment.Transfer.DateOfCollect.HasValue
+                                  && payment.Transfer.DateOfCollect.Value >= fromInclusive
+                                  && payment.Transfer.DateOfCollect.Value < toExclusive
+                                  || payment.TypeOfPayment == TypeOfPayment.Cheque
+                                  && payment.Chqeue != null
+                                  && payment.Chqeue.DateOfCollect.HasValue
+                                  && payment.Chqeue.DateOfCollect.Value >= fromInclusive
+                                  && payment.Chqeue.DateOfCollect.Value < toExclusive))
+            .Select(payment => new ViewModels.Dashboard.DashboardRevenueCandidateRow(
+                payment.Id,
+                payment.Amount))
+            .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<ViewModels.Dashboard.DashboardRecentPaymentRow>>
+            GetDashboardRecentActivityAsync(
+                int count,
+                CancellationToken cancellationToken = default) => await entities.AsNoTracking()
+            .Where(payment => !payment.IsDeleted
+                              && !payment.Contract.IsDeleted
+                              && !payment.Contract.Unit.IsDeleted
+                              && !payment.Contract.Unit.Project.IsDeleted
+                              && !payment.Contract.Tenant.IsDeleted)
+            .OrderByDescending(payment => payment.Date)
+            .ThenByDescending(payment => payment.Id)
+            .Take(count)
+            .Select(payment => new ViewModels.Dashboard.DashboardRecentPaymentRow(
+                payment.Id,
+                payment.Contract.Unit.Project.Name,
+                payment.Contract.Unit.Name,
+                payment.Contract.Tenant.FirstName + " " + payment.Contract.Tenant.LastName,
+                payment.Type,
+                payment.TypeOfPayment,
+                payment.State,
+                payment.Date,
+                payment.Amount,
+                payment.CashId.HasValue || payment.TransferId.HasValue || payment.ChqeueId.HasValue))
+            .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<ViewModels.Owner.OwnerIncomePaymentQueryRow>>
+            GetOwnerIncomePaymentCandidatesAsync(
+                string applicationUserId,
+                int? projectId = null,
+                CancellationToken cancellationToken = default) => await entities.AsNoTracking()
+            .Where(payment => !payment.IsDeleted
+                              && !payment.Contract.IsDeleted
+                              && !payment.Contract.Unit.IsDeleted
+                              && !payment.Contract.Unit.Project.IsDeleted
+                              && (!projectId.HasValue
+                                  || payment.Contract.Unit.ProjectId == projectId.Value)
+                              && payment.Contract.Unit.Project.ProjectOwners.Any(ownership =>
+                                  !ownership.Owner.IsDeleted
+                                  && ownership.Owner.PortalAccessEnabled
+                                  && ownership.Owner.ApplicationUserId == applicationUserId
+                                  && ownership.Owner.ApplicationUser != null
+                                  && ownership.Owner.ApplicationUser.EmailConfirmed
+                                  && ownership.Owner.ApplicationUser.LockoutEnd == null))
+            .Select(payment => new ViewModels.Owner.OwnerIncomePaymentQueryRow(
+                payment.Id,
+                payment.Contract.Unit.ProjectId,
+                payment.Contract.Unit.Project.Name,
+                payment.Contract.Unit.Name,
+                payment.Contract.Tenant.FirstName + " " + payment.Contract.Tenant.LastName,
+                payment.Date,
+                payment.Amount,
+                payment.Contract.Unit.Project.ProjectOwners
+                    .Where(ownership => !ownership.Owner.IsDeleted
+                                        && ownership.Owner.PortalAccessEnabled
+                                        && ownership.Owner.ApplicationUserId == applicationUserId
+                                        && ownership.Owner.ApplicationUser != null
+                                        && ownership.Owner.ApplicationUser.EmailConfirmed
+                                        && ownership.Owner.ApplicationUser.LockoutEnd == null)
+                    .Select(ownership => ownership.OwnershipPercentage)
+                    .Single()))
+            .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyDictionary<int, PaymentScheduleFinancialEvidence>>
+            GetScheduleFinancialEvidenceAsync(
+                IReadOnlyCollection<int> paymentIds,
+                CancellationToken cancellationToken = default)
+        {
+            var ids = paymentIds.Distinct().ToArray();
+            if (ids.Length == 0)
+                return new Dictionary<int, PaymentScheduleFinancialEvidence>();
+
+            var journalPaymentIds = await _context.Set<Models.Entities.ChequeSettlementJournal>()
+                .AsNoTracking()
+                .Where(journal => !journal.IsDeleted && ids.Contains(journal.PaymentId))
+                .Select(journal => journal.PaymentId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            var executionPaymentIds = await _context.Set<FinancialReconciliationExecution>()
+                .AsNoTracking()
+                .Where(execution => !execution.IsDeleted && ids.Contains(execution.PaymentId))
+                .Select(execution => execution.PaymentId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            var casePaymentIds = await _context.Set<FinancialReconciliationCase>()
+                .AsNoTracking()
+                .Where(reconciliationCase => !reconciliationCase.IsDeleted
+                                             && ids.Contains(reconciliationCase.PaymentId))
+                .Select(reconciliationCase => reconciliationCase.PaymentId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            var journalSet = journalPaymentIds.ToHashSet();
+            var executionSet = executionPaymentIds.ToHashSet();
+            var caseSet = casePaymentIds.ToHashSet();
+            return ids.ToDictionary(
+                paymentId => paymentId,
+                paymentId => new PaymentScheduleFinancialEvidence(
+                    paymentId,
+                    journalSet.Contains(paymentId),
+                    executionSet.Contains(paymentId),
+                    caseSet.Contains(paymentId)));
+        }
 
         //public bool IsExist(string name)
         //{

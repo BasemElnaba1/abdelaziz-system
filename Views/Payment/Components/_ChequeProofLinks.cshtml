@@ -1,0 +1,14 @@
+@using HossamFullAuth.ViewModels.Cheque
+@model ViewChequeViewModel
+@if (!string.IsNullOrWhiteSpace(Model.DateOfCollectAtt))
+{
+    <a asp-controller="Cheque" asp-action="ProofAttachment" asp-route-id="@Model.Id" asp-route-operation="Withdraw" target="_blank" rel="noopener" class="btn btn-outline btn-sm no-underline">View Clearance Proof</a>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ReturnProofAtt))
+{
+    <a asp-controller="Cheque" asp-action="ProofAttachment" asp-route-id="@Model.Id" asp-route-operation="Return" target="_blank" rel="noopener" class="btn btn-outline btn-sm no-underline">View Return Proof</a>
+}
+@if (Model.ChequeBankBatchId.HasValue)
+{
+    <a asp-controller="Cheque" asp-action="BankBatchDetails" asp-route-id="@Model.ChequeBankBatchId" class="btn btn-outline btn-sm no-underline">Submission Batch / Receipt</a>
+}

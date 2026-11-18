@@ -17,16 +17,17 @@ namespace HossamFullAuth.Services.Unit
     public class UnitManagerService : IUnitManagerService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUser _currentUser;
 
-        public UnitManagerService(IUnitOfWork unitOfWork)
+        public UnitManagerService(IUnitOfWork unitOfWork, ICurrentUser currentUser)
         {
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
         }
 
         public UnitOperationResult CreateNew(CreateUnitViewModel unit)
         {
-            var currentUser = ApplicationUserService.GetUser();
-            if (currentUser == null)
+            if (!_currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(_currentUser.UserId))
             {
                 return UnitOperationResult.Failure(string.Empty,
                     "Your session has expired. Sign in and try again.");
@@ -67,20 +68,20 @@ namespace HossamFullAuth.Services.Unit
                         UnitsCount = 1,
                         TypeOfProject = TypeOfProject.Building,
                         BankAccountsId = unit.BankAccountId,
-                        CreatedByUser = currentUser.Id,
-                        UpdatedByUser = currentUser.Id
+                        CreatedByUser = _currentUser.UserId,
+                        UpdatedByUser = _currentUser.UserId
                     });
                     var tempunit = unit.UnitViewModelToModel();
-                    tempunit.CreatedByUser = currentUser.Id;
-                    tempunit.UpdatedByUser = currentUser.Id;
+                    tempunit.CreatedByUser = _currentUser.UserId;
+                    tempunit.UpdatedByUser = _currentUser.UserId;
                     tempunit.Project = temppProject;
                     _unitOfWork.UnitRepository.Add(tempunit);
                     break;
                 case false:
                     var tempProject = _unitOfWork.ProjectRepository.Get(unit.ProjectId);
                     var tempUnit = unit.UnitViewModelToModel();
-                    tempUnit.CreatedByUser = currentUser.Id;
-                    tempUnit.UpdatedByUser = currentUser.Id;
+                    tempUnit.CreatedByUser = _currentUser.UserId;
+                    tempUnit.UpdatedByUser = _currentUser.UserId;
                     tempUnit.Project = tempProject;
                     _unitOfWork.UnitRepository.Add(tempUnit);
                     tempProject.UnitsCount++;
@@ -98,7 +99,7 @@ namespace HossamFullAuth.Services.Unit
             if (unit != null && unit.State == UnitState.Vacant)
             {
 
-                resutl = _unitOfWork.UnitRepository.Remove(id);
+                resutl = _unitOfWork.UnitRepository.SoftDelete(id);
                 _unitOfWork.CommitChanges();
                 var project = _unitOfWork.ProjectRepository.Get(unit.ProjectId);
                 if (project != null)
@@ -166,7 +167,9 @@ namespace HossamFullAuth.Services.Unit
 
         public IEnumerable<ViewAccountViewModel> GetBankAccountsByOwnersId(int id)
         {
-            return _unitOfWork.BankAccountRepository.GetAllByOwnerId(id).Select(l=>l.BankAccountModelToViewModel());
+            return _unitOfWork.BankAccountRepository.GetAllNotDeleted()
+                .Where(account => !account.IsDeleted)
+                .Select(account => account.BankAccountModelToViewModel());
         }
 
         public List<ViewProjectViewModel> GetAllProjects()

@@ -1,0 +1,41 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Cheque
+@using HossamFullAuth.ViewModels.UI
+@model ChequeIndexViewModel
+        @await Html.PartialAsync("~/Views/Payment/Components/_WorkflowFilters.cshtml", true)
+        <form asp-controller="Cheque" asp-action="CreateBankBatch" method="get" data-batch-selection>
+            <div data-selection-panel class="border-y border-blue-100 bg-blue-50 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <label class="flex items-center gap-2 font-semibold text-slate-700"><input type="checkbox" data-select-visible class="h-5 w-5 rounded" />Select all visible</label>
+                    <p data-selection-summary role="status" aria-live="polite" class="font-semibold text-navy-900">0 selected · AED 0.00</p>
+                    <div class="flex gap-2"><button type="button" data-clear-selection class="btn btn-outline">Clear Selection</button><button type="submit" data-create-batch disabled class="btn btn-primary">Create Bank Batch</button></div>
+                </div>
+                <p class="mt-3 text-sm text-slate-600">Select one or more cheques for the same project bank account. Changing filters deselects hidden cheques.</p>
+                <p class="mt-1 text-xs text-slate-500">Ready cheques are received, unbatched, and due within 30 days, overdue, or without a due date.</p>
+                <p data-selection-error role="status" class="mt-2 text-sm text-red-700"></p>
+            </div>
+            <div class="overflow-x-auto"><table class="app-table w-full min-w-240 text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-4">Select</th><th class="p-4">Cheque / Bank</th><th class="p-4">Tenant / Contract</th><th class="p-4">Property / Unit</th><th class="p-4">Due Date</th><th class="p-4">Amount</th><th class="p-4">Status</th><th class="p-4">Actions</th></tr></thead><tbody>
+            @foreach(var cheque in Model.Cheques)
+            {
+                var tenant = string.Join(" ", cheque.RelatedRecords.Select(item => $"{item.TenantName} {item.TenantId}"));
+                var contract = string.Join(" ", cheque.RelatedRecords.Select(item => $"{item.ContractReference} {item.ContractId}"));
+                var location = string.Join(" ", cheque.RelatedRecords.Select(item => $"{item.ProjectName} {item.UnitName}"));
+                var amount = cheque.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                <tr data-workflow-row data-search="@($"{cheque.ChequeNo} {cheque.BankName} {tenant} {contract} {location} {amount}")" data-tenant="@tenant" data-contract="@contract" data-location="@location" data-cheque="@cheque.ChequeNo" data-amount="@amount" data-due="@cheque.DueDate?.ToString("yyyy-MM-dd")" data-status="@cheque.Status" data-ready="@(cheque.IsReadyForBank ? "true" : "false")" data-account="@cheque.BankAccountsId" data-account-name="@cheque.BankAccountName" class="border-t border-slate-100 hover:bg-slate-50">
+                    <td class="p-4">@if(cheque.IsReadyForBank){<input type="checkbox" data-cheque-select name="chequeIds" value="@cheque.Id" aria-label="Select cheque @cheque.ChequeNo" class="h-5 w-5 rounded" />}</td>
+                    <td class="p-4"><a asp-controller="Cheque" asp-action="Details" asp-route-id="@cheque.Id" class="font-semibold text-blue-700">@cheque.ChequeNo</a><p class="mt-1 text-xs text-slate-500">@cheque.BankName</p><p class="mt-1 text-xs text-slate-500">Account: @(string.IsNullOrWhiteSpace(cheque.BankAccountName) ? "Unassigned" : cheque.BankAccountName)</p></td>
+                    <td class="p-4">@if(cheque.RelatedRecords.Count == 0){<span class="text-sm text-slate-500">Standalone cheque</span>}@foreach(var related in cheque.RelatedRecords){<p class="text-sm">@related.TenantName</p><a asp-controller="Contract" asp-action="Get" asp-route-id="@related.ContractId" class="text-xs text-blue-700">@(string.IsNullOrWhiteSpace(related.ContractReference) ? $"Contract #{related.ContractId}" : related.ContractReference)</a>}</td>
+                    <td class="p-4 text-sm">@foreach(var related in cheque.RelatedRecords){<p>@related.ProjectName / @related.UnitName</p>}</td>
+                    <td class="p-4 whitespace-nowrap text-sm">@(cheque.DueDate?.ToString("dd MMM yyyy") ?? "No due date")</td><td class="p-4 whitespace-nowrap font-semibold">@FinancialUiPresentation.Aed(cheque.Amount)</td>
+                    <td class="p-4">@await Html.PartialAsync("~/Views/Cheque/Components/_ChequeStatusBadge.cshtml", cheque.Status)</td>
+                    <td class="p-4"><div class="flex flex-wrap gap-2">
+                        @if(cheque.IsReadyForBank){<a asp-controller="Cheque" asp-action="CreateBankBatch" asp-route-chequeIds="@cheque.Id" class="btn btn-primary btn-sm no-underline">Submit This Cheque</a>}
+                        @if(cheque.Status == ChequeStatus.Returned){<a asp-controller="Cheque" asp-action="MarkWithdrawn" asp-route-id="@cheque.Id" class="btn btn-primary btn-sm no-underline">Clear Cheque</a>}@if(cheque.CanRecordBankResult){<a asp-controller="Cheque" asp-action="MarkWithdrawn" asp-route-id="@cheque.Id" class="btn btn-primary btn-sm no-underline">Mark Cleared</a><a asp-controller="Cheque" asp-action="MarkReturned" asp-route-id="@cheque.Id" class="btn btn-outline btn-sm no-underline">Mark Returned</a>}
+                        @if(cheque.ChequeBankBatchId.HasValue){<a asp-controller="Cheque" asp-action="BankBatchDetails" asp-route-id="@cheque.ChequeBankBatchId" class="btn btn-outline btn-sm no-underline">View Batch</a>}
+                        <a asp-controller="Cheque" asp-action="Details" asp-route-id="@cheque.Id" class="btn btn-ghost btn-sm no-underline">Details / Proofs</a>
+                    </div></td>
+                </tr>
+            }
+            </tbody></table></div>
+            <p data-no-results class="hidden p-6 text-sm text-slate-500">No cheques match your filters. Adjust the filters or choose All statuses.</p>
+        </form>
