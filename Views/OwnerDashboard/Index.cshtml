@@ -9,8 +9,9 @@
     var stats = new DashboardStatCardModel[]
     {
         new("Total Income", $"AED {Model.TotalIncome:N2}", "wallet", "bg-violet-100 text-violet-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "my-projects"),
-        new("Monthly Income", $"AED {Model.MonthlyIncome:N2}", "wallet", "bg-emerald-100 text-emerald-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "portfolio-analytics"),
-        new("Occupancy", $"{Model.OccupancyRate:N1}%", "users", "bg-amber-100 text-amber-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "portfolio-analytics")
+        new("Vacant Units", Model.VacantUnits.ToString("N0"), "building", "bg-amber-100 text-amber-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "portfolio-analytics"),
+        new("Returned Cheques", Model.ReturnedCheques.ToString("N0"), "document", "bg-red-100 text-red-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "my-projects"),
+        new("Expired Contracts", Model.ExpiredContracts.ToString("N0"), "document", "bg-slate-100 text-slate-700", Controller: "OwnerDashboard", Action: "Index", Fragment: "my-projects")
     };
     var occupancy = new DashboardOccupancyModel(
         Model.TotalUnits,

@@ -8,6 +8,7 @@ public sealed class OwnerDashboardViewModel
     public string PortalEmail { get; init; } = string.Empty;
     public IReadOnlyList<OwnerDashboardProjectViewModel> Projects { get; init; } = [];
     public decimal TotalIncome { get; set; }
+    public decimal MonthlyIncome { get; set; }
     public int CollectedDateUnknownCount { get; set; }
     public decimal CollectedDateUnknownIncome { get; set; }
     public IReadOnlyList<DashboardRevenuePointModel> IncomeOverview { get; set; } = [];

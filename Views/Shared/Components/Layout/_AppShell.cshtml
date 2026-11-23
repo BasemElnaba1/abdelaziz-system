@@ -23,6 +23,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(string.IsNullOrEmpty(pageTitle) ? appName : $"{pageTitle} - {navbarModel.BrandTitle}")</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,8 +36,6 @@
     <meta name="app-page-styles-start" content="" />
     @await RenderSectionAsync("Styles", required: false)
     <meta name="app-page-styles-end" content="" />
-
-    <script src="~/js/partial-navigation.js" asp-append-version="true"></script>
 </head>
 <body class="flex min-h-screen flex-col">
     @if (!hideTopNavbar)

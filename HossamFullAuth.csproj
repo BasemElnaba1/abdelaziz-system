@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
@@ -42,6 +42,17 @@
          already covers Login/Register/VerifyEmail/ChangePassword/Logout and matches Views\Account. -->
     <Compile Remove="Controllers\Account\AccountController.cs" />
     <Compile Remove="Controllers\Account\ManageController.cs" />
+    <!-- Unshipped/legacy [NonController] modules retained on disk for later migration. -->
+    <Compile Remove="Controllers\Taxes\TaxesController.cs" />
+    <Compile Remove="Controllers\Salary\SalaryController.cs" />
+    <Compile Remove="Controllers\SalaryBounce\BounceController.cs" />
+    <Compile Remove="Controllers\Investment\InvestmentController.cs" />
+    <Compile Remove="Controllers\Installment\InstallmentController.cs" />
+    <Compile Remove="Controllers\Maintenance\MaintenanceController.cs" />
+    <Compile Remove="Controllers\Employee\EmployeeController.cs" />
+    <Compile Remove="Controllers\Contract\MultiUnitController.cs" />
+    <Compile Remove="Controllers\Request\RequestController.cs" />
+    <Compile Remove="Controllers\Home\HomeController.cs" />
     <Compile Remove="HossamFullAuth.Tests\**\*.cs" />
   </ItemGroup>
 

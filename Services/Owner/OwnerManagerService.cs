@@ -393,6 +393,11 @@ public class OwnerManagerService : IOwnerManagerService
             cancellationToken: cancellationToken);
         var firstCurrentMonth = new DateTime(today.Year, today.Month, 1);
         dashboard.TotalIncome = income.TotalOwnerIncomeShare;
+        dashboard.MonthlyIncome = income.Payments
+            .Where(payment => payment.CollectionDate.HasValue
+                             && payment.CollectionDate.Value.Year == today.Year
+                             && payment.CollectionDate.Value.Month == today.Month)
+            .Sum(payment => payment.OwnerIncomeShare);
         dashboard.CollectedDateUnknownCount = income.UnknownCollectionDateCount;
         dashboard.CollectedDateUnknownIncome = income.UnknownCollectionDateOwnerIncomeShare;
         var monthlyIncome = Enumerable.Range(0, 7)

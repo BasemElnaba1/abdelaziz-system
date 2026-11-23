@@ -13,7 +13,44 @@ public sealed record DashboardPageViewModel(
     DashboardExpenseTrendModel ExpenseTrend,
     IReadOnlyList<DashboardRecentExpenseModel> RecentExpenses,
     string? UserSubtitle = null,
-    string? WelcomeSubtitle = null);
+    string? WelcomeSubtitle = null)
+{
+    public DashboardUpcomingExpensesModel UpcomingExpenses { get; init; } = new(DateTime.Today, []);
+    public IReadOnlyList<DashboardContractExpiryModel> ContractExpiry { get; init; } = [];
+    public IReadOnlyList<DashboardChequeSummary> ChequeSummaries { get; init; } = [];
+}
+
+public sealed record DashboardUpcomingExpensesModel
+{
+    public DashboardUpcomingExpensesModel(DateTime fromDate, IReadOnlyList<DashboardUpcomingExpenseRow> expenses)
+    {
+        FromDate = fromDate.Date;
+        ThroughDate = FromDate.AddDays(30);
+        Expenses = expenses;
+        TotalAmount = expenses.Sum(expense => expense.Amount);
+    }
+
+    public DateTime FromDate { get; }
+    public DateTime ThroughDate { get; }
+    public IReadOnlyList<DashboardUpcomingExpenseRow> Expenses { get; }
+    public int Count => Expenses.Count;
+    public decimal TotalAmount { get; }
+}
+
+public sealed record DashboardContractExpiryModel(int ContractId, string Property, string Tenant, DateTime EndDate, int Days)
+{
+    public string Status => Days < 0 ? "Expired" : "Expiring Soon";
+    public string StatusVariant => Days < 0 ? "red" : "amber";
+    public string DaysLabel => Days switch
+    {
+        -1 => "1 day expired",
+        < -1 => $"{Math.Abs(Days)} days expired",
+        1 => "1 day remaining",
+        _ => $"{Days} days remaining"
+    };
+}
+
+public sealed record DashboardChequeSummary(string Label, string Filter, int Count, decimal Amount);
 
 public sealed record DashboardStatCardModel(
     string Title,
@@ -138,6 +175,22 @@ public sealed record DashboardActivityTableModel(
 
 public static class DashboardNavigation
 {
+    public static IReadOnlyList<NavLinkItem> CreateTenantPortal(string activeController) =>
+    [
+        new NavLinkItem { Label = "Overview", Controller = "TenantPortal", Action = "Index", IsActive = activeController == "TenantPortal" },
+        new NavLinkItem { Label = "Payments", Controller = "TenantPortal", Action = "Payments", IsActive = activeController == "TenantPortalPayments" },
+        new NavLinkItem { Label = "Cheques", Controller = "TenantPortal", Action = "Cheques", IsActive = activeController == "TenantPortalCheques" },
+        new NavLinkItem { Label = "Service Requests", Controller = "TenantRequest", Action = "Index", IsActive = activeController == "TenantRequest" }
+    ];
+
+    public static IReadOnlyList<NavLinkItem> CreateSupplierPortal(string activeSection) =>
+    [
+        new NavLinkItem { Label = "Overview", Controller = "SupplierPortal", Action = "Index", IsActive = activeSection == "Overview" },
+        new NavLinkItem { Label = "My Contract", Controller = "SupplierPortal", Action = "Contract", IsActive = activeSection == "My Contract" },
+        new NavLinkItem { Label = "Complaints / Jobs", Controller = "SupplierPortal", Action = "Jobs", IsActive = activeSection == "Complaints / Jobs" },
+        new NavLinkItem { Label = "Completed Jobs", Controller = "SupplierPortal", Action = "Completed", IsActive = activeSection == "Completed Jobs" }
+    ];
+
     public static IReadOnlyList<NavLinkItem> Create(string activeController) =>
     [
         new NavLinkItem { Label = "Dashboard", Controller = "Dashboard", Action = "Index", IsActive = activeController == "Dashboard" },
@@ -151,7 +204,6 @@ public static class DashboardNavigation
         new NavLinkItem { Label = "Contracts", Controller = "Contract", Action = "Index", IsActive = activeController == "Contract" },
         new NavLinkItem { Label = "Payments", Controller = "Payment", Action = "Index", IsActive = activeController == "Payment" },
         new NavLinkItem { Label = "Cheques", Controller = "Cheque", Action = "Index", IsActive = activeController == "Cheque" },
-        new NavLinkItem { Label = "Bank Accounts", Controller = "BankAccount", Action = "Index", IsActive = activeController == "BankAccount" },
         new NavLinkItem { Label = "Reports", Controller = "Report", Action = "Index", IsActive = activeController == "Report" }
     ];
 
@@ -177,12 +229,6 @@ public static class DashboardNavigation
                 Controller = "OwnerDashboard",
                 Action = "Index",
                 IsActive = !projectsActive
-            },
-            new NavLinkItem
-            {
-                Controller = "OwnerDashboard",
-                Action = "Index",
-                IsActive = projectsActive
             }
         ],
         [],
