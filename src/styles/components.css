@@ -367,12 +367,84 @@
 .app-table tbody tr { @apply border-b border-slate-100; }
 .app-table tbody tr:last-child { @apply border-b-0; }
 /* Wide financial records scroll as a table; names wrap only at word boundaries. */
-.payment-table { min-width: 75rem; }
+.payment-table { min-width: 62rem; }
 .payment-table td { white-space: nowrap; }
-.payment-table .table-text { min-width: 10rem; max-width: 20rem; white-space: normal; }
+.payment-table .table-text { min-width: 7rem; max-width: 13rem; white-space: normal; }
+.payment-table .payment-status-cell { white-space: normal; min-width: 8.25rem; }
+.payment-table .payment-actions-cell { white-space: nowrap; }
 .table-value { white-space: nowrap; }
 
 .input[type="file"] { @apply h-auto min-h-10 py-2; }
 .input[readonly] { @apply bg-slate-50 text-slate-600 shadow-none; }
+
+.contract-invoice-sheet {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  .print-hide,
+  [data-invoice-no-print],
+  [data-invoice-remove-row] {
+    display: none !important;
+  }
+
+  body.contract-invoice-printing > *:not(#invoice-print-root),
+  body.contract-invoice-page > *:not(main) {
+    display: none !important;
+  }
+
+  body.contract-invoice-printing #invoice-print-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+  }
+
+  body.contract-invoice-printing #invoice-print-root .modal-panel,
+  body.contract-invoice-printing #invoice-print-root [data-contract-invoice-container],
+  body.contract-invoice-page [data-contract-invoice-container] {
+    position: static !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    width: 100% !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .contract-invoice-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.contract-invoice-printing,
+  body.contract-invoice-page {
+    background: #fff !important;
+  }
+}
 
 }

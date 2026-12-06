@@ -109,8 +109,11 @@ namespace HossamFullAuth .Controllers.Project
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Get(int id)
+        public async Task<ActionResult> Get(
+            int id,
+            [FromServices] HossamFullAuth.Services.Unit.IUnitOccupancySyncService occupancySync)
         {
+            await occupancySync.ReleaseExpiredUnitsAsync(HttpContext.RequestAborted);
             var project = _projectManagerService.Get(id);
             if (project != null)
             {

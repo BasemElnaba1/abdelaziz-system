@@ -10,6 +10,7 @@ using HossamFullAuth.Repositories.CaseContract.Interfaces;
 using HossamFullAuth.Repositories.Cash.Interfaces;
 using HossamFullAuth.Repositories.Cheque.Interfaces;
 using HossamFullAuth.Repositories.ChequeBankBatch.Interfaces;
+using HossamFullAuth.Repositories.ChequeSettlement.Interfaces;
 using HossamFullAuth.Repositories.ChequeSettlementJournal.Interfaces;
 using HossamFullAuth.Repositories.ChequeWithOutDate.Interfaces;
 using HossamFullAuth.Repositories.CloseContract.Interfaces;
@@ -63,6 +64,7 @@ namespace HossamFullAuth.Repositories
             BankTransferRepository = new BankTransfer.Repository.BankTransferRepository(_context);
             ChequeRepository = new Cheque.Repository.ChequeRepository(_context);
             ChequeBankBatchRepository = new ChequeBankBatch.Repository.ChequeBankBatchRepository(_context);
+            ChequeSettlementRepository = new ChequeSettlement.Repository.ChequeSettlementRepository(_context);
             ChequeSettlementJournalRepository =
                 new ChequeSettlementJournal.Repository.ChequeSettlementJournalRepository(_context);
             TypeOfService = new TypeOfService.Repository.TypeOfServiceRepository(_context);
@@ -110,6 +112,7 @@ namespace HossamFullAuth.Repositories
         public ICashRepository CashRepository { get; private set; }
         public IChequeRepository ChequeRepository { get; private set; }
         public IChequeBankBatchRepository ChequeBankBatchRepository { get; private set; }
+        public IChequeSettlementRepository ChequeSettlementRepository { get; private set; }
         public IChequeSettlementJournalRepository ChequeSettlementJournalRepository { get; private set; }
         public IChequeWithOutDateRepository ChequeWithOutDateRepository { get; private set; }
         public ITerminationRepository TerminationRepository { get; private set; }

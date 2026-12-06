@@ -1,8 +1,9 @@
 @using HossamFullAuth.ViewModels.Payment
 @using HossamFullAuth.ViewModels.UI
 @model PaymentSummaryViewModel
-<section class="grid grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-2 xl:grid-cols-3">
+<section class="grid grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     <article class="card p-3 sm:p-6 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Collected This Month</p><p class="mt-1 sm:mt-3 text-xl sm:text-2xl font-bold text-emerald-700">@FinancialUiPresentation.Aed(Model.CollectedThisMonth)</p></article>
+    <article class="rounded-2xl border border-amber-200 bg-amber-50 p-3 sm:p-6 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Cash on Hand</p><p data-cash-on-hand-value class="mt-1 sm:mt-3 text-xl sm:text-2xl font-bold text-amber-900">@FinancialUiPresentation.Aed(Model.CashOnHand)</p><p class="mt-1 text-xs text-amber-800/80">@(string.IsNullOrWhiteSpace(Model.SelectedPropertyName) ? "Un-deposited cash across all properties" : $"Un-deposited cash · {Model.SelectedPropertyName}")</p></article>
     <article class="card p-3 sm:p-6 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Outstanding</p><p class="mt-1 sm:mt-3 text-xl sm:text-2xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Outstanding)</p></article>
     <article class="rounded-2xl border border-blue-200 bg-blue-50 p-3 sm:p-6 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-xs font-semibold uppercase tracking-wide text-blue-600">Awaiting Bank Clearance</p><p class="mt-1 sm:mt-3 text-xl sm:text-2xl font-bold text-blue-800">@Model.AwaitingChequeClearance</p></article>
     <article class="card p-3 sm:p-6 shadow-[0_6px_20px_rgba(15,23,42,0.035)]"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Overdue Payments</p><p class="mt-1 sm:mt-3 text-xl sm:text-2xl font-bold text-red-600">@Model.Overdue</p></article>

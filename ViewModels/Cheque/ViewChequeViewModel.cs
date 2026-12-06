@@ -42,6 +42,19 @@ namespace HossamFullAuth.ViewModels.Cheque
         public ChequeStatus Status { get; set; }
         public DateTime? ReturnedDate { get; set; }
         public string ReturnReason { get; set; } = string.Empty;
+        public decimal BounceFee { get; set; }
+        public string ReturnNotes { get; set; } = string.Empty;
+        public int DepositAttemptCount { get; set; }
+        public int? OriginalChequeId { get; set; }
+        public string OriginalChequeNo { get; set; } = string.Empty;
+        public decimal TotalDue => Amount + BounceFee;
+        public decimal TotalSettled { get; set; }
+        public decimal PendingReplacementTotal { get; set; }
+        public decimal RemainingBalance { get; set; }
+        public decimal AvailableToAllocate { get; set; }
+        public IReadOnlyList<ChequeSettlementItemViewModel> Settlements { get; set; } = [];
+        public IReadOnlyList<ChequeReplacementLinkViewModel> ReplacementCheques { get; set; } = [];
+        public bool CanSettleReturned => Status == ChequeStatus.Returned && RemainingBalance > 0;
         public int? BankAccountsId { get; set; }
         public string BankAccountName { get; set; } = string.Empty;
         public int? ChequeBankBatchId { get; set; }

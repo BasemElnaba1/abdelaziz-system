@@ -205,6 +205,82 @@ public sealed class PaymentRecordingService(
         }
     }
 
+    public async Task<CashTransferResult> TransferCashToBankAsync(
+        IReadOnlyCollection<int> paymentIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = (paymentIds ?? []).Where(id => id > 0).Distinct().ToArray();
+        if (ids.Length == 0 || (paymentIds != null && paymentIds.Any(id => id <= 0)))
+            return CashTransferResult.Failure("Select at least one eligible un-deposited cash payment.");
+
+        if (financialCollectionEvaluator == null)
+            return CashTransferResult.Failure("Cash collection eligibility validation is unavailable. Nothing was transferred.");
+
+        using var transaction = unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            var evaluations = await financialCollectionEvaluator.EvaluateManyAsync(ids, cancellationToken);
+            var validated = new List<(Models.Entities.Payment Payment, Cash Cash)>();
+
+            foreach (var id in ids)
+            {
+                var payment = unitOfWork.PaymentRepository.GetPaymnetIncludeAll(id);
+                if (payment == null
+                    || payment.IsDeleted
+                    || payment.TypeOfPayment != TypeOfPayment.Cash
+                    || !evaluations.TryGetValue(id, out var evaluation)
+                    || evaluation.Status != FinancialCollectionStatus.Collected
+                    || payment.Cash == null
+                    || payment.Cash.IsDeleted
+                    || payment.Cash.DateInsideAccount.HasValue)
+                {
+                    transaction.Rollback();
+                    return CashTransferResult.Failure(
+                        $"Payment #{id:D5} is not an eligible un-deposited collected cash payment. Nothing was transferred.");
+                }
+
+                validated.Add((payment, payment.Cash));
+            }
+
+            var transferredAt = DateTime.UtcNow;
+            var userId = currentUser.UserId;
+            decimal totalAmount = 0m;
+
+            foreach (var item in validated)
+            {
+                item.Cash.DateInsideAccount = transferredAt;
+                item.Cash.UpdatedDate = transferredAt;
+                if (!string.IsNullOrWhiteSpace(userId))
+                    item.Cash.UpdatedByUser = userId;
+                unitOfWork.CashRepository.Edit(item.Cash);
+                totalAmount += item.Payment.Amount;
+            }
+
+            unitOfWork.CommitChanges();
+            transaction.Commit();
+            return CashTransferResult.Success(validated.Count, totalAmount, transferredAt);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return CashTransferResult.Failure(
+                "One or more selected cash payments changed during transfer. Reload and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return CashTransferResult.Failure("The selected cash payments could not be transferred. Nothing was changed.");
+        }
+        catch (Exception exception)
+        {
+            transaction.Rollback();
+            logger.LogError(exception,
+                "Bulk cash-to-bank transfer rolled back for payments {PaymentIds} by user {UserId}",
+                ids, currentUser.UserId);
+            throw;
+        }
+    }
+
     private static PaymentOperationResult? Validate(
         ViewPaymentViewModel submitted,
         Models.Entities.Payment? scheduled)

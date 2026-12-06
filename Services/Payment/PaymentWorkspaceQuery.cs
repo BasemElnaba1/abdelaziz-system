@@ -28,14 +28,44 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
             .Select(a => new AccountOption(a.Id, a.AccountName)).ToListAsync(ct);
     public sealed record AccountOption(int Id, string Name);
 
-    private async Task<PaymentSummaryViewModel> SummaryAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<PropertyOption>> PropertyOptionsAsync(CancellationToken ct) =>
+        await db.Projects.AsNoTracking().Where(p => !p.IsDeleted).OrderBy(p => p.Name).ThenBy(p => p.Id)
+            .Select(p => new PropertyOption(p.Id, p.Name)).ToListAsync(ct);
+    public sealed record PropertyOption(int Id, string Name);
+
+    public async Task<IReadOnlyList<UnitOption>> UnitOptionsAsync(int? propertyId, CancellationToken ct) =>
+        await db.Units.AsNoTracking()
+            .Where(u => !u.IsDeleted && !u.Project.IsDeleted && (!propertyId.HasValue || u.ProjectId == propertyId.Value))
+            .OrderBy(u => u.Project.Name).ThenBy(u => u.Name).ThenBy(u => u.Id)
+            .Select(u => new UnitOption(u.Id, u.Name, u.ProjectId, u.Project.Name)).ToListAsync(ct);
+    public sealed record UnitOption(int Id, string Name, int ProjectId, string ProjectName);
+
+    public async Task<PaymentSummaryViewModel> SummaryAsync(CancellationToken ct)
     {
         var today = DateTime.Today;
         var month = new DateTime(today.Year, today.Month, 1);
         var next = month.AddMonths(1);
-        var query = from p in db.Payments.Where(p => !p.IsDeleted)
+        var propertyId = pagination.Number("property");
+        string? selectedPropertyName = null;
+        if (propertyId.HasValue)
+        {
+            selectedPropertyName = await db.Projects.AsNoTracking()
+                .Where(p => p.Id == propertyId.Value && !p.IsDeleted)
+                .Select(p => p.Name)
+                .SingleOrDefaultAsync(ct);
+        }
+
+        var query = from p in db.Payments.Where(p => !p.IsDeleted && (!propertyId.HasValue || p.Contract.Unit.ProjectId == propertyId.Value))
                     join e in PaymentCollectionQuery.Build(db) on p.Id equals e.PaymentId
-                    select new { p.Amount, p.Date, e.Status, e.CollectionDate };
+                    select new
+                    {
+                        p.Amount,
+                        p.Date,
+                        p.TypeOfPayment,
+                        CashNotDeposited = p.Cash != null && !p.Cash.IsDeleted && !p.Cash.DateInsideAccount.HasValue,
+                        e.Status,
+                        e.CollectionDate
+                    };
         var totals = await query.GroupBy(x => 1).Select(g => new
         {
             Collected = g.Sum(x => x.Status == FinancialCollectionStatus.Collected && x.CollectionDate >= month && x.CollectionDate < next ? x.Amount : 0),
@@ -43,9 +73,12 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
             Awaiting = g.Count(x => x.Status == FinancialCollectionStatus.AwaitingChequeClearance),
             Overdue = g.Count(x => x.Status == FinancialCollectionStatus.Outstanding && x.Date < today),
             Returned = g.Count(x => x.Status == FinancialCollectionStatus.Returned),
-            Review = g.Count(x => x.Status == FinancialCollectionStatus.ReviewRequired)
+            Review = g.Count(x => x.Status == FinancialCollectionStatus.ReviewRequired),
+            CashOnHand = g.Sum(x => x.Status == FinancialCollectionStatus.Collected && x.TypeOfPayment == TypeOfPayment.Cash && x.CashNotDeposited ? x.Amount : 0m)
         }).SingleOrDefaultAsync(ct);
-        return totals == null ? new(0, 0, 0, 0, 0, 0) : new(totals.Collected, totals.Outstanding, totals.Awaiting, totals.Overdue, totals.Returned, totals.Review);
+        return totals == null
+            ? new(0, 0, 0, 0, 0, 0, 0m, selectedPropertyName)
+            : new(totals.Collected, totals.Outstanding, totals.Awaiting, totals.Overdue, totals.Returned, totals.Review, totals.CashOnHand, selectedPropertyName);
     }
 
     private IQueryable<PaymentEntity> FilterPayments(IQueryable<PaymentEntity> query)
@@ -56,6 +89,8 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
         if (tenant != "") query = query.Where(p => (p.Contract.Tenant.FirstName + " " + p.Contract.Tenant.LastName + " " + p.Contract.TenantId).ToLower().Contains(tenant));
         var contract = pagination.Value("contract").ToLower();
         if (contract != "") query = query.Where(p => (p.Contract.InvoiceNo + " " + p.Contract.TawtheeqNo + " " + p.ContractId).ToLower().Contains(contract));
+        if (pagination.Number("property") is int propertyId) query = query.Where(p => p.Contract.Unit.ProjectId == propertyId);
+        if (pagination.Number("unit") is int unitId) query = query.Where(p => p.Contract.UnitId == unitId);
         var location = pagination.Value("location").ToLower();
         if (location != "") query = query.Where(p => (p.Contract.Unit.Project.Name + " " + p.Contract.Unit.Name).ToLower().Contains(location));
         var cheque = pagination.Value("cheque").ToLower();
@@ -86,6 +121,8 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
                 || status == "ChequeReceived" && e.Status == FinancialCollectionStatus.AwaitingChequeClearance && p.Chqeue!.Status == ChequeStatus.Received
                 || status == "AwaitingBankClearance" && e.Status == FinancialCollectionStatus.AwaitingChequeClearance && p.Chqeue!.Status != ChequeStatus.Received
                 || status == "Collected" && e.Status == FinancialCollectionStatus.Collected
+                || status == "CashOnHand" && e.Status == FinancialCollectionStatus.Collected && p.TypeOfPayment == TypeOfPayment.Cash && p.Cash != null && p.Cash.DateInsideAccount == null
+                || status == "TransferredToBank" && e.Status == FinancialCollectionStatus.Collected && p.TypeOfPayment == TypeOfPayment.Cash && p.Cash != null && p.Cash.DateInsideAccount != null
                 || status == "Returned" && e.Status == FinancialCollectionStatus.Returned
                 || status == "ReviewRequired" && e.Status == FinancialCollectionStatus.ReviewRequired)));
         }
@@ -125,9 +162,13 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
         if (status == "ReadyForBank") query = query.Where(x => x.Ready);
         else if (Enum.TryParse<ChequeStatus>(status, out var state)) query = query.Where(x => x.Cheque.Status == state);
         var matchingPayments = FilterPayments(related);
-        var relatedFilters = new[] {"tenant", "contract", "location"}.Any(key => pagination.Value(key) != "");
+        var relatedFilters = new[] {"tenant", "contract", "location", "property", "unit"}.Any(key => pagination.Value(key) != "");
+        var propertyIdFilter = pagination.Number("property");
+        var unitIdFilter = pagination.Number("unit");
         if (relatedFilters) query = query.Where(x => matchingPayments.Any(p => p.ChqeueId == x.Cheque.Id)
             || db.Contracts.Any(c => !c.IsDeleted && c.Deposit.ChequeId == x.Cheque.Id
+                && (!propertyIdFilter.HasValue || c.Unit.ProjectId == propertyIdFilter.Value)
+                && (!unitIdFilter.HasValue || c.UnitId == unitIdFilter.Value)
                 && (pagination.Value("tenant") == "" || (c.Tenant.FirstName + " " + c.Tenant.LastName + " " + c.TenantId).ToLower().Contains(pagination.Value("tenant").ToLower()))
                 && (pagination.Value("contract") == "" || (c.InvoiceNo + " " + c.Id).ToLower().Contains(pagination.Value("contract").ToLower()))
                 && (pagination.Value("location") == "" || (c.Unit.Project.Name + " " + c.Unit.Name).ToLower().Contains(pagination.Value("location").ToLower()))));

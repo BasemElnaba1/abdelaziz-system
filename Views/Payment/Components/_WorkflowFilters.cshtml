@@ -1,17 +1,36 @@
 @model bool
 @inject HossamFullAuth.Services.Payment.PaymentWorkspaceQuery Workspace
+@inject HossamFullAuth.Services.Pagination.ListPagination Pagination
+@{
+    var selectedPropertyId = Pagination.Number("property");
+    var propertyOptions = await Workspace.PropertyOptionsAsync(Context.RequestAborted);
+    var unitOptions = await Workspace.UnitOptionsAsync(selectedPropertyId, Context.RequestAborted);
+}
 <div list-filter-grid data-filter-controls>
     <input list-filter-field="Search" data-filter="q" type="search" placeholder="Tenant, contract, unit, cheque…" />
     <input list-filter-field="Tenant" data-filter="tenant" type="search" placeholder="Name or tenant ID" />
     <input list-filter-field="Contract" data-filter="contract" type="search" placeholder="Reference or contract ID" />
-    <input list-filter-field="Property / Unit" data-filter="location" type="search" placeholder="Property or unit" />
+    <select list-filter-field="Property" data-filter="property">
+        <option value="">All properties</option>
+        @foreach (var property in propertyOptions)
+        {
+            <option value="@property.Id">@property.Name</option>
+        }
+    </select>
+    <select list-filter-field="Unit" data-filter="unit">
+        <option value="">All units</option>
+        @foreach (var unit in unitOptions)
+        {
+            <option value="@unit.Id">@(selectedPropertyId.HasValue ? unit.Name : $"{unit.Name} · {unit.ProjectName}")</option>
+        }
+    </select>
     <input list-filter-field="Cheque Number" data-filter="cheque" type="search" placeholder="Cheque number" />
     <input list-filter-field="Minimum Amount (AED)" data-filter="min" type="number" min="0" step="0.01" placeholder="Any amount" />
     <input list-filter-field="Maximum Amount (AED)" data-filter="max" type="number" min="0" step="0.01" placeholder="Any amount" />
     <select list-filter-field="Status" data-filter="status">
         <option value="">All statuses</option>
-        @if(Model){<option value="ReadyForBank">Ready to Submit</option><option value="Received">Received (all due dates)</option><option value="SentToBank">Sent to Bank</option><option value="Withdrawn">Cleared</option><option value="Returned">Returned</option>}
-        else {<option value="Upcoming">Upcoming</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option><option value="ChequeReceived">Cheque Received</option><option value="AwaitingBankClearance">Awaiting Bank Clearance</option><option value="Collected">Collected</option><option value="Returned">Returned</option><option value="ReviewRequired">Requires Review</option>}
+        @if(Model){<option value="ReadyForBank">Ready to Submit</option><option value="Received">Received (all due dates)</option><option value="SentToBank">Sent to Bank</option><option value="Withdrawn">Cleared</option><option value="Returned">Returned</option><option value="Settled">Settled</option>}
+        else {<option value="Upcoming">Upcoming</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option><option value="ChequeReceived">Cheque Received</option><option value="AwaitingBankClearance">Awaiting Bank Clearance</option><option value="Collected">Collected</option><option value="CashOnHand">Cash on Hand</option><option value="TransferredToBank">Transferred to Bank</option><option value="Returned">Returned</option><option value="ReviewRequired">Requires Review</option>}
     </select>
     <input list-filter-field="Due From" data-filter="from" type="date" />
     <input list-filter-field="Due Through" data-filter="to" type="date" />

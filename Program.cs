@@ -158,6 +158,8 @@ builder.Services.AddScoped<ITenantPortalDashboardService, TenantPortalDashboardS
 builder.Services.AddScoped<ITypeOfServiceManagerService, TypeOfServiceManagerService>();
 builder.Services.AddScoped<IUnitManagerService, UnitManagerService>();
 builder.Services.AddScoped<IUnitHistoryManagerService, UnitHistoryManagerService>();
+builder.Services.AddScoped<IUnitOccupancySyncService, UnitOccupancySyncService>();
+builder.Services.AddHostedService<UnitOccupancySyncHostedService>();
 builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<ITenantEmailService, TenantEmailService>();

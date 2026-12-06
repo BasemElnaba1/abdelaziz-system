@@ -33,9 +33,23 @@ public sealed class ChequeWorkflowViewModel
     public int? BankAccountId { get; set; }
     public string BankAccountName { get; set; } = string.Empty;
 
+    [Display(Name = "Return Reason Category")]
+    [StringLength(100)]
+    public string? ReturnReasonCategory { get; set; }
+
     [Display(Name = "Return Reason / Notes")]
     [StringLength(1000)]
     public string? ReturnReason { get; set; }
+
+    [Display(Name = "Bounce Fee (AED)")]
+    [Range(0, 999999999, ErrorMessage = "Bounce fee cannot be negative.")]
+    public decimal BounceFee { get; set; }
+
+    [Display(Name = "Return Notes")]
+    [StringLength(1000)]
+    public string? ReturnNotes { get; set; }
+
+    public int DepositAttemptCount { get; set; }
 
     public IReadOnlyList<BankAccountSelectionOptionViewModel> BankAccounts { get; set; } = [];
 }

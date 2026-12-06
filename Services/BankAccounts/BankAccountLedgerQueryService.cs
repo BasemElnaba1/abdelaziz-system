@@ -79,6 +79,12 @@ public sealed class BankAccountLedgerQueryService(
             $"Payment #{item.PaymentId}",
         BankAccountTransactionType.ChequeClearance =>
             $"Payment #{item.PaymentId} / Cheque {item.Cheque?.ChequeNo ?? "#" + item.ChequeId}",
+        BankAccountTransactionType.ReturnedChequeTransferSettlement =>
+            $"Returned Cheque #{item.ChequeId} Transfer Settlement (#{item.ChequeSettlementId})",
+        BankAccountTransactionType.ReturnedChequeCashSettlement =>
+            $"Returned Cheque #{item.ChequeId} Cash Settlement (#{item.ChequeSettlementId})",
+        BankAccountTransactionType.ReplacementChequeClearance =>
+            $"Replacement Cheque {item.Cheque?.ChequeNo ?? "#" + item.ChequeId} Clearance (#{item.ChequeSettlementId})",
         BankAccountTransactionType.ReconciliationChequePosting =>
             $"Reconciliation execution #{item.FinancialReconciliationExecutionId}",
         BankAccountTransactionType.ExpensePayment or BankAccountTransactionType.ExpenseReversal =>

@@ -75,13 +75,32 @@ public static class PaymentCollectionQuery
                 && x.Journals == 1 && x.ValidJournal && x.AccountValid && x.P.State == State.ClearPayment && x.P.Chqeue!.Status == ChequeStatus.Withdrawn,
             Returned = x.P.TypeOfPayment == TypeOfPayment.Cheque && x.P.WorkflowGeneration == PaymentWorkflowGeneration.V2 && x.ExclusiveCheque
                 && x.Journals == 0 && x.AccountValid && x.P.State == State.BouncePayment && x.P.Chqeue!.Status == ChequeStatus.Returned
-                && x.P.Chqeue.ReturnedDate.HasValue && x.P.Chqeue.ReturnReason.Trim() != "" && !x.P.Chqeue.DateOfCollect.HasValue
+                && x.P.Chqeue.ReturnedDate.HasValue && x.P.Chqeue.ReturnReason.Trim() != "" && !x.P.Chqeue.DateOfCollect.HasValue,
+            SettledAfterReturn = x.P.TypeOfPayment == TypeOfPayment.Cheque && x.P.WorkflowGeneration == PaymentWorkflowGeneration.V2 && x.ExclusiveCheque
+                && x.Journals == 0 && x.AccountValid && x.P.State == State.ClearPayment && x.P.Chqeue!.Status == ChequeStatus.Settled
+                && x.P.Chqeue.ReturnedDate.HasValue && x.P.Chqeue.ReturnReason.Trim() != ""
+                && db.ChequeSettlements.Any(s => !s.IsDeleted && s.ChequeId == x.P.ChqeueId && s.Status == ChequeSettlementStatus.Cleared && s.Method != ChequeSettlementMethod.Redeposit)
+                && (db.ChequeSettlements
+                        .Where(s => !s.IsDeleted && s.ChequeId == x.P.ChqeueId && s.Status == ChequeSettlementStatus.Cleared && s.Method != ChequeSettlementMethod.Redeposit)
+                        .Sum(s => (double?)s.Amount) ?? 0.0) >= (double)(x.P.Chqeue.Amount + x.P.Chqeue.BounceFee) - 0.001
+                && !db.ChequeSettlements.Any(s => !s.IsDeleted && s.ChequeId == x.P.ChqeueId
+                    && s.Status == ChequeSettlementStatus.Cleared && s.Method != ChequeSettlementMethod.Redeposit
+                    && s.RequiresBankAccountTransaction
+                    && db.BankAccountTransactions.Count(t => t.ChequeSettlementId == s.Id
+                        && t.BankAccountId == s.TargetBankAccountId
+                        && t.Amount == s.Amount
+                        && t.Direction == BankAccountTransactionDirection.Credit) != 1),
+            SettledAfterReturnDate = db.ChequeSettlements
+                .Where(s => !s.IsDeleted && s.ChequeId == x.P.ChqeueId && s.Status == ChequeSettlementStatus.Cleared && s.Method != ChequeSettlementMethod.Redeposit)
+                .Select(s => (DateTime?)(s.ClearedDate ?? s.PaymentDate))
+                .Max()
         }).Select(x => new PaymentCollectionRow { PaymentId = x.P.Id, Status = 
             !x.Valid ? FinancialCollectionStatus.ReviewRequired : x.Outstanding ? FinancialCollectionStatus.Outstanding
-            : x.CashCollected || x.TransferCollected || x.ChequeCollected ? FinancialCollectionStatus.Collected
+            : x.CashCollected || x.TransferCollected || x.ChequeCollected || x.SettledAfterReturn ? FinancialCollectionStatus.Collected
             : x.Awaiting ? FinancialCollectionStatus.AwaitingChequeClearance : x.Returned ? FinancialCollectionStatus.Returned : FinancialCollectionStatus.ReviewRequired, CollectionDate = 
             x.Valid && x.CashCollected ? (DateTime?)x.P.Cash!.ReceivedDate : x.Valid && x.TransferCollected ? x.P.Transfer!.DateOfCollect
-            : x.Valid && x.ChequeCollected ? x.P.Chqeue!.DateOfCollect : null });
+            : x.Valid && x.ChequeCollected ? x.P.Chqeue!.DateOfCollect
+            : x.Valid && x.SettledAfterReturn ? x.SettledAfterReturnDate : null });
 
         var reconciled = from x in evidence
                          from e in db.FinancialReconciliationExecutions

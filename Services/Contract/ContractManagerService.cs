@@ -100,7 +100,16 @@ namespace HossamFullAuth.Services.Contract
             var projects = GetAllProjectHavingEmptyUnits().ToList();
             contract.ProjectOptions = projects;
             var selectedProjectId = contract.Unit?.ProjectId
+                                    ?? (contract.UnitId > 0 ? _unitOfWork.UnitRepository.Get(contract.UnitId)?.ProjectId : null)
                                     ?? projects.FirstOrDefault()?.Id;
+            if (selectedProjectId.HasValue && contract.Unit == null)
+            {
+                contract.Unit = new ViewUnitViewModel
+                {
+                    Id = contract.UnitId,
+                    ProjectId = selectedProjectId.Value
+                };
+            }
             contract.UnitOptions = selectedProjectId.HasValue
                 ? GetAllEmptyUnit(selectedProjectId.Value)
                 : [];
@@ -220,10 +229,49 @@ namespace HossamFullAuth.Services.Contract
                 return ContractOperationResult.Failure(validation);
             }
 
+            var additionalUnitIds = (contract.AdditionalUnitIds ?? [])
+                .Where(id => id > 0)
+                .Distinct()
+                .ToList();
+
             var savedFiles = new List<string>();
             using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
             try
             {
+                var primaryUnit = _unitOfWork.UnitRepository.Get(contract.UnitId);
+                if (primaryUnit == null || primaryUnit.IsDeleted || primaryUnit.State != UnitState.Vacant)
+                {
+                    transaction.Rollback();
+                    return ContractOperationResult.Failure(nameof(contract.UnitId),
+                        "Select an available vacant unit.");
+                }
+
+                if (additionalUnitIds.Contains(contract.UnitId))
+                {
+                    transaction.Rollback();
+                    return ContractOperationResult.Failure(nameof(contract.AdditionalUnitIds),
+                        "The primary unit cannot also be added as an additional unit.");
+                }
+
+                foreach (var extraUnitId in additionalUnitIds)
+                {
+                    var extraUnit = _unitOfWork.UnitRepository.Get(extraUnitId);
+                    if (extraUnit == null || extraUnit.IsDeleted || extraUnit.State != UnitState.Vacant)
+                    {
+                        transaction.Rollback();
+                        return ContractOperationResult.Failure(nameof(contract.AdditionalUnitIds),
+                            "One or more selected additional units are no longer vacant.");
+                    }
+
+                    if (extraUnit.ProjectId != primaryUnit.ProjectId)
+                    {
+                        transaction.Rollback();
+                        return ContractOperationResult.Failure(nameof(contract.AdditionalUnitIds),
+                            "All units in a contract must belong to the same property.");
+                    }
+                }
+
+                contract.AdditionalUnitIds = additionalUnitIds;
                 var saved = CreateNew(contract, savedFiles);
                 foreach (var payment in saved.Payments.Where(payment => payment.TypeOfPayment == TypeOfPayment.Cheque))
                 {
@@ -738,6 +786,42 @@ namespace HossamFullAuth.Services.Contract
             // Generates the contract/payment identities before tax aggregation.
             _unitOfWork.CommitChanges();
 
+            var additionalUnitIds = (newContract.AdditionalUnitIds ?? [])
+                .Where(id => id > 0 && id != newContract.UnitId)
+                .Distinct()
+                .ToList();
+            if (additionalUnitIds.Count > 0)
+            {
+                foreach (var extraUnitId in additionalUnitIds)
+                {
+                    var extraUnit = _unitOfWork.UnitRepository.Get(extraUnitId);
+                    if (extraUnit == null || extraUnit.IsDeleted) continue;
+
+                    extraUnit.State = UnitState.Occupied;
+                    var extraHistory = new Models.Entities.UnitHistory()
+                    {
+                        Id = 0,
+                        UnitId = extraUnit.Id,
+                        Unit = extraUnit,
+                        Date = newContract.StartDate,
+                        State = UnitState.Occupied,
+                        CreatedByUser = CurrentUserId,
+                        UpdatedByUser = CurrentUserId
+                    };
+                    _unitOfWork.UnitHistoryRepository.Add(extraHistory);
+                    _unitOfWork.MultiUnitRepository.Add(new Models.Entities.MultiUnit()
+                    {
+                        Id = 0,
+                        ContractId = tempContract.Id,
+                        UnitId = extraUnit.Id,
+                        CreatedByUser = CurrentUserId,
+                        UpdatedByUser = CurrentUserId
+                    });
+                }
+
+                _unitOfWork.CommitChanges();
+            }
+
             if (resultContract.Tenant.Type == Type.HossamFullAuth)
             {
                 var ownerId = _unitOfWork.ProjectRepository.Get(resultContract.Unit.ProjectId).OwnerId;
@@ -1230,6 +1314,21 @@ namespace HossamFullAuth.Services.Contract
                 temp.RemainingDays = temp.ContractState == ContractState.New
                     ? Math.Max((temp.EndDate - DateTime.Today).Days, 0)
                     : 0;
+
+                temp.AdditionalUnits = _unitOfWork.MultiUnitRepository
+                    .GetAllUnitsByContractId(id)
+                    .Where(item => !item.IsDeleted && item.Unit != null && !item.Unit.IsDeleted)
+                    .Select(item =>
+                    {
+                        var mappedUnit = item.Unit.UnitModelToViewModel();
+                        if (item.Unit.Project != null)
+                        {
+                            mappedUnit.Project = item.Unit.Project.ProjectModelToViewModel();
+                        }
+                        return mappedUnit;
+                    })
+                    .ToList();
+                temp.AdditionalUnitIds = temp.AdditionalUnits.Select(unit => unit.Id).ToList();
 
                 return temp;
             }

@@ -55,8 +55,7 @@ public sealed class TopNavbarViewComponent(
         if (currentUser.IsInRole(ApplicationRoles.Admin) || currentUser.IsInRole(ApplicationRoles.Employee))
         {
             ViewData["UnassignedMaintenanceCount"] = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.Requests.Where(r => !r.IsDeleted && r.State == HossamFullAuth.Models.Enums.StateOfRequest.Unassigned), HttpContext.RequestAborted);
-            var accounts = await supplierPortal.AccountsAsync();
-            ViewData["PendingSupplierCount"] = accounts?.Accounts.Count(a => a.Status == "Pending") ?? 0;
+            ViewData["PendingSupplierCount"] = await supplierPortal.PendingAccountCountAsync(HttpContext.RequestAborted);
         }
 
         return View(

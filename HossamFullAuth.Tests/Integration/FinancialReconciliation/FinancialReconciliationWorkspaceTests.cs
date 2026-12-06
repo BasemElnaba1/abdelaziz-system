@@ -163,7 +163,7 @@ public sealed class FinancialReconciliationWorkspaceTests
 
         Assert.Equal(3, historical.TotalRecords);
         Assert.Equal(3, historical.Records.Count);
-        Assert.Equal(20, historical.PageSize);
+        Assert.Equal(100, historical.PageSize);
         Assert.Equal(1, historical.TotalPages);
         Assert.Equal(3, historical.Summary.HistoricalOrUnknownRecords);
         Assert.Equal(0, historical.Summary.V2InconsistentRecords);

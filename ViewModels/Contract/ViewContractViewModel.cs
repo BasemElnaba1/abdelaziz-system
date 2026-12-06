@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using HossamFullAuth.ViewModels.Deposit;
 using HossamFullAuth.ViewModels.Payment;
 using HossamFullAuth.ViewModels.Tenant;
@@ -43,6 +43,10 @@ namespace HossamFullAuth.ViewModels.Contract
         //
         [Display(Name = "Unit")]
         public ViewUnitViewModel? Unit { get; set; }
+        [Display(Name = "Additional Units")]
+        public List<int> AdditionalUnitIds { get; set; } = new();
+        [ValidateNever]
+        public IReadOnlyList<ViewUnitViewModel> AdditionalUnits { get; set; } = [];
         //
         [Display(Name = "Tenant")]
         public int TenantId { get; set; }

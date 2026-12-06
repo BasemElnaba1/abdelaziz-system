@@ -14,8 +14,13 @@
             if (filters[key] && !text(row[key]).includes(text(filters[key]))) return false;
         if (filters.q && !text(filters.q).split(/\s+/).every(term => text(row.search).includes(term))) return false;
         if (filters.status && (filters.status === 'Upcoming' ? row.upcoming !== 'true'
-            : filters.status === 'ReadyForBank' ? row.ready !== 'true' : row.status !== filters.status)) return false;
+            : filters.status === 'ReadyForBank' ? row.ready !== 'true'
+            : filters.status === 'CashOnHand' ? row.cashOnHand !== 'true'
+            : filters.status === 'TransferredToBank' ? row.cashTransferred !== 'true'
+            : row.status !== filters.status)) return false;
         if (filters.method && row.method !== filters.method) return false;
+        if (filters.property && row.property !== filters.property) return false;
+        if (filters.unit && row.unit !== filters.unit) return false;
         if (filters.account && row.account !== filters.account) return false;
         if (filters.min !== '' && filters.min != null && Number(row.amount) < Number(filters.min)) return false;
         if (filters.max !== '' && filters.max != null && Number(row.amount) > Number(filters.max)) return false;

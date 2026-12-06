@@ -43,7 +43,7 @@ public sealed class ExpenseIndexQuery : IValidatableObject
 
     [Range(1, int.MaxValue)]
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 100;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

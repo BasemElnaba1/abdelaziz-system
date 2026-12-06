@@ -10,6 +10,7 @@ using HossamFullAuth.Repositories.CaseContract.Interfaces;
 using HossamFullAuth.Repositories.Cash.Interfaces;
 using HossamFullAuth.Repositories.Cheque.Interfaces;
 using HossamFullAuth.Repositories.ChequeBankBatch.Interfaces;
+using HossamFullAuth.Repositories.ChequeSettlement.Interfaces;
 using HossamFullAuth.Repositories.ChequeSettlementJournal.Interfaces;
 using HossamFullAuth.Repositories.ChequeWithOutDate.Interfaces;
 using HossamFullAuth.Repositories.CloseContract.Interfaces;
@@ -82,6 +83,7 @@ using UnitHistory = HossamFullAuth.Models.Entities.UnitHistory;
         ICloseContractRepository CloseContractRepository { get; }
         IChequeRepository ChequeRepository { get; }
         IChequeBankBatchRepository ChequeBankBatchRepository { get; }
+        IChequeSettlementRepository ChequeSettlementRepository { get; }
         IChequeSettlementJournalRepository ChequeSettlementJournalRepository { get; }
         IBankTransferRepository BankTransferRepository { get; }
         ITypeOfServiceRepository TypeOfService { get; }

@@ -34,9 +34,9 @@ public sealed class PaginationTests
         Assert.Equal(ids, (await service.TenantsAsync(default)).Tenants.Select(t => t.Id));
         http.Request.QueryString = new QueryString("?q=Match&page=999&pageSize=999");
         result = await service.TenantsAsync(default);
-        Assert.Equal(7, result.Tenants.Count);
-        Assert.Equal(20, paging.Model.PageSize);
-        Assert.Equal(3, paging.Model.CurrentPage);
+        Assert.Equal(47, result.Tenants.Count);
+        Assert.Equal(100, paging.Model.PageSize);
+        Assert.Equal(1, paging.Model.CurrentPage);
         http.Request.QueryString = new QueryString("?q=missing&page=-1&pageSize=50");
         Assert.Empty((await service.TenantsAsync(default)).Tenants);
         Assert.Equal(0, paging.Model.TotalRecords);
@@ -149,5 +149,52 @@ public sealed class PaginationTests
         Assert.DoesNotContain("<script", html);
         Assert.DoesNotContain("Payment workflow", html);
         Assert.DoesNotContain("Collected This Month", html);
+    }
+
+    [Fact]
+    public async Task UnitListPagination_PreservesUnitCount_WhenSupplierAccountsExist_AndDefaultsTo100()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        await factory.WithDbContextAsync(async context =>
+        {
+            await TestDataBuilder.SeedAuditUserAsync(context);
+            var project = TestDataBuilder.Project("Paged Units Property");
+            project.NoofUnits = 25;
+            project.UnitsCount = 25;
+            context.Projects.Add(project);
+            await context.SaveChangesAsync();
+
+            for (var i = 1; i <= 25; i++)
+            {
+                context.Units.Add(TestDataBuilder.Unit(project.Id, $"U-{i:D3}"));
+            }
+            await context.SaveChangesAsync();
+        });
+
+        using (var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(factory.Services))
+        {
+            var userManager = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                .GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<HossamFullAuth.Models.Users>>(scope.ServiceProvider);
+            var supplierUser1 = TestDataBuilder.User("sup-pending-1", "pending1@supplier.test");
+            supplierUser1.IsSupplierAccount = true;
+            Assert.True((await userManager.CreateAsync(supplierUser1, "Pass123!")).Succeeded);
+            Assert.True((await userManager.AddToRoleAsync(supplierUser1, ApplicationRoles.Supplier)).Succeeded);
+
+            var supplierUser2 = TestDataBuilder.User("sup-pending-2", "pending2@supplier.test");
+            supplierUser2.IsSupplierAccount = true;
+            Assert.True((await userManager.CreateAsync(supplierUser2, "Pass123!")).Succeeded);
+            Assert.True((await userManager.AddToRoleAsync(supplierUser2, ApplicationRoles.Supplier)).Succeeded);
+        }
+
+        using var client = factory.CreateAuthenticatedClient(TestDataBuilder.AuditUserId, ApplicationRoles.Admin);
+
+        var paged20Html = await client.GetStringAsync("/Unit?pageSize=20");
+        Assert.Contains("Showing 1\u201320 of 25", paged20Html);
+        Assert.Contains("Supplier account approvals: 2 pending", paged20Html);
+        Assert.Matches("""<a href="[^"]*page=2[^"]*"[^>]*>Next</a>""", paged20Html);
+
+        var defaultHtml = await client.GetStringAsync("/Unit");
+        Assert.Contains("Showing 1\u201325 of 25", defaultHtml);
+        Assert.Matches("""<option value="[^"]*pageSize=100" selected="selected">100</option>""", defaultHtml);
     }
 }

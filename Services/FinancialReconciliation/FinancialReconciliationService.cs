@@ -13,7 +13,7 @@ namespace HossamFullAuth.Services.FinancialReconciliation;
 /// </summary>
 public sealed class FinancialReconciliationService : IFinancialReconciliationService
 {
-    private const int DefaultPageSize = 20;
+    private const int DefaultPageSize = 100;
     private const int MaximumPageSize = 100;
     private readonly AppDbContext _context;
     private readonly HossamFullAuth.Services.Pagination.ListPagination? _pagination;
@@ -445,7 +445,7 @@ public sealed class FinancialReconciliationService : IFinancialReconciliationSer
     private static void Normalize(FinancialReconciliationQuery query)
     {
         query.Page = Math.Max(1, query.Page);
-        query.PageSize = query.PageSize is 50 or 100 ? query.PageSize : DefaultPageSize;
+        query.PageSize = query.PageSize is 20 or 50 or 100 ? query.PageSize : DefaultPageSize;
         if (query.MinimumAmount < 0)
             query.MinimumAmount = 0;
         if (query.MaximumAmount < 0)

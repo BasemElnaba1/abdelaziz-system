@@ -21,8 +21,11 @@ public class DashboardController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(DashboardTrendPeriod? period)
+    public async Task<IActionResult> Index(
+        DashboardTrendPeriod? period,
+        [FromServices] HossamFullAuth.Services.Unit.IUnitOccupancySyncService occupancySync)
     {
+        await occupancySync.ReleaseExpiredUnitsAsync(HttpContext.RequestAborted);
         var user = await _userManager.GetUserAsync(User);
         var displayName = !string.IsNullOrWhiteSpace(user?.FullName)
             ? user.FullName

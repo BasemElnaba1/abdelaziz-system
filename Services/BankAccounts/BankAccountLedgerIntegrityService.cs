@@ -44,6 +44,8 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
             .Select(item => item.SalaryId!.Value).Distinct().ToArray();
         var installmentIds = transactions.Where(item => item.InstallmentId.HasValue)
             .Select(item => item.InstallmentId!.Value).Distinct().ToArray();
+        var chequeSettlementIds = transactions.Where(item => item.ChequeSettlementId.HasValue)
+            .Select(item => item.ChequeSettlementId!.Value).Distinct().ToArray();
 
         var payments = await context.Payments.AsNoTracking()
             .Include(item => item.Cash).Include(item => item.Transfer).Include(item => item.Chqeue)
@@ -70,6 +72,13 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         var installments = await context.Installments.AsNoTracking()
             .Where(item => item.RequiresBankAccountTransaction && ids.Contains(item.BankAccountsId))
             .ToListAsync(cancellationToken);
+        var chequeSettlements = await context.ChequeSettlements.AsNoTracking()
+            .Where(item => !item.IsDeleted
+                           && ((item.RequiresBankAccountTransaction
+                                && item.TargetBankAccountId.HasValue
+                                && ids.Contains(item.TargetBankAccountId.Value))
+                               || chequeSettlementIds.Contains(item.Id)))
+            .ToDictionaryAsync(item => item.Id, cancellationToken);
 
         return accounts.Select(account => Evaluate(
                 account,
@@ -79,7 +88,8 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
                 journals,
                 expenses,
                 salaries,
-                installments))
+                installments,
+                chequeSettlements))
             .ToList();
     }
 
@@ -91,7 +101,8 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         IReadOnlyList<ChequeSettlementJournal> journals,
         IReadOnlyList<ExpenseEntity> expenses,
         IReadOnlyList<Salaries> salaries,
-        IReadOnlyList<InstallmentEntity> installments)
+        IReadOnlyList<InstallmentEntity> installments,
+        IReadOnlyDictionary<int, ChequeSettlement> chequeSettlements)
     {
         var issues = new List<BankAccountLedgerIntegrityIssue>();
         void Add(string code, string message)
@@ -116,7 +127,7 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
             if (reconstructed.HasValue && transaction.BalanceBefore != reconstructed.Value)
                 Add("BALANCE_CHAIN_BROKEN", "Ledger transactions do not form one continuous account chain.");
             reconstructed = transaction.BalanceAfter;
-            ValidateSource(account, transaction, payments, expenses, salaries, installments, Add);
+            ValidateSource(account, transaction, payments, expenses, salaries, installments, chequeSettlements, Add);
         }
 
         if (reconstructed.HasValue && reconstructed.Value != account.AccountValue)
@@ -147,6 +158,9 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         foreach (var installment in installments.Where(item => item.BankAccountsId == account.Id))
             if (!transactions.Any(item => item.InstallmentId == installment.Id))
                 Add("KNOWN_POSTING_MISSING", "A post-ledger Installment movement is missing its account transaction.");
+        foreach (var settlement in chequeSettlements.Values.Where(item => item.RequiresBankAccountTransaction && item.TargetBankAccountId == account.Id))
+            if (!transactions.Any(item => item.ChequeSettlementId == settlement.Id))
+                Add("KNOWN_POSTING_MISSING", "A post-ledger Returned Cheque settlement is missing its account transaction.");
 
         var status = issues.Count == 0
             ? BankAccountLedgerIntegrityStatus.Healthy
@@ -166,11 +180,30 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         IReadOnlyList<ExpenseEntity> expenses,
         IReadOnlyList<Salaries> salaries,
         IReadOnlyList<InstallmentEntity> installments,
+        IReadOnlyDictionary<int, ChequeSettlement> chequeSettlements,
         Action<string, string> add)
     {
         if (transaction.BankAccountId != account.Id)
             add("ACCOUNT_MISMATCH", "A ledger source references a different Bank Account.");
-        if (transaction.PaymentId.HasValue
+        if (transaction.ChequeSettlementId.HasValue)
+        {
+            var expectedChequeId = null as int?;
+            if (!chequeSettlements.TryGetValue(transaction.ChequeSettlementId.Value, out var settlement)
+                || settlement.Amount != transaction.Amount
+                || settlement.PaymentId != transaction.PaymentId)
+            {
+                add("SOURCE_MISMATCH", "A Cheque settlement ledger source is missing or has a different amount.");
+            }
+            else
+            {
+                expectedChequeId = settlement.Method == ChequeSettlementMethod.ReplacementCheque
+                    ? settlement.ReplacementChequeId
+                    : settlement.ChequeId;
+                if (expectedChequeId != transaction.ChequeId)
+                    add("SOURCE_MISMATCH", "A Cheque settlement ledger source references a different cheque.");
+            }
+        }
+        else if (transaction.PaymentId.HasValue
             && (!payments.TryGetValue(transaction.PaymentId.Value, out var payment)
                 || payment.Amount != transaction.Amount))
             add("SOURCE_MISMATCH", "A Payment ledger source is missing or has a different amount.");

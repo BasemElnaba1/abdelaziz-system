@@ -1,0 +1,155 @@
+@using HossamFullAuth.ViewModels.Contract
+@model ContractInvoicePrintViewModel
+@{
+    string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    var editableCellClass = "border border-[#94A3B8] px-3 py-2 font-medium text-[#0F172A] hover:bg-sky-50/60 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#1E3A5F]/40 print:bg-transparent print:ring-0";
+    var editableChequeCellClass = "border border-[#94A3B8] px-3 py-2 text-[#0F172A] hover:bg-sky-50/60 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#1E3A5F]/40 print:bg-transparent print:ring-0";
+}
+<article dir="ltr"
+         data-contract-invoice-sheet
+         data-invoice-lang="en"
+         class="contract-invoice-sheet mx-auto flex min-h-[268mm] w-full max-w-[210mm] flex-col justify-between bg-white p-6 text-xs text-[#334155] sm:p-8 print:min-h-[268mm] print:max-w-none print:p-0">
+    <div>
+        <header class="border-b-2 border-[#1E3A5F] pb-3 text-center">
+            <p data-invoice-field="companyName"
+               contenteditable="true"
+               spellcheck="false"
+               class="mx-auto inline-block rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-widest text-[#334155] hover:bg-sky-50/60 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-[#1E3A5F]/40 print:bg-transparent print:p-0 print:ring-0">@Model.CompanyName</p>
+            <h1 data-invoice-i18n="title" class="mt-1 text-xl font-bold tracking-tight text-[#1E3A5F]">Rental Contract &amp; Acknowledgement</h1>
+            <p data-invoice-i18n="subtitle" class="mt-1 text-[11px] font-medium text-[#64748B]">Contract Confirmation &amp; Cheques Receipt Document (Without Tax Number)</p>
+        </header>
+
+        <section class="mt-4">
+            <table class="w-full table-fixed border-collapse border border-[#94A3B8] text-xs">
+                <colgroup>
+                    <col class="w-[22%]" />
+                    <col class="w-[28%]" />
+                    <col class="w-[22%]" />
+                    <col class="w-[28%]" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th colspan="4" data-invoice-i18n="partiesHeader" class="border border-[#94A3B8] bg-[#E2E8F0] px-3 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-[#0F172A]">Parties Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row" data-invoice-i18n="ownerNameLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Owner (Landlord) Name:</th>
+                        <td data-invoice-field="ownerName" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.OwnerName)</td>
+                        <th scope="row" data-invoice-i18n="ownerPhoneLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Owner Phone Number:</th>
+                        <td data-invoice-field="ownerPhone" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.OwnerPhone)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row" data-invoice-i18n="tenantNameLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Tenant Name:</th>
+                        <td data-invoice-field="tenantName" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.TenantName)</td>
+                        <th scope="row" data-invoice-i18n="tenantPhoneLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Tenant Phone Number:</th>
+                        <td data-invoice-field="tenantPhone" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.TenantPhone)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="mt-4">
+            <table class="w-full table-fixed border-collapse border border-[#94A3B8] text-xs">
+                <colgroup>
+                    <col class="w-[22%]" />
+                    <col class="w-[28%]" />
+                    <col class="w-[22%]" />
+                    <col class="w-[28%]" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th colspan="4" data-invoice-i18n="propertyHeader" class="border border-[#94A3B8] bg-[#E2E8F0] px-3 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-[#0F172A]">Property Unit &amp; Contract Duration</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row" data-invoice-i18n="unitNumberLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Unit Number:</th>
+                        <td data-invoice-field="unitNumber" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.UnitNumber)</td>
+                        <th scope="row" data-invoice-i18n="propertyLocationLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Property Name / Location:</th>
+                        <td data-invoice-field="propertyLocation" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.PropertyNameLocation)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row" data-invoice-i18n="startDateLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Contract Start Date:</th>
+                        <td data-invoice-field="startDate" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.StartDate)</td>
+                        <th scope="row" data-invoice-i18n="endDateLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Contract End Date:</th>
+                        <td data-invoice-field="endDate" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.EndDate)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row" data-invoice-i18n="issueDateLabel" class="border border-[#94A3B8] bg-[#F8FAFC] px-3 py-2 text-start font-semibold text-[#334155]">Contract Issue Date:</th>
+                        <td data-invoice-field="issueDate" contenteditable="true" class="@editableCellClass">@DisplayValue(Model.IssueDate)</td>
+                        <td colspan="2" class="border border-[#94A3B8] bg-white px-3 py-2"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="mt-4">
+            <table class="w-full table-fixed border-collapse border border-[#94A3B8] text-xs">
+                <colgroup>
+                    <col class="w-[7%]" />
+                    <col class="w-[22%]" />
+                    <col class="w-[22%]" />
+                    <col class="w-[21%]" />
+                    <col class="w-[28%]" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th colspan="5" data-invoice-i18n="chequesHeader" class="border border-[#94A3B8] bg-[#E2E8F0] px-3 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-[#0F172A]">Cheques Details</th>
+                    </tr>
+                    <tr class="bg-[#F8FAFC] text-[#334155]">
+                        <th scope="col" class="border border-[#94A3B8] px-2 py-2 text-center font-semibold">#</th>
+                        <th scope="col" data-invoice-i18n="colChequeNumber" class="border border-[#94A3B8] px-3 py-2 text-start font-semibold">Cheque Number</th>
+                        <th scope="col" data-invoice-i18n="colChequeDate" class="border border-[#94A3B8] px-3 py-2 text-start font-semibold">Cheque Date (Due Date)</th>
+                        <th scope="col" data-invoice-i18n="colChequeAmount" class="border border-[#94A3B8] px-3 py-2 text-end font-semibold">Cheque Amount</th>
+                        <th scope="col" data-invoice-i18n="colDrawnBank" class="border border-[#94A3B8] px-3 py-2 text-start font-semibold">Drawn Bank</th>
+                    </tr>
+                </thead>
+                <tbody data-invoice-cheques>
+                    @foreach (var cheque in Model.Cheques)
+                    {
+                        <tr>
+                            <td class="border border-[#94A3B8] px-2 py-2 text-center font-medium text-[#334155]">@cheque.RowNumber</td>
+                            <td contenteditable="true" data-cheque-cell="chequeNumber" class="@editableChequeCellClass">@cheque.ChequeNumber</td>
+                            <td contenteditable="true" data-cheque-cell="dueDate" class="@editableChequeCellClass">@cheque.DueDate</td>
+                            <td contenteditable="true" data-cheque-cell="amount" class="border border-[#94A3B8] px-3 py-2 text-end font-medium text-[#0F172A] hover:bg-sky-50/60 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#1E3A5F]/40 print:bg-transparent print:ring-0">@cheque.Amount</td>
+                            <td class="border border-[#94A3B8] px-3 py-2 text-[#0F172A]">
+                                <div class="flex items-center justify-between gap-2 print:block">
+                                    <span contenteditable="true" data-cheque-cell="drawnBank" class="min-w-0 flex-1 rounded px-0.5 hover:bg-sky-50/60 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#1E3A5F]/40 print:block print:bg-transparent print:p-0 print:ring-0">@cheque.DrawnBank</span>
+                                    <button type="button" data-invoice-remove-row title="Remove row" aria-label="Remove cheque row @cheque.RowNumber" class="print-hide shrink-0 rounded px-1.5 py-0.5 text-xs font-bold text-slate-400 hover:bg-red-50 hover:text-red-600 print:hidden">&times;</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <p class="mt-5 text-xs leading-relaxed text-[#334155]">
+            <strong data-invoice-i18n="declarationLabel" class="font-bold text-[#0F172A]">Declaration:</strong>
+            <span data-invoice-declaration-body
+                  contenteditable="true"
+                  class="rounded px-1 hover:bg-sky-50/60 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-[#1E3A5F]/40 print:bg-transparent print:p-0 print:ring-0">Both parties confirm the accuracy of the details stated above and commit to the rental terms throughout the specified contract duration. The tenant also acknowledges delivering the cheques listed in the table above in favor of the owner for the rent value of the mentioned unit.</span>
+        </p>
+
+        <div class="mt-8 grid grid-cols-3 gap-6 text-center">
+            <div>
+                <p data-invoice-i18n="ownerSig" class="text-xs font-bold text-[#0F172A]">Owner Signature</p>
+                <div class="h-16 border-b border-[#94A3B8]"></div>
+            </div>
+            <div>
+                <p data-invoice-i18n="tenantSig" class="text-xs font-bold text-[#0F172A]">Tenant Signature</p>
+                <div class="h-16 border-b border-[#94A3B8]"></div>
+            </div>
+            <div>
+                <p data-invoice-i18n="companyStamp" class="text-xs font-bold text-[#0F172A]">Real Estate Company Stamp</p>
+                <div class="h-16 border-b border-[#94A3B8]"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="mt-6 flex items-center justify-between border-t border-[#94A3B8]/50 pt-2.5 text-[11px] text-[#64748B]">
+        <span data-invoice-i18n="footerTitle">Rental Contract &amp; Acknowledgement</span>
+        <span data-invoice-i18n="footerPage">Page 1 of 1</span>
+    </footer>
+</article>

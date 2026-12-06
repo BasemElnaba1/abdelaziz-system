@@ -1,4 +1,4 @@
-﻿using HossamFullAuth .Services.Tenant;
+using HossamFullAuth .Services.Tenant;
 using HossamFullAuth.Services.Email;
 using HossamFullAuth .ViewModels.Tenant;
 using Microsoft.AspNetCore.Mvc; 
@@ -352,6 +352,19 @@ namespace HossamFullAuth .Controllers.Tenant
             var result = await lists.TenantsAsync(cancellationToken);
             return Json(new { Items = result.Tenants, pagination.Model!.CurrentPage,
                 pagination.Model.PageSize, pagination.Model.TotalRecords, pagination.Model.TotalPages });
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RoleName.All)]
+        [Compress]
+        public JsonResult Options()
+        {
+            var tenants = _tenantManagerService.GetAllTenants()
+                .OrderBy(tenant => tenant.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(tenant => tenant.Id)
+                .Select(tenant => new { id = tenant.Id, name = tenant.Name, phoneNo = tenant.PhoneNo })
+                .ToList();
+            return Json(tenants);
         }
         #endregion
 

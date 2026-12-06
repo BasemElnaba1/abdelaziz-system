@@ -46,7 +46,7 @@ public sealed class FinancialReconciliationQuery
     public DateTime? DueFrom { get; set; }
     public DateTime? DueTo { get; set; }
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 100;
 }
 
 public sealed record ReconciliationFilterOption(int Id, string Label);

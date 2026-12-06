@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using HossamFullAuth.ViewModels.Contract;
 using System;
 using System.ComponentModel.DataAnnotations;
@@ -52,6 +52,12 @@ namespace HossamFullAuth.ViewModels.Payment
             FinancialCollectionStatus.ReviewRequired;
         public DateTime? FinancialCollectionDate { get; set; }
         public bool HasReliableChequeWorkflow { get; set; }
+        public bool IsCashOnHand => TypeOfPayment == TypeOfPayment.Cash
+            && FinancialCollectionStatus == FinancialCollectionStatus.Collected
+            && Cash != null
+            && !Cash.DateInsideAccount.HasValue;
+        public bool IsCashTransferredToBank => TypeOfPayment == TypeOfPayment.Cash
+            && Cash?.DateInsideAccount != null;
         //
         [Display(Name = "State")]
         public string StateStr => State.ToString();

@@ -1,6 +1,8 @@
-﻿using HossamFullAuth .Services.Unit;
+using HossamFullAuth .Services.Unit;
 using HossamFullAuth .ViewModels.Unit;
-using Microsoft.AspNetCore.Mvc; 
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using HossamFullAuth.Data;
 using HossamFullAuth .Models;
 
 namespace HossamFullAuth .Controllers.Unit
@@ -19,8 +21,12 @@ namespace HossamFullAuth .Controllers.Unit
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public async Task<ActionResult> Index(int? propertyId, [FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists)
+        public async Task<ActionResult> Index(
+            int? propertyId,
+            [FromServices] HossamFullAuth.Services.Pagination.CatalogIndexQuery lists,
+            [FromServices] IUnitOccupancySyncService occupancySync)
         {
+            await occupancySync.ReleaseExpiredUnitsAsync(HttpContext.RequestAborted);
             var model = await lists.UnitsAsync(propertyId, HttpContext.RequestAborted);
             return model == null ? NotFound() : View(model);
         }
@@ -101,16 +107,60 @@ namespace HossamFullAuth .Controllers.Unit
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Get(int id)
+        public async Task<ActionResult> Get(
+            int id,
+            [FromServices] AppDbContext db,
+            [FromServices] IUnitOccupancySyncService occupancySync,
+            CancellationToken cancellationToken = default)
         {
-            var unit = _unitManagerService.Get(id);
-            if (unit != null)
+            await occupancySync.ReleaseIfExpiredAsync(id, cancellationToken);
+            var unit = _unitOfWorkSafeGet(id);
+            if (unit == null)
             {
-                return View(unit);
+                return NotFound();
             }
 
-            return NotFound();
+            var today = DateTime.Today;
+            var contracts = await db.Contracts
+                .AsNoTracking()
+                .Include(contract => contract.Tenant)
+                .Where(contract => !contract.IsDeleted && contract.UnitId == id)
+                .OrderBy(contract => contract.StartDate)
+                .ThenBy(contract => contract.Id)
+                .Select(contract => new
+                {
+                    contract.Id,
+                    contract.InvoiceNo,
+                    contract.TawtheeqNo,
+                    contract.TenantId,
+                    TenantName = contract.Tenant != null
+                        ? (contract.Tenant.FirstName + " " + contract.Tenant.LastName).Trim()
+                        : string.Empty,
+                    contract.StartDate,
+                    contract.EndDate,
+                    contract.ContractAmount,
+                    contract.ContractState
+                })
+                .ToListAsync(cancellationToken);
+
+            unit.ContractHistory = contracts
+                .Select(contract => UnitContractHistoryItemViewModel.Create(
+                    contract.Id,
+                    contract.InvoiceNo,
+                    contract.TawtheeqNo,
+                    contract.TenantId,
+                    contract.TenantName,
+                    contract.StartDate,
+                    contract.EndDate,
+                    contract.ContractAmount,
+                    contract.ContractState,
+                    today))
+                .ToList();
+
+            return View(unit);
         }
+
+        private ViewUnitViewModel? _unitOfWorkSafeGet(int id) => _unitManagerService.Get(id);
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]

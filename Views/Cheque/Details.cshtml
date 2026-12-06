@@ -11,25 +11,117 @@
     <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index">Cheques</a><span>/</span><span class="truncate font-medium text-slate-700">Cheque #@Model.ChequeNo</span></nav>
     <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div><div class="flex flex-wrap items-center gap-3"><h1 class="text-3xl font-bold tracking-tight text-navy-900">Cheque #@Model.ChequeNo</h1>@await Html.PartialAsync("Components/_ChequeStatusBadge", Model.Status)</div><p class="mt-2 text-sm text-slate-500">Complete cheque receipt and bank-processing history.</p></div>
-        <div class="flex flex-col gap-3 sm:items-end">@if(Model.Status == ChequeStatus.Returned){<a asp-action="MarkWithdrawn" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Clear Cheque</a>}@if(Model.CanEditOriginalDetails){<a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Edit Original Details</a>}@if (Model.CanSubmitToBank || Model.CanRecordBankResult) { <div class="rounded-xl border border-blue-200 bg-blue-50 p-3"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700">Bank processing</p><div class="flex flex-wrap gap-2">@if (Model.CanSubmitToBank) { <a asp-action="CreateBankBatch" asp-route-chequeIds="@Model.Id" class="btn btn-primary no-underline">Create Bank Submission Batch</a> } else if (Model.CanRecordBankResult) { <a asp-action="MarkWithdrawn" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Record Bank Clearance</a><a asp-action="MarkReturned" asp-route-id="@Model.Id" class="btn border-red-200 bg-white text-red-700 no-underline hover:bg-red-50">Record Return</a> }</div></div> }</div>
+        <div class="flex flex-col gap-3 sm:items-end">@if(Model.Status == ChequeStatus.Returned){<a asp-action="SettleReturned" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Settle Returned Cheque</a>}@if(Model.CanEditOriginalDetails){<a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Edit Original Details</a>}@if (Model.CanSubmitToBank || Model.CanRecordBankResult) { <div class="rounded-xl border border-blue-200 bg-blue-50 p-3"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700">Bank processing</p><div class="flex flex-wrap gap-2">@if (Model.CanSubmitToBank) { <a asp-action="CreateBankBatch" asp-route-chequeIds="@Model.Id" class="btn btn-primary no-underline">Create Bank Submission Batch</a> } else if (Model.CanRecordBankResult) { <a asp-action="MarkWithdrawn" asp-route-id="@Model.Id" class="btn btn-primary no-underline">Record Bank Clearance</a><a asp-action="MarkReturned" asp-route-id="@Model.Id" class="btn border-red-200 bg-white text-red-700 no-underline hover:bg-red-50">Record Return</a> }</div></div> }</div>
     </div>
 
     @if (Model.Status == ChequeStatus.Withdrawn) { <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800">The bank successfully cleared this cheque. No further bank-processing action is available.</div> }
-    @if (Model.Status == ChequeStatus.Returned) { <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4"><p class="text-sm font-bold text-red-800">Cheque returned by bank</p><p class="mt-1 text-sm text-red-700">@Model.ReturnReason</p></div> }
+    @if (Model.Status == ChequeStatus.Settled) { <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800">This returned cheque has been fully settled and its linked installment is marked Collected.</div> }
+    @if (Model.Status == ChequeStatus.Returned) { <div class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-5 py-4"><div><p class="text-sm font-bold text-red-800">Cheque returned by bank</p><p class="mt-1 text-sm text-red-700">@Model.ReturnReason@if (Model.BounceFee > 0m) { <span> · Bounce Fee: @FinancialUiPresentation.Aed(Model.BounceFee)</span> } · Remaining Balance: <span class="font-bold">@FinancialUiPresentation.Aed(Model.RemainingBalance)</span></p></div><a asp-action="SettleReturned" asp-route-id="@Model.Id" class="btn btn-primary btn-sm no-underline">Settle Returned Cheque</a></div> }
 
     <section class="mt-6 card p-6" aria-labelledby="lifecycle-heading">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="lifecycle-heading" class="text-lg font-bold text-navy-900">Cheque Lifecycle</h2><p class="mt-1 text-sm text-slate-500">Receipt, bank clearance, and final result.</p></div>@await Html.PartialAsync("Components/_ChequeStatusBadge", Model.Status)</div>
         <ol class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <li class="rounded-xl border @(Model.Status == ChequeStatus.Received ? "border-blue-300 bg-blue-50" : "border-emerald-200 bg-emerald-50") p-4"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">1 · Received</p><p class="mt-2 font-bold text-slate-800">Cheque Received</p></li>
             <li class="rounded-xl border @(Model.Status == ChequeStatus.SentToBank ? "border-blue-300 bg-blue-50" : Model.Status == ChequeStatus.Received ? "border-slate-200 bg-slate-50" : "border-emerald-200 bg-emerald-50") p-4"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">2 · Bank Processing</p><p class="mt-2 font-bold text-slate-800">Awaiting Bank Clearance</p></li>
-            <li class="rounded-xl border @(Model.Status == ChequeStatus.Withdrawn ? "border-emerald-300 bg-emerald-50" : Model.Status == ChequeStatus.Returned ? "border-red-300 bg-red-50" : "border-slate-200 bg-slate-50") p-4"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">3 · Final Result</p><p class="mt-2 font-bold @(Model.Status == ChequeStatus.Returned ? "text-red-700" : Model.Status == ChequeStatus.Withdrawn ? "text-emerald-700" : "text-slate-500")">@(Model.Status == ChequeStatus.Withdrawn ? "Cleared" : Model.Status == ChequeStatus.Returned ? "Returned" : "Pending bank result")</p></li>
+            <li class="rounded-xl border @(Model.Status is ChequeStatus.Withdrawn or ChequeStatus.Settled ? "border-emerald-300 bg-emerald-50" : Model.Status == ChequeStatus.Returned ? "border-red-300 bg-red-50" : "border-slate-200 bg-slate-50") p-4"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">3 · Final Result</p><p class="mt-2 font-bold @(Model.Status == ChequeStatus.Returned ? "text-red-700" : Model.Status is ChequeStatus.Withdrawn or ChequeStatus.Settled ? "text-emerald-700" : "text-slate-500")">@(Model.Status == ChequeStatus.Withdrawn ? "Cleared" : Model.Status == ChequeStatus.Settled ? "Settled after Return" : Model.Status == ChequeStatus.Returned ? "Returned" : "Pending bank result")</p></li>
         </ol>
     </section>
 
     <div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section class="card p-6 shadow-sm"><h2 class="text-lg font-bold text-navy-900">Cheque Information</h2><dl class="mt-6 space-y-5"><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Cheque Number</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.ChequeNo</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Issuing Bank</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.BankName</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Amount</dt><dd class="text-right text-xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Amount)</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Current Status</dt><dd>@await Html.PartialAsync("Components/_ChequeStatusBadge", Model.Status)</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Bank Account</dt><dd class="text-right text-sm font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(Model.BankAccountName) ? "—" : Model.BankAccountName)</dd></div>@if (Model.ChequeBankBatchId.HasValue) { <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Bank Submission Batch</dt><dd><a asp-action="BankBatchDetails" asp-route-id="@Model.ChequeBankBatchId" class="text-sm font-semibold text-blue-700 no-underline hover:underline">@Model.BatchNumber</a></dd></div> }</dl></section>
-        <section class="rounded-[20px] border border-slate-200 bg-slate-50 p-6"><h2 class="text-base font-bold text-slate-700">Lifecycle Dates</h2><p class="mt-1 text-xs text-slate-500">Historical processing information</p><dl class="mt-5 space-y-4"><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Received Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@Model.ReceivedDate.ToString("dd MMM yyyy")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Due Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.DueDate?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Sent to Bank Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.DateInsideAccount?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Cleared Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.DateOfCollect?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Returned Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.ReturnedDate?.ToString("dd MMM yyyy") ?? "—")</dd></div>@if (Model.ReturnedDate.HasValue) { <div><dt class="text-sm text-slate-500">Return Reason</dt><dd class="mt-1 text-sm font-semibold text-red-700">@Model.ReturnReason</dd></div> }</dl></section>
+        <section class="card p-6 shadow-sm"><h2 class="text-lg font-bold text-navy-900">Cheque Information</h2><dl class="mt-6 space-y-5"><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Cheque Number</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.ChequeNo</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Issuing Bank</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.BankName</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Amount</dt><dd class="text-right text-xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.Amount)</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Current Status</dt><dd>@await Html.PartialAsync("Components/_ChequeStatusBadge", Model.Status)</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Bank Account</dt><dd class="text-right text-sm font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(Model.BankAccountName) ? "—" : Model.BankAccountName)</dd></div>@if (Model.DepositAttemptCount > 0) { <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Deposit Attempts</dt><dd class="text-right text-sm font-semibold text-slate-800">@Model.DepositAttemptCount</dd></div> }@if (Model.OriginalChequeId.HasValue) { <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Replaces Returned Cheque</dt><dd><a asp-action="Details" asp-route-id="@Model.OriginalChequeId" class="text-sm font-semibold text-blue-700 no-underline hover:underline">#@Model.OriginalChequeNo</a></dd></div> }@if (Model.ChequeBankBatchId.HasValue) { <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Bank Submission Batch</dt><dd><a asp-action="BankBatchDetails" asp-route-id="@Model.ChequeBankBatchId" class="text-sm font-semibold text-blue-700 no-underline hover:underline">@Model.BatchNumber</a></dd></div> }</dl></section>
+        <section class="rounded-[20px] border border-slate-200 bg-slate-50 p-6"><h2 class="text-base font-bold text-slate-700">Lifecycle Dates</h2><p class="mt-1 text-xs text-slate-500">Historical processing information</p><dl class="mt-5 space-y-4"><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Received Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@Model.ReceivedDate.ToString("dd MMM yyyy")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Due Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.DueDate?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Sent to Bank Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.DateInsideAccount?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Cleared Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.DateOfCollect?.ToString("dd MMM yyyy") ?? "—")</dd></div><div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Returned Date</dt><dd class="text-right text-sm font-semibold text-slate-700">@(Model.ReturnedDate?.ToString("dd MMM yyyy") ?? "—")</dd></div>@if (Model.ReturnedDate.HasValue) { <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Bounce Fee</dt><dd class="text-right text-sm font-semibold text-slate-700">@FinancialUiPresentation.Aed(Model.BounceFee)</dd></div><div><dt class="text-sm text-slate-500">Return Reason</dt><dd class="mt-1 text-sm font-semibold text-red-700">@Model.ReturnReason</dd></div>@if (!string.IsNullOrWhiteSpace(Model.ReturnNotes)) { <div><dt class="text-sm text-slate-500">Return Notes</dt><dd class="mt-1 text-sm text-slate-700">@Model.ReturnNotes</dd></div> } }</dl></section>
     </div>
+
+    @if (Model.Status is ChequeStatus.Returned or ChequeStatus.Settled || Model.Settlements.Count > 0 || Model.ReplacementCheques.Count > 0)
+    {
+        <section class="mt-6 overflow-hidden card shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                <div>
+                    <h2 class="text-lg font-bold text-navy-900">Returned Cheque Settlement History</h2>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Total Due: <span class="font-semibold text-slate-700">@FinancialUiPresentation.Aed(Model.TotalDue)</span>
+                        · Settled: <span class="font-semibold text-emerald-700">@FinancialUiPresentation.Aed(Model.TotalSettled)</span>
+                        · Remaining: <span class="font-semibold text-navy-900">@FinancialUiPresentation.Aed(Model.RemainingBalance)</span>
+                    </p>
+                </div>
+                @if (Model.CanSettleReturned)
+                {
+                    <a asp-action="SettleReturned" asp-route-id="@Model.Id" class="btn btn-primary btn-sm no-underline">Record Settlement</a>
+                }
+            </div>
+            @if (Model.Settlements.Count == 0)
+            {
+                <p class="px-6 py-8 text-center text-sm text-slate-500">No post-return settlements recorded yet.</p>
+            }
+            else
+            {
+                <div class="overflow-x-auto">
+                    <table class="app-table min-w-180 text-left text-sm">
+                        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                            <tr>
+                                <th class="px-6 py-3.5">Date</th>
+                                <th class="px-5 py-3.5">Method</th>
+                                <th class="px-5 py-3.5">Reference / Details</th>
+                                <th class="px-5 py-3.5 text-right">Amount</th>
+                                <th class="px-5 py-3.5">Status</th>
+                                <th class="px-6 py-3.5 text-right">Proof</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach (var settlement in Model.Settlements)
+                            {
+                                var badge = FinancialUiPresentation.ChequeSettlementStatus(settlement.Status);
+                                <tr>
+                                    <td class="whitespace-nowrap px-6 py-4 text-slate-700">@settlement.PaymentDate.ToString("dd MMM yyyy")</td>
+                                    <td class="whitespace-nowrap px-5 py-4 font-semibold text-navy-900">@FinancialUiPresentation.ChequeSettlementMethod(settlement.Method)</td>
+                                    <td class="px-5 py-4 text-xs text-slate-600">
+                                        @if (settlement.Method == ChequeSettlementMethod.BankTransfer)
+                                        {
+                                            <span>Ref: <span class="font-semibold text-slate-800">@settlement.TransferReference</span></span>
+                                            @if (!string.IsNullOrWhiteSpace(settlement.TargetBankAccountName)) { <span class="block text-slate-500">Account: @settlement.TargetBankAccountName</span> }
+                                        }
+                                        else if (settlement.Method == ChequeSettlementMethod.Cash)
+                                        {
+                                            <span>Receipt #<span class="font-semibold text-slate-800">@settlement.ReceiptNumber</span></span>
+                                            @if (!string.IsNullOrWhiteSpace(settlement.TargetBankAccountName)) { <span class="block text-slate-500">Account: @settlement.TargetBankAccountName</span> }
+                                        }
+                                        else if (settlement.Method == ChequeSettlementMethod.ReplacementCheque && settlement.ReplacementChequeId.HasValue)
+                                        {
+                                            <a asp-action="Details" asp-route-id="@settlement.ReplacementChequeId" class="font-semibold text-blue-700 no-underline hover:underline">Replacement Cheque #@settlement.ReplacementChequeNo</a>
+                                            @if (settlement.ReplacementChequeStatus.HasValue)
+                                            {
+                                                <span class="ml-1.5">@await Html.PartialAsync("Components/_ChequeStatusBadge", settlement.ReplacementChequeStatus.Value)</span>
+                                            }
+                                        }
+                                        else if (settlement.Method == ChequeSettlementMethod.Redeposit)
+                                        {
+                                            <span>Re-deposit Attempt #@(settlement.DepositAttemptNumber ?? 2)</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(settlement.Notes))
+                                        {
+                                            <span class="mt-1 block text-slate-500">@settlement.Notes</span>
+                                        }
+                                    </td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-navy-900">@FinancialUiPresentation.Aed(settlement.Amount)</td>
+                                    <td class="whitespace-nowrap px-5 py-4"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badge.Classes">@badge.Label</span></td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right">
+                                        @if (settlement.HasProofAttachment)
+                                        {
+                                            <a asp-action="SettlementProofAttachment" asp-route-id="@settlement.Id" target="_blank" rel="noopener" class="text-xs font-semibold text-blue-700 no-underline hover:underline">View Proof</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs text-slate-400">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
 
     <section class="mt-6 overflow-hidden card shadow-sm"><div class="border-b border-slate-100 px-6 py-5"><h2 class="text-lg font-bold text-navy-900">Related Tenant, Contract &amp; Payment</h2><p class="mt-1 text-sm text-slate-500">Existing financial relationships connected to this cheque.</p></div>@if (Model.RelatedRecords.Count == 0) { <p class="px-6 py-10 text-center text-sm text-slate-500">No related payment or contract is available.</p> } else { <p class="border-b border-slate-100 px-6 py-2 text-xs text-slate-500 lg:hidden">Scroll horizontally to view all columns.</p><div class="overflow-x-auto"><table class="app-table min-w-180 text-left text-sm"><thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500"><tr><th class="px-6 py-3.5">Tenant</th><th class="px-5 py-3.5">Contract</th><th class="px-5 py-3.5">Property / Unit</th><th class="px-5 py-3.5">Due Date</th><th class="px-6 py-3.5">Payment</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach (var related in Model.RelatedRecords) { <tr><td class="px-6 py-4"><a asp-controller="Tenant" asp-action="Get" asp-route-id="@related.TenantId" class="font-semibold text-blue-700 no-underline hover:underline">@related.TenantName</a></td><td class="px-5 py-4"><a asp-controller="Contract" asp-action="Get" asp-route-id="@related.ContractId" class="font-semibold text-blue-700 no-underline hover:underline">@related.ContractReference</a></td><td class="px-5 py-4 text-slate-600">@related.ProjectName / @related.UnitName</td><td class="px-5 py-4 text-slate-600">@(related.DueDate?.ToString("dd MMM yyyy") ?? "—")</td><td class="px-6 py-4">@if (related.PaymentId.HasValue) { <a asp-controller="Payment" asp-action="GetPayment" asp-route-id="@related.PaymentId" class="font-semibold text-blue-700 no-underline hover:underline">Payment #@related.PaymentId</a> } else { <span class="text-slate-400">Security deposit</span> }</td></tr> }</tbody></table></div> }</section>
 </div></main>

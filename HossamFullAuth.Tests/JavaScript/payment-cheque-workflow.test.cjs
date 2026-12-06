@@ -47,3 +47,12 @@ test('upcoming filter excludes ready, settled and returned rows unless explicitl
     assert.equal(matches(row, filters({status:'Upcoming'})), false);
     assert.equal(matches({...row, upcoming:'true'}, filters({status:'Upcoming', tenant:'unknown'})), false);
 });
+
+test('CashOnHand and TransferredToBank status filters match dedicated row attributes', () => {
+    const cashOnHandRow = {...row, status:'Collected', ready:'false', cashOnHand:'true', cashTransferred:'false'};
+    const transferredRow = {...row, status:'Collected', ready:'false', cashOnHand:'false', cashTransferred:'true'};
+    assert.equal(matches(cashOnHandRow, filters({status:'CashOnHand'})), true);
+    assert.equal(matches(transferredRow, filters({status:'CashOnHand'})), false);
+    assert.equal(matches(transferredRow, filters({status:'TransferredToBank'})), true);
+    assert.equal(matches(cashOnHandRow, filters({status:'TransferredToBank'})), false);
+});

@@ -119,6 +119,7 @@ namespace HossamFullAuth.Data
             ProtectLedgerRequirement<Cash>();
             ProtectLedgerRequirement<Transfer>();
             ProtectLedgerRequirement<ChequeSettlementJournal>();
+            ProtectLedgerRequirement<ChequeSettlement>();
             ProtectLedgerRequirement<Expenses>();
             ProtectLedgerRequirement<Salaries>();
             ProtectLedgerRequirement<Installment>();
@@ -143,6 +144,13 @@ namespace HossamFullAuth.Data
             {
                 throw new InvalidOperationException(
                     "Cheque settlement journal entries are append-only and cannot be changed or deleted.");
+            }
+
+            if (ChangeTracker.Entries<ChequeSettlement>().Any(entry =>
+                    entry.State == EntityState.Deleted))
+            {
+                throw new InvalidOperationException(
+                    "Cheque settlement records cannot be deleted.");
             }
 
             if (ChangeTracker.Entries<FinancialReconciliationEvidence>().Any(entry =>
@@ -575,6 +583,7 @@ namespace HossamFullAuth.Data
         public DbSet<Cash> Cash { get; set; }
         public DbSet<Cheque> Cheques { get; set; }
         public DbSet<ChequeBankBatch> ChequeBankBatches { get; set; }
+        public DbSet<ChequeSettlement> ChequeSettlements { get; set; }
         public DbSet<ChequeSettlementJournal> ChequeSettlementJournals { get; set; }
         public DbSet<ChequeWithOutDate> ChequeWithOutDates { get; set; }
         public DbSet<CloseContract> CloseContracts { get; set; }
@@ -865,6 +874,8 @@ namespace HossamFullAuth.Data
                 .HasForeignKey(entity => entity.ChequeId).OnDelete(DeleteBehavior.Restrict);
             ledger.HasOne(entity => entity.ChequeSettlementJournal).WithMany()
                 .HasForeignKey(entity => entity.ChequeSettlementJournalId).OnDelete(DeleteBehavior.Restrict);
+            ledger.HasOne(entity => entity.ChequeSettlement).WithMany()
+                .HasForeignKey(entity => entity.ChequeSettlementId).OnDelete(DeleteBehavior.Restrict);
             ledger.HasOne(entity => entity.FinancialReconciliationExecution).WithMany()
                 .HasForeignKey(entity => entity.FinancialReconciliationExecutionId).OnDelete(DeleteBehavior.Restrict);
             ledger.HasOne(entity => entity.Expense).WithMany()
@@ -879,6 +890,8 @@ namespace HossamFullAuth.Data
             ledger.HasIndex(entity => entity.TransferId).IsUnique().HasFilter("TransferId IS NOT NULL");
             ledger.HasIndex(entity => entity.ChequeSettlementJournalId).IsUnique()
                 .HasFilter("ChequeSettlementJournalId IS NOT NULL");
+            ledger.HasIndex(entity => entity.ChequeSettlementId).IsUnique()
+                .HasFilter("ChequeSettlementId IS NOT NULL");
             ledger.HasIndex(entity => entity.FinancialReconciliationExecutionId).IsUnique()
                 .HasFilter("FinancialReconciliationExecutionId IS NOT NULL");
             ledger.HasIndex(entity => new { entity.ExpenseId, entity.TransactionType }).IsUnique()
@@ -894,21 +907,22 @@ namespace HossamFullAuth.Data
                 table.HasCheckConstraint("CK_BankAccountTransaction_Amount", "Amount > 0");
                 table.HasCheckConstraint("CK_BankAccountTransaction_Direction", "Direction IN (1, 2)");
                 table.HasCheckConstraint("CK_BankAccountTransaction_Type",
-                    "TransactionType IN (1, 10, 11, 12, 13, 20, 21, 30, 40, 41, 42)");
+                    "TransactionType IN (1, 10, 11, 12, 13, 14, 15, 16, 20, 21, 30, 40, 41, 42)");
                 table.HasCheckConstraint("CK_BankAccountTransaction_Arithmetic",
                     "(Direction = 1 AND BalanceAfter = BalanceBefore + Amount) OR " +
                     "(Direction = 2 AND BalanceAfter = BalanceBefore - Amount)");
                 table.HasCheckConstraint("CK_BankAccountTransaction_Source",
-                    "(TransactionType = 1 AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType = 10 AND PaymentId IS NOT NULL AND CashId IS NOT NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType = 11 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NOT NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType = 12 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType = 13 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND FinancialReconciliationExecutionId IS NOT NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType IN (20, 21) AND ExpenseId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType = 30 AND SalaryId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND InstallmentId IS NULL) OR " +
-                    "(TransactionType IN (40, 41, 42) AND InstallmentId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL)");
+                    "(TransactionType = 1 AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType = 10 AND PaymentId IS NOT NULL AND CashId IS NOT NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType = 11 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NOT NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType = 12 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType = 13 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NOT NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType IN (14, 15, 16) AND ChequeSettlementId IS NOT NULL AND ChequeId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType IN (20, 21) AND ExpenseId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType = 30 AND SalaryId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND InstallmentId IS NULL) OR " +
+                    "(TransactionType IN (40, 41, 42) AND InstallmentId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL)");
                 table.HasCheckConstraint("CK_BankAccountTransaction_DirectionByType",
-                    "(TransactionType IN (1, 10, 11, 12, 13, 21, 42) AND Direction = 1) OR " +
+                    "(TransactionType IN (1, 10, 11, 12, 13, 14, 15, 16, 21, 42) AND Direction = 1) OR " +
                     "(TransactionType IN (20, 30, 40, 41) AND Direction = 2)");
                 table.HasCheckConstraint("CK_BankAccountTransaction_NotDeleted", "IsDeleted = 0");
             });
@@ -1071,12 +1085,64 @@ namespace HossamFullAuth.Data
                 .HasForeignKey(entity => entity.ChequeBankBatchId)
                 .OnDelete(DeleteBehavior.Restrict);
             builder.Entity<Cheque>()
-                .ToTable(table => table.HasCheckConstraint(
-                    "CK_Cheque_Workflow",
-                    "(Status = 0 AND ReturnedDate IS NULL) OR " +
-                    "(Status = 1 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND ReturnedDate IS NULL) OR " +
-                    "(Status = 2 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NOT NULL AND (ReturnedDate IS NULL OR (ReturnedDate <= DateOfCollect AND ReturnReason <> ''))) OR " +
-                    "(Status = 3 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '')"));
+                .HasOne(entity => entity.OriginalCheque)
+                .WithMany(entity => entity.ReplacementCheques)
+                .HasForeignKey(entity => entity.OriginalChequeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<Cheque>()
+                .ToTable(table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_Cheque_Workflow",
+                        "(Status = 0 AND ReturnedDate IS NULL) OR " +
+                        "(Status = 1 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND (ReturnedDate IS NULL OR (DepositAttemptCount >= 2 AND ReturnReason <> ''))) OR " +
+                        "(Status = 2 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NOT NULL AND (ReturnedDate IS NULL OR (ReturnedDate <= DateOfCollect AND ReturnReason <> ''))) OR " +
+                        "(Status = 3 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR " +
+                        "(Status = 4 AND DateInsideAccount IS NOT NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '')");
+                    table.HasCheckConstraint("CK_Cheque_BounceFee", "BounceFee >= 0");
+                    table.HasCheckConstraint("CK_Cheque_DepositAttemptCount", "DepositAttemptCount >= 0");
+                });
+            builder.Entity<Cheque>()
+                .HasIndex(entity => entity.OriginalChequeId);
+
+            builder.Entity<ChequeSettlement>()
+                .Property(entity => entity.Version)
+                .IsConcurrencyToken();
+            builder.Entity<ChequeSettlement>()
+                .HasOne(entity => entity.Cheque)
+                .WithMany(entity => entity.Settlements)
+                .HasForeignKey(entity => entity.ChequeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ChequeSettlement>()
+                .HasOne(entity => entity.Payment)
+                .WithMany()
+                .HasForeignKey(entity => entity.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ChequeSettlement>()
+                .HasOne(entity => entity.TargetBankAccount)
+                .WithMany()
+                .HasForeignKey(entity => entity.TargetBankAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ChequeSettlement>()
+                .HasOne(entity => entity.ReplacementCheque)
+                .WithMany()
+                .HasForeignKey(entity => entity.ReplacementChequeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ChequeSettlement>()
+                .HasIndex(entity => entity.ReplacementChequeId)
+                .IsUnique()
+                .HasFilter("ReplacementChequeId IS NOT NULL");
+            builder.Entity<ChequeSettlement>()
+                .HasIndex(entity => new { entity.ChequeId, entity.PaymentDate });
+            builder.Entity<ChequeSettlement>()
+                .HasIndex(entity => entity.PaymentId);
+            builder.Entity<ChequeSettlement>()
+                .ToTable(table =>
+                {
+                    table.HasCheckConstraint("CK_ChequeSettlement_Amount", "Amount > 0");
+                    table.HasCheckConstraint("CK_ChequeSettlement_Method", "Method IN (1, 2, 3, 4)");
+                    table.HasCheckConstraint("CK_ChequeSettlement_Status", "Status IN (0, 1, 2)");
+                });
 
             builder.Entity<Contract>().HasIndex(entity => new { entity.UnitId, entity.StartDate, entity.EndDate });
             builder.Entity<Payment>().HasIndex(entity => entity.ContractId);

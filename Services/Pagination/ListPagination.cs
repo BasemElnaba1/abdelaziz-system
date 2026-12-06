@@ -13,7 +13,7 @@ public sealed class ListPagination(IHttpContextAccessor accessor)
         System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var value) ? value : null;
     public decimal? Amount(string key) => decimal.TryParse(Value(key), System.Globalization.NumberStyles.Number,
         System.Globalization.CultureInfo.InvariantCulture, out var value) && value >= 0 ? value : null;
-    public int PageSize => Number("pageSize") is 50 or 100 ? Number("pageSize")!.Value : 20;
+    public int PageSize => Number("pageSize") is 20 or 50 or 100 ? Number("pageSize")!.Value : 100;
     public bool HasRequest => accessor.HttpContext != null;
     public IQueryable<T> Apply<T>(IOrderedQueryable<T> query)
     {

@@ -198,12 +198,12 @@ public static class DashboardNavigation
         new NavLinkItem { Label = "Units", Controller = "Unit", Action = "Index", IsActive = activeController == "Unit" },
         new NavLinkItem { Label = "Owners", Controller = "Owner", Action = "Index", IsActive = activeController == "Owner" },
         new NavLinkItem { Label = "Tenants", Controller = "Tenant", Action = "Index", IsActive = activeController == "Tenant" },
-        new NavLinkItem { Label = "Suppliers", Controller = "Supplier", Action = "Index", IsActive = activeController == "Supplier" },
-        new NavLinkItem { Label = "Supplier Contracts", Controller = "SupplierContract", Action = "Index", IsActive = activeController == "SupplierContract" },
-        new NavLinkItem { Label = "Expenses", Controller = "Expenses", Action = "Index", IsActive = activeController == "Expenses" },
         new NavLinkItem { Label = "Contracts", Controller = "Contract", Action = "Index", IsActive = activeController == "Contract" },
         new NavLinkItem { Label = "Payments", Controller = "Payment", Action = "Index", IsActive = activeController == "Payment" },
         new NavLinkItem { Label = "Cheques", Controller = "Cheque", Action = "Index", IsActive = activeController == "Cheque" },
+        new NavLinkItem { Label = "Suppliers", Controller = "Supplier", Action = "Index", IsActive = activeController == "Supplier" },
+        new NavLinkItem { Label = "Supplier Contracts", Controller = "SupplierContract", Action = "Index", IsActive = activeController == "SupplierContract" },
+        new NavLinkItem { Label = "Expenses", Controller = "Expenses", Action = "Index", IsActive = activeController == "Expenses" },
         new NavLinkItem { Label = "Reports", Controller = "Report", Action = "Index", IsActive = activeController == "Report" }
     ];
 

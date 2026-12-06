@@ -272,6 +272,87 @@ public class ChequeController : Controller
     }
 
     [HttpGet]
+    public ActionResult SettleReturned(int id)
+    {
+        var model = _chequeManagerService.GetSettleReturned(id, DateTime.Today);
+        if (model == null)
+        {
+            var cheque = _chequeManagerService.Get(id);
+            if (cheque == null) return NotFound();
+            TempData["ErrorMessage"] = $"Cheque #{cheque.ChequeNo} is {cheque.Status} and cannot be settled from the returned workflow.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public ActionResult SettleReturned(SettleReturnedChequeViewModel viewModel)
+    {
+        if (!ModelState.IsValid)
+        {
+            var redisplay = ReloadSettleReturned(viewModel);
+            return redisplay == null ? NotFound() : View(redisplay);
+        }
+
+        var result = _chequeManagerService.SettleReturned(viewModel);
+        if (result.Succeeded)
+        {
+            TempData["SuccessMessage"] = viewModel.Method switch
+            {
+                Models.Enums.ChequeSettlementMethod.BankTransfer => "Bank transfer settlement recorded and credited to the bank account.",
+                Models.Enums.ChequeSettlementMethod.Cash => "Cash settlement recorded and credited to the cash/office account.",
+                Models.Enums.ChequeSettlementMethod.ReplacementCheque => "Replacement cheque created and linked. Submit it to bank and record clearance to complete settlement.",
+                Models.Enums.ChequeSettlementMethod.Redeposit => "Cheque re-deposited to the bank and deposit attempt count incremented.",
+                _ => "Settlement recorded."
+            };
+            return RedirectToAction(nameof(Details), new { id = viewModel.ChequeId });
+        }
+
+        if (result.Status == ChequeOperationStatus.NotFound)
+            return NotFound();
+
+        if (result.Status is ChequeOperationStatus.InvalidTransition or ChequeOperationStatus.ConcurrencyConflict)
+        {
+            TempData["ErrorMessage"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id = viewModel.ChequeId });
+        }
+
+        ModelState.AddModelError(string.Empty, result.Error ?? "The settlement could not be saved.");
+        var current = ReloadSettleReturned(viewModel);
+        return current == null ? NotFound() : View(current);
+    }
+
+    [HttpGet]
+    public ActionResult SettlementProofAttachment(int id, bool download = false)
+    {
+        var key = _chequeManagerService.GetSettlementProofAttachmentStorageKey(id);
+        if (key == null) return NotFound();
+        var file = _fileStorageService.OpenRead(key);
+        if (file == null) return NotFound();
+        return download
+            ? File(file.Stream, file.ContentType, $"cheque-settlement-{id}-proof{Path.GetExtension(file.FileName)}")
+            : File(file.Stream, file.ContentType);
+    }
+
+    private SettleReturnedChequeViewModel? ReloadSettleReturned(SettleReturnedChequeViewModel submitted)
+    {
+        var current = _chequeManagerService.GetSettleReturned(submitted.ChequeId, DateTime.Today);
+        if (current == null) return null;
+        current.Method = submitted.Method;
+        current.Amount = submitted.Amount;
+        current.PaymentDate = submitted.PaymentDate ?? current.PaymentDate;
+        current.TargetBankAccountId = submitted.TargetBankAccountId;
+        current.TransferReference = submitted.TransferReference;
+        current.ReceiptNumber = submitted.ReceiptNumber;
+        current.ReplacementChequeNo = submitted.ReplacementChequeNo;
+        current.ReplacementBankName = submitted.ReplacementBankName;
+        current.ReplacementDueDate = submitted.ReplacementDueDate ?? current.ReplacementDueDate;
+        current.Notes = submitted.Notes;
+        return current;
+    }
+
+    [HttpGet]
     public ActionResult ProofAttachment(int id, ChequeWorkflowOperation operation, bool download = false)
     {
         var key = _chequeManagerService.GetProofAttachmentStorageKey(id, operation);
@@ -344,6 +425,7 @@ public class ChequeController : Controller
         submitted.BankAccountId = current.BankAccountId;
         submitted.BankAccountName = current.BankAccountName;
         submitted.BankAccounts = current.BankAccounts;
+        submitted.DepositAttemptCount = current.DepositAttemptCount;
         return View(viewName, submitted);
     }
 }

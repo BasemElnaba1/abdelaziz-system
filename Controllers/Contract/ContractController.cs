@@ -1,4 +1,4 @@
-﻿using HossamFullAuth .Models;
+using HossamFullAuth .Models;
 using HossamFullAuth .Services.Contract;
 using HossamFullAuth .ViewModels.CloseContract;
 using HossamFullAuth .ViewModels.Contract;
@@ -6,10 +6,16 @@ using HossamFullAuth .ViewModels.Payment;
 using HossamFullAuth .ViewModels.Termination;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization.Formatters.Binary;
-using Microsoft.AspNetCore.Mvc; 
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using HossamFullAuth.Data;
 using HossamFullAuth .Models.Enums;
 using HossamFullAuth .Services.Core;
 using HossamFullAuth .Services.MultiUnit;
@@ -65,11 +71,41 @@ namespace HossamFullAuth .Controllers.Contract
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public ActionResult Create()
+        public async Task<ActionResult> Create(int? unitId = null)
         {
+            var occupancySync = HttpContext?.RequestServices.GetService<HossamFullAuth.Services.Unit.IUnitOccupancySyncService>();
+            if (occupancySync != null)
+            {
+                await occupancySync.ReleaseExpiredUnitsAsync(HttpContext!.RequestAborted);
+            }
+
             var preparation = _contractManagerService.PrepareCreate(DateTime.Now);
             if (preparation.Model != null)
             {
+                if (unitId.HasValue)
+                {
+                    var db = HttpContext?.RequestServices.GetService<AppDbContext>();
+                    var targetUnit = db == null
+                        ? null
+                        : await db.Units
+                            .AsNoTracking()
+                            .FirstOrDefaultAsync(unit => !unit.IsDeleted
+                                                    && unit.Id == unitId.Value
+                                                    && unit.State == UnitState.Vacant,
+                                HttpContext!.RequestAborted);
+                    if (targetUnit != null)
+                    {
+                        preparation.Model.UnitId = targetUnit.Id;
+                        preparation.Model.Unit = new HossamFullAuth.ViewModels.Unit.ViewUnitViewModel
+                        {
+                            Id = targetUnit.Id,
+                            ProjectId = targetUnit.ProjectId
+                        };
+                        _contractManagerService.PrepareCreateViewModel(preparation.Model);
+                    }
+                }
+
+                PopulateInvoiceLookup(preparation.Model);
                 return View(preparation.Model);
             }
 
@@ -99,7 +135,92 @@ namespace HossamFullAuth .Controllers.Contract
             }
 
             _contractManagerService.PrepareCreateViewModel(contract);
+            PopulateInvoiceLookup(contract);
             return View(contract);
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RoleName.All)]
+        public async Task<ActionResult> PrintInvoice(
+            int id,
+            [FromServices] AppDbContext db,
+            [FromServices] IConfiguration configuration,
+            bool autoprint = false,
+            CancellationToken cancellationToken = default)
+        {
+            var contract = _contractManagerService.Get(id);
+            if (contract == null)
+            {
+                return NotFound();
+            }
+
+            var projectId = contract.Unit?.ProjectId ?? 0;
+            var projectEntity = projectId > 0
+                ? await db.Projects
+                    .AsNoTracking()
+                    .Include(project => project.Owner)
+                    .Include(project => project.ProjectOwners)
+                        .ThenInclude(ownership => ownership.Owner)
+                    .FirstOrDefaultAsync(project => project.Id == projectId && !project.IsDeleted, cancellationToken)
+                : null;
+
+            var (ownerName, ownerPhone) = ContractInvoicePrintViewModel.ResolveOwners(projectEntity);
+            var companyName = configuration["Company:Name"];
+            if (string.IsNullOrWhiteSpace(companyName))
+            {
+                companyName = ContractInvoicePrintViewModel.DefaultCompanyName;
+            }
+
+            var chequeRows = contract.Payments
+                .Where(payment => payment.TypeOfPayment == TypeOfPayment.Cheque)
+                .OrderBy(payment => payment.Date)
+                .ThenBy(payment => payment.Id)
+                .Select((payment, index) => new ContractInvoiceChequeRow(
+                    index + 1,
+                    !string.IsNullOrWhiteSpace(payment.Chqeue?.ChequeNo)
+                        ? payment.Chqeue!.ChequeNo
+                        : (payment.ScheduledChequeNumber ?? string.Empty),
+                    payment.Date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
+                    $"AED {payment.Amount.ToString("N2", CultureInfo.InvariantCulture)}",
+                    !string.IsNullOrWhiteSpace(payment.Chqeue?.BankName)
+                        ? payment.Chqeue!.BankName
+                        : (payment.ScheduledChequeBankName ?? string.Empty)))
+                .ToList();
+
+            var allUnitNames = new List<string>();
+            if (!string.IsNullOrWhiteSpace(contract.Unit?.Name))
+            {
+                allUnitNames.Add(contract.Unit.Name.Trim());
+            }
+            foreach (var extraUnit in contract.AdditionalUnits)
+            {
+                if (!string.IsNullOrWhiteSpace(extraUnit.Name))
+                {
+                    allUnitNames.Add(extraUnit.Name.Trim());
+                }
+            }
+
+            var model = new ContractInvoicePrintViewModel
+            {
+                ContractId = contract.Id,
+                AutoPrint = autoprint,
+                CompanyName = companyName.Trim(),
+                OwnerName = ownerName,
+                OwnerPhone = ownerPhone,
+                TenantName = contract.Tenant?.Name ?? string.Empty,
+                TenantPhone = contract.Tenant?.PhoneNo ?? string.Empty,
+                UnitNumber = string.Join(", ", allUnitNames),
+                PropertyNameLocation = ContractInvoicePrintViewModel.FormatPropertyLocation(
+                    projectEntity?.Name ?? contract.Unit?.Project?.Name,
+                    projectEntity?.Address ?? contract.Unit?.Project?.Address,
+                    projectEntity?.Emirates ?? contract.Unit?.Project?.Emirates),
+                StartDate = contract.StartDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
+                EndDate = contract.EndDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
+                IssueDate = contract.CreateDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
+                Cheques = ContractInvoicePrintViewModel.BuildRows(chequeRows)
+            };
+
+            return View(model);
         }
 
         [HttpGet]
@@ -726,6 +847,81 @@ namespace HossamFullAuth .Controllers.Contract
             ViewBag.projects = new SelectList(options.Projects, "Id", "Name", firstProjectId);
             ViewBag.units = new SelectList(options.Units, "Id", "Name");
             ViewBag.tenants = new SelectList(options.Tenants, "Id", "Name");
+        }
+
+        private void PopulateInvoiceLookup(CreateContractViewModel model)
+        {
+            var services = HttpContext?.RequestServices;
+            var configuration = services?.GetService<IConfiguration>();
+            var companyName = configuration?["Company:Name"];
+            if (string.IsNullOrWhiteSpace(companyName))
+            {
+                companyName = ContractInvoicePrintViewModel.DefaultCompanyName;
+            }
+            companyName = companyName.Trim();
+            ViewData["CompanyName"] = companyName;
+
+            var db = services?.GetService<AppDbContext>();
+            if (db == null)
+            {
+                ViewData["ContractInvoiceLookupJson"] = JsonSerializer.Serialize(new
+                {
+                    companyName,
+                    projects = new Dictionary<int, object>(),
+                    tenants = new Dictionary<int, object>()
+                });
+                return;
+            }
+
+            var projectIds = model.ProjectOptions
+                .Select(project => project.Id)
+                .Distinct()
+                .ToList();
+
+            var projects = projectIds.Count == 0
+                ? new Dictionary<int, object>()
+                : db.Projects
+                    .AsNoTracking()
+                    .Include(project => project.Owner)
+                    .Include(project => project.ProjectOwners)
+                        .ThenInclude(ownership => ownership.Owner)
+                    .Where(project => !project.IsDeleted && projectIds.Contains(project.Id))
+                    .ToList()
+                    .ToDictionary(
+                        project => project.Id,
+                        project =>
+                        {
+                            var (ownerName, ownerPhone) = ContractInvoicePrintViewModel.ResolveOwners(project);
+                            return (object)new
+                            {
+                                name = project.Name ?? string.Empty,
+                                location = ContractInvoicePrintViewModel.FormatPropertyLocation(
+                                    project.Name,
+                                    project.Address,
+                                    project.Emirates),
+                                ownerName,
+                                ownerPhone
+                            };
+                        });
+
+            var tenants = db.Tenants
+                .AsNoTracking()
+                .Where(tenant => !tenant.IsDeleted)
+                .ToList()
+                .ToDictionary(
+                    tenant => tenant.Id,
+                    tenant => (object)new
+                    {
+                        name = $"{tenant.FirstName} {tenant.LastName}".Trim(),
+                        phone = tenant.PhoneNo ?? string.Empty
+                    });
+
+            ViewData["ContractInvoiceLookupJson"] = JsonSerializer.Serialize(new
+            {
+                companyName,
+                projects,
+                tenants
+            });
         }
 
     }

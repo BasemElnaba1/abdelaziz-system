@@ -126,3 +126,102 @@ test('failed requests retain content and allow a scoped retry', async () => {
         assert.equal(document.querySelector('[data-stage]').dataset.stage, 'batches');
     } finally { window.close(); }
 });
+
+test('cash selection updates live total bar and posts Transfer to Bank Account', async () => {
+    const dom = new JSDOM(`
+        <div id="PaymentSummaryCards"><article><p>Cash on Hand</p><p data-cash-on-hand-value>AED 100,000.00</p></article></div>
+        <nav data-workflow-tabs><a href="/Payment">All Payments</a></nav>
+        <div id="PaymentWorkflow" aria-busy="false">
+            <div data-stage="all"><div data-server-paged data-workflow-list="payments" data-initial-status="">
+                <select data-filter="property"><option value="">All</option><option value="5">Al Falah</option></select>
+                <select data-filter="unit"><option value="">All</option><option value="12">Unit 101</option></select>
+                <form action="/Payment/TransferCashToBank" method="post" data-cash-transfer-form>
+                    <input type="hidden" name="__RequestVerificationToken" value="tok-123" />
+                    <div data-cash-selection-bar class="hidden">
+                        <span data-cash-selection-count>0 cash payments</span>
+                        <strong data-cash-selection-total>Selected: AED 0.00</strong>
+                        <button type="button" data-cash-clear-selection>Clear</button>
+                        <button type="submit" data-cash-transfer-submit>Transfer to Bank Account</button>
+                    </div>
+                    <p data-cash-transfer-feedback class="hidden"></p>
+                    <table>
+                        <thead><tr><th><input type="checkbox" data-cash-select-all /></th></tr></thead>
+                        <tbody>
+                            <tr><td><input type="checkbox" data-cash-select name="paymentIds" value="10" data-amount="60000" /></td></tr>
+                            <tr><td><input type="checkbox" data-cash-select name="paymentIds" value="11" data-amount="40000" /></td></tr>
+                        </tbody>
+                    </table>
+                </form>
+            </div></div>
+        </div>`, { url: 'https://example.test/Payment', runScripts: 'outside-only' });
+    const { window } = dom;
+    const { document } = window;
+    const requests = [];
+    window.fetch = (url, options) => new Promise((resolve, reject) => requests.push({ url: new URL(url, 'https://example.test'), options, resolve, reject }));
+    window.eval(logic);
+    window.eval(script);
+    try {
+        const bar = document.querySelector('[data-cash-selection-bar]');
+        assert.equal(bar.classList.contains('hidden'), true);
+
+        const selectAll = document.querySelector('[data-cash-select-all]');
+        selectAll.checked = true;
+        selectAll.dispatchEvent(new window.Event('change', { bubbles: true }));
+
+        assert.equal(bar.classList.contains('hidden'), false);
+        assert.equal(document.querySelector('[data-cash-selection-count]').textContent, '2 cash payments');
+        assert.match(document.querySelector('[data-cash-selection-total]').textContent, /Selected: AED 100,000\.00/);
+
+        const form = document.querySelector('[data-cash-transfer-form]');
+        form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+        await tick();
+
+        assert.equal(requests.length, 1);
+        assert.equal(requests[0].url.pathname, '/Payment/TransferCashToBank');
+        assert.equal(requests[0].options.method, 'POST');
+        assert.match(requests[0].options.body, /paymentIds=10/);
+        assert.match(requests[0].options.body, /paymentIds=11/);
+
+        requests[0].resolve({
+            ok: true,
+            redirected: false,
+            json: async () => ({ succeeded: true, message: 'Transferred 2 cash payment(s) totaling AED 100,000.00 to the bank account.' })
+        });
+        await tick();
+
+        assert.equal(requests[1].url.pathname, '/Payment/Summary');
+        requests[1].resolve({
+            ok: true,
+            redirected: false,
+            text: async () => '<article><p>Cash on Hand</p><p data-cash-on-hand-value>AED 0.00</p></article>'
+        });
+        await tick();
+
+        assert.equal(requests[2].url.searchParams.get('partial'), 'true');
+        requests[2].resolve({
+            ok: true,
+            redirected: false,
+            text: async () => `<div data-stage="all"><div data-server-paged data-workflow-list="payments" data-initial-status=""><form data-cash-transfer-form><div data-cash-selection-bar class="hidden"></div><p data-cash-transfer-feedback class="hidden"></p></form></div></div>`
+        });
+        await tick();
+
+        assert.equal(document.querySelector('[data-cash-on-hand-value]').textContent, 'AED 0.00');
+        assert.match(document.querySelector('[data-cash-transfer-feedback]').textContent, /Transferred 2 cash payment/);
+
+        // Changing property clears unit and refreshes summary + workflow
+        const unitSelect = document.querySelector('select[data-filter="unit"]');
+        const propSelect = document.querySelector('select[data-filter="property"]');
+        if (unitSelect) unitSelect.value = '12';
+        if (propSelect) {
+            propSelect.value = '5';
+            propSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+            assert.equal(unitSelect.value, '');
+            assert.equal(requests[3].url.pathname, '/Payment/Summary');
+            assert.equal(requests[3].url.searchParams.get('property'), '5');
+            assert.equal(requests[4].url.searchParams.get('property'), '5');
+            assert.equal(requests[4].url.searchParams.has('unit'), false);
+        }
+    } finally {
+        window.close();
+    }
+});

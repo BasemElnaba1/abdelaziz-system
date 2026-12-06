@@ -86,6 +86,8 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
                 .ThenInclude(cheque => cheque!.BankAccounts)
             .Include(payment => payment.Chqeue)
                 .ThenInclude(cheque => cheque!.BankBatch)
+            .Include(payment => payment.Chqeue)
+                .ThenInclude(cheque => cheque!.Settlements.Where(settlement => !settlement.IsDeleted))
             .ToListAsync(cancellationToken);
 
         var chequeIds = payments
@@ -111,10 +113,19 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
             .Include(execution => execution.ReconciliationCase)
             .Where(execution => !execution.IsDeleted && requestedIds.Contains(execution.PaymentId))
             .ToListAsync(cancellationToken);
+        var chequeSettlements = payments
+            .Where(payment => payment.Chqeue != null)
+            .SelectMany(payment => payment.Chqeue!.Settlements)
+            .Where(settlement => !settlement.IsDeleted)
+            .ToList();
+        var settlementIds = chequeSettlements.Select(settlement => settlement.Id).Distinct().ToArray();
+
         var ledgerTransactions = await _context.BankAccountTransactions
             .AsNoTracking()
-            .Where(transaction => transaction.PaymentId.HasValue
-                                  && requestedIds.Contains(transaction.PaymentId.Value))
+            .Where(transaction => (transaction.PaymentId.HasValue
+                                   && requestedIds.Contains(transaction.PaymentId.Value))
+                                  || (transaction.ChequeSettlementId.HasValue
+                                      && settlementIds.Contains(transaction.ChequeSettlementId.Value)))
             .ToListAsync(cancellationToken);
         var paymentLinkCounts = new Dictionary<int, int>();
         var depositLinkCounts = new Dictionary<int, int>();
@@ -159,6 +170,10 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
                     .Where(journal => journal.PaymentId == payment.Id
                                       || chequeId.HasValue && journal.ChequeId == chequeId.Value)
                     .ToList();
+                var relevantSettlements = chequeId.HasValue
+                    ? chequeSettlements.Where(settlement => settlement.ChequeId == chequeId.Value).ToList()
+                    : new List<ChequeSettlement>();
+                var relevantSettlementIds = relevantSettlements.Select(settlement => settlement.Id).ToHashSet();
                 return Evaluate(new PaymentFinancialCollectionEvidence(
                     payment,
                     relevantJournals,
@@ -166,7 +181,12 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
                     Count(depositLinkCounts, chequeId),
                     Count(refundLinkCounts, chequeId),
                     executions.Where(execution => execution.PaymentId == payment.Id).ToList(),
-                    ledgerTransactions.Where(transaction => transaction.PaymentId == payment.Id).ToList()));
+                    ledgerTransactions.Where(transaction =>
+                        transaction.PaymentId == payment.Id
+                        || (transaction.ChequeSettlementId.HasValue
+                            && relevantSettlementIds.Contains(transaction.ChequeSettlementId.Value)))
+                        .ToList(),
+                    relevantSettlements));
             });
     }
 
@@ -507,11 +527,91 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
             (State.BouncePayment, ChequeStatus.Returned, null) when IsValidReturnedState(cheque) =>
                 Returned(payment, "CHEQUE_RETURNED", "The bank returned the Cheque without a clearance posting."),
 
+            (State.ClearPayment, ChequeStatus.Settled, null) when HasValidPostReturnSettlement(evidence, payment, cheque, out var settledDate, out var settledAccountId) =>
+                Collected(
+                    payment,
+                    settledDate,
+                    "CHEQUE_RETURNED_SETTLED",
+                    "The returned Cheque was fully settled via verified post-return settlement postings.",
+                    bankAccountId: settledAccountId),
+
             _ => Review(
                 payment,
                 "INVALID_CHEQUE_LIFECYCLE",
                 "Payment, Cheque, and settlement evidence do not form a valid V2 lifecycle state.")
         };
+    }
+
+    private static bool HasValidPostReturnSettlement(
+        PaymentFinancialCollectionEvidence evidence,
+        PaymentEntity payment,
+        Cheque cheque,
+        out DateTime? latestSettlementDate,
+        out int? latestBankAccountId)
+    {
+        latestSettlementDate = null;
+        latestBankAccountId = null;
+
+        if (!HasValidSettlementAccount(cheque)
+            || !cheque.ReturnedDate.HasValue
+            || string.IsNullOrWhiteSpace(cheque.ReturnReason))
+        {
+            return false;
+        }
+
+        var cleared = (evidence.ChequeSettlements ?? [])
+            .Where(s => !s.IsDeleted
+                        && s.ChequeId == cheque.Id
+                        && s.Status == ChequeSettlementStatus.Cleared
+                        && s.Method != ChequeSettlementMethod.Redeposit)
+            .ToList();
+        if (cleared.Count == 0 || cleared.Sum(s => s.Amount) < cheque.Amount + cheque.BounceFee)
+            return false;
+
+        var transactions = evidence.BankAccountTransactions ?? [];
+        foreach (var settlement in cleared)
+        {
+            if (settlement.Amount <= 0)
+                return false;
+
+            if (settlement.RequiresBankAccountTransaction)
+            {
+                if (!settlement.TargetBankAccountId.HasValue)
+                    return false;
+
+                var expectedType = settlement.Method switch
+                {
+                    ChequeSettlementMethod.BankTransfer => BankAccountTransactionType.ReturnedChequeTransferSettlement,
+                    ChequeSettlementMethod.Cash => BankAccountTransactionType.ReturnedChequeCashSettlement,
+                    ChequeSettlementMethod.ReplacementCheque => BankAccountTransactionType.ReplacementChequeClearance,
+                    _ => (BankAccountTransactionType?)null
+                };
+                var expectedChequeId = settlement.Method == ChequeSettlementMethod.ReplacementCheque
+                    ? settlement.ReplacementChequeId
+                    : cheque.Id;
+                if (!expectedType.HasValue || !expectedChequeId.HasValue)
+                    return false;
+
+                var matches = transactions.Where(t =>
+                        t.ChequeSettlementId == settlement.Id
+                        && t.TransactionType == expectedType.Value
+                        && t.BankAccountId == settlement.TargetBankAccountId.Value
+                        && t.ChequeId == expectedChequeId.Value
+                        && t.Amount == settlement.Amount
+                        && t.Direction == BankAccountTransactionDirection.Credit)
+                    .ToList();
+                if (matches.Count != 1)
+                    return false;
+            }
+        }
+
+        var latest = cleared
+            .OrderByDescending(s => s.ClearedDate ?? s.PaymentDate)
+            .ThenByDescending(s => s.Id)
+            .First();
+        latestSettlementDate = latest.ClearedDate ?? latest.PaymentDate;
+        latestBankAccountId = latest.TargetBankAccountId;
+        return true;
     }
 
     private static bool HasMatchingLedger(

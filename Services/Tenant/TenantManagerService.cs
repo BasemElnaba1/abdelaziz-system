@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HossamFullAuth.Data;
 using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Interfaces;
@@ -29,10 +29,17 @@ namespace HossamFullAuth.Services.Tenant
         public TenantOperationResult CreateNew(CreateTenantViewModel newTenant)
         {
             var userId = _currentUser.UserId ?? string.Empty;
+            TrimTenantFields(newTenant);
             var validation = ValidateIdentificationNumbers(newTenant);
             if (!validation.Succeeded)
             {
                 return validation;
+            }
+
+            var uniqueness = ValidateUniqueness(newTenant, excludeTenantId: null);
+            if (!uniqueness.Succeeded)
+            {
+                return uniqueness;
             }
 
             var savedFiles = new List<string>();
@@ -132,6 +139,14 @@ namespace HossamFullAuth.Services.Tenant
             {
                 return TenantOperationResult.Failure(string.Empty, "This tenant no longer exists.");
             }
+
+            TrimTenantFields(tenant);
+            var uniqueness = ValidateUniqueness(tenant, excludeTenantId: tenant.Id);
+            if (!uniqueness.Succeeded)
+            {
+                return uniqueness;
+            }
+
             var savedFiles = new List<string>();
             try
             {
@@ -279,6 +294,83 @@ namespace HossamFullAuth.Services.Tenant
                             "ID number is required for an individual tenant."));
                     }
                     break;
+            }
+
+            return errors.Count == 0
+                ? TenantOperationResult.Success()
+                : TenantOperationResult.Failure(errors);
+        }
+
+        private static void TrimTenantFields(ViewTenantViewModel tenant)
+        {
+            tenant.Email = tenant.Email?.Trim() ?? string.Empty;
+            tenant.TrnNo = tenant.TrnNo?.Trim() ?? string.Empty;
+            tenant.LicinseNo = tenant.LicinseNo?.Trim() ?? string.Empty;
+            tenant.PassportNo = tenant.PassportNo?.Trim() ?? string.Empty;
+            tenant.IdNo = tenant.IdNo?.Trim() ?? string.Empty;
+        }
+
+        private TenantOperationResult ValidateUniqueness(
+            ViewTenantViewModel tenant,
+            int? excludeTenantId)
+        {
+            var errors = new List<TenantOperationError>();
+            var existingTenants = _unitOfWork.TenantRepository
+                .GetAllNotDeletedIncludeIdeIdentifications()
+                .Where(other => !excludeTenantId.HasValue || other.Id != excludeTenantId.Value)
+                .ToList();
+
+            if (!string.IsNullOrWhiteSpace(tenant.Email)
+                && existingTenants.Any(other =>
+                    string.Equals(other.Email?.Trim(), tenant.Email, StringComparison.OrdinalIgnoreCase)))
+            {
+                errors.Add(new TenantOperationError(nameof(tenant.Email),
+                    "A tenant with this email address already exists."));
+            }
+
+            var existingIds = existingTenants
+                .SelectMany(other => other.TenantIdentifications)
+                .ToList();
+
+            if (tenant.Type == Models.Enums.Type.HossamFullAuth)
+            {
+                if (!string.IsNullOrWhiteSpace(tenant.TrnNo)
+                    && existingIds.Any(id =>
+                        id.Identification == Models.Enums.Identification.TrnNo
+                        && string.Equals(id.Number?.Trim(), tenant.TrnNo, StringComparison.OrdinalIgnoreCase)))
+                {
+                    errors.Add(new TenantOperationError(nameof(tenant.TrnNo),
+                        "A tenant with this TRN number already exists."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(tenant.LicinseNo)
+                    && existingIds.Any(id =>
+                        id.Identification == Models.Enums.Identification.LicinseNo
+                        && string.Equals(id.Number?.Trim(), tenant.LicinseNo, StringComparison.OrdinalIgnoreCase)))
+                {
+                    errors.Add(new TenantOperationError(nameof(tenant.LicinseNo),
+                        "A tenant with this license number already exists."));
+                }
+            }
+            else if (tenant.Type == Models.Enums.Type.Person)
+            {
+                if (!string.IsNullOrWhiteSpace(tenant.PassportNo)
+                    && existingIds.Any(id =>
+                        id.Identification == Models.Enums.Identification.PassportNo
+                        && string.Equals(id.Number?.Trim(), tenant.PassportNo, StringComparison.OrdinalIgnoreCase)))
+                {
+                    errors.Add(new TenantOperationError(nameof(tenant.PassportNo),
+                        "A tenant with this passport number already exists."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(tenant.IdNo)
+                    && existingIds.Any(id =>
+                        id.Identification == Models.Enums.Identification.IdNo
+                        && string.Equals(id.Number?.Trim(), tenant.IdNo, StringComparison.OrdinalIgnoreCase)))
+                {
+                    errors.Add(new TenantOperationError(nameof(tenant.IdNo),
+                        "A tenant with this ID number already exists."));
+                }
             }
 
             return errors.Count == 0

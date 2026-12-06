@@ -1,0 +1,44 @@
+@using HossamFullAuth.ViewModels.Contract
+@model ContractInvoicePrintViewModel
+@{
+    ViewData["Title"] = "Rental Contract & Acknowledgement";
+    ViewData["HideTopNavbar"] = true;
+}
+<style>@@page { size: A4 portrait; margin: 12mm; }</style>
+<main class="min-h-screen bg-slate-100 py-6 print:min-h-0 print:bg-white print:py-0" data-contract-invoice-page>
+    <div class="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 sm:px-0 print:hidden" data-invoice-no-print>
+        @if (Model.ContractId.HasValue)
+        {
+            <a asp-action="Get" asp-route-id="@Model.ContractId.Value" class="btn btn-outline no-underline">Back to Contract</a>
+        }
+        else
+        {
+            <a asp-action="Index" class="btn btn-outline no-underline">Contracts</a>
+        }
+        <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked data-invoice-pad-toggle class="size-3.5 rounded border-slate-300 text-navy-600" />
+                <span>Pad to 6 rows</span>
+            </label>
+            <button type="button" class="btn btn-outline btn-sm" data-invoice-add-row>+ Add Row</button>
+            <button type="button" class="btn btn-outline btn-sm" data-invoice-lang-toggle data-current-lang="en">العربية (RTL)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-contract-invoice-print-trigger>Print Invoice</button>
+        </div>
+    </div>
+    <div class="mx-auto max-w-[210mm] rounded-xl border border-slate-200 bg-white shadow-lg print:max-w-none print:rounded-none print:border-0 print:shadow-none"
+         data-contract-invoice-container>
+        @await Html.PartialAsync("Components/_ContractInvoiceDocument", Model)
+    </div>
+</main>
+<script src="~/js/contract-invoice-print.js" asp-append-version="true"></script>
+<script>
+(function () {
+    document.body.classList.add('contract-invoice-page');
+    var shouldAutoPrint = @((Model.AutoPrint) ? "true" : "false");
+    if (shouldAutoPrint && window.ContractInvoicePrint && typeof window.ContractInvoicePrint.printCurrentSheet === 'function') {
+        window.addEventListener('load', function () {
+            window.ContractInvoicePrint.printCurrentSheet();
+        });
+    }
+}());
+</script>

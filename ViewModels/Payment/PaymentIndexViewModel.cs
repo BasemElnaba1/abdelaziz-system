@@ -18,4 +18,6 @@ public sealed record PaymentSummaryViewModel(
     int AwaitingChequeClearance,
     int Overdue,
     int Returned,
-    int RequiresReview);
+    int RequiresReview,
+    decimal CashOnHand = 0m,
+    string? SelectedPropertyName = null);

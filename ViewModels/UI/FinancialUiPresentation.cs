@@ -115,6 +115,7 @@ public static class FinancialUiPresentation
             (State.PendingPayment, ChequeStatus.Received) => Badge("Cheque Received", FinancialStatusTone.Info),
             (State.PendingPayment, ChequeStatus.SentToBank) => Badge("Awaiting Bank Clearance", FinancialStatusTone.Info),
             (State.ClearPayment, ChequeStatus.Withdrawn) => Badge("Collected", FinancialStatusTone.Success),
+            (State.ClearPayment, ChequeStatus.Settled) => Badge("Collected", FinancialStatusTone.Success),
             (State.BouncePayment, ChequeStatus.Returned) => Badge("Returned", FinancialStatusTone.Danger),
             _ => Badge("Requires Review", FinancialStatusTone.Review)
         };
@@ -126,7 +127,24 @@ public static class FinancialUiPresentation
         ChequeStatus.SentToBank => Badge("Awaiting Bank Clearance", FinancialStatusTone.Warning),
         ChequeStatus.Withdrawn => Badge("Cleared", FinancialStatusTone.Success),
         ChequeStatus.Returned => Badge("Returned", FinancialStatusTone.Danger),
+        ChequeStatus.Settled => Badge("Settled", FinancialStatusTone.Success),
         _ => Badge(status.ToString(), FinancialStatusTone.Neutral)
+    };
+
+    public static FinancialStatusBadgeModel ChequeSettlementStatus(ChequeSettlementStatus status) => status switch
+    {
+        Models.Enums.ChequeSettlementStatus.Cleared => Badge("Cleared / Paid", FinancialStatusTone.Success),
+        Models.Enums.ChequeSettlementStatus.Failed => Badge("Bounced / Failed", FinancialStatusTone.Danger),
+        _ => Badge("Pending", FinancialStatusTone.Warning)
+    };
+
+    public static string ChequeSettlementMethod(ChequeSettlementMethod method) => method switch
+    {
+        Models.Enums.ChequeSettlementMethod.BankTransfer => "Bank Transfer",
+        Models.Enums.ChequeSettlementMethod.Cash => "Cash",
+        Models.Enums.ChequeSettlementMethod.ReplacementCheque => "Replacement Cheque",
+        Models.Enums.ChequeSettlementMethod.Redeposit => "Re-deposit Same Cheque",
+        _ => method.ToString()
     };
 
     public static FinancialStatusBadgeModel BankBatch(ChequeBankBatchStatus status) => status switch
@@ -182,6 +200,9 @@ public static class FinancialUiPresentation
         BankAccountTransactionType.TransferPaymentReceipt => "Bank Transfer Receipt",
         BankAccountTransactionType.ChequeClearance => "Cheque Clearance",
         BankAccountTransactionType.ReconciliationChequePosting => "Reconciliation Cheque Posting",
+        BankAccountTransactionType.ReturnedChequeTransferSettlement => "Returned Cheque Transfer Settlement",
+        BankAccountTransactionType.ReturnedChequeCashSettlement => "Returned Cheque Cash Settlement",
+        BankAccountTransactionType.ReplacementChequeClearance => "Replacement Cheque Clearance",
         BankAccountTransactionType.ExpensePayment => "Expense Payment",
         BankAccountTransactionType.ExpenseReversal => "Expense Reversal",
         BankAccountTransactionType.SalaryPayment => "Salary Payment",

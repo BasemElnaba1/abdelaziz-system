@@ -16,6 +16,8 @@ public interface IChequeManagerService
     ChequeOperationResult ClearBatch(BatchClearanceViewModel model);
     ChequeOperationResult MarkWithdrawn(ChequeWorkflowViewModel viewModel);
     ChequeOperationResult MarkReturned(ChequeWorkflowViewModel viewModel);
+    SettleReturnedChequeViewModel? GetSettleReturned(int chequeId, DateTime asOfDate);
+    ChequeOperationResult SettleReturned(SettleReturnedChequeViewModel viewModel);
     CreateChequeBankBatchViewModel? GetCreateBankBatch(IReadOnlyCollection<int> chequeIds, DateTime asOfDate);
     ChequeBankBatchOperationResult CreateBankBatch(CreateChequeBankBatchViewModel viewModel);
     IReadOnlyList<ChequeBankBatchListItemViewModel> GetBankBatches();
@@ -24,5 +26,6 @@ public interface IChequeManagerService
     ChequeOperationResult UpdateBankReceipt(ChequeBankBatchReceiptUpdateViewModel viewModel);
     string? GetBankReceiptAttachmentStorageKey(int id);
     string? GetProofAttachmentStorageKey(int id, ChequeWorkflowOperation operation);
+    string? GetSettlementProofAttachmentStorageKey(int settlementId);
     byte[]? ExportBankBatchReceiptPdf(int id);
 }

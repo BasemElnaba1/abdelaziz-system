@@ -58,6 +58,15 @@ public sealed partial class SupplierPortalService(AppDbContext db, ICurrentUser 
         return new(accounts, options);
     }
 
+    public async Task<int> PendingAccountCountAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsStaff) return 0;
+        return await db.Users.AsNoTracking().CountAsync(u => u.IsSupplierAccount
+            && !db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name != ApplicationRoles.Supplier))
+            && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == ApplicationRoles.Supplier))
+            && !db.Suppliers.Any(s => !s.IsDeleted && s.ApplicationUserId == u.Id), cancellationToken);
+    }
+
     // Same approval model as tenant access: staff link an existing record; revocation removes the role/link.
     public async Task<string?> DecideAsync(string userId, int? supplierId, bool approve)
     {

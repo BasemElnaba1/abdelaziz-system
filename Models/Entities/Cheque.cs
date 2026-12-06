@@ -30,6 +30,22 @@ namespace HossamFullAuth.Models.Entities
 
         public string ReturnReason { get; set; } = string.Empty;
 
+        public decimal BounceFee { get; set; } = 0m;
+
+        [StringLength(1000)]
+        public string ReturnNotes { get; set; } = string.Empty;
+
+        public int DepositAttemptCount { get; set; } = 0;
+
+        [ForeignKey(nameof(OriginalCheque))]
+        public int? OriginalChequeId { get; set; }
+
+        public Cheque? OriginalCheque { get; set; }
+
+        public ICollection<Cheque> ReplacementCheques { get; set; } = new List<Cheque>();
+
+        public ICollection<ChequeSettlement> Settlements { get; set; } = new List<ChequeSettlement>();
+
         [ForeignKey(nameof(BankAccounts))]
         public int? BankAccountsId { get; set; }
 

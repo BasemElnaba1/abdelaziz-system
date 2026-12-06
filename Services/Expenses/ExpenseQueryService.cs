@@ -11,7 +11,7 @@ public sealed class ExpenseQueryService(
     IBankAccountSelectionService? bankAccountSelectionService = null,
     HossamFullAuth.Services.Pagination.ListPagination? pagination = null) : IExpenseQueryService
 {
-    private const int DefaultPageSize = 20;
+    private const int DefaultPageSize = 100;
 
     public async Task<ExpenseIndexViewModel> GetIndexAsync(
         ExpenseIndexQuery query,
@@ -145,7 +145,7 @@ public sealed class ExpenseQueryService(
             .SingleOrDefaultAsync(cancellationToken)
             ?? new ExpenseSummaryViewModel(0, 0, 0, 0);
 
-        var pageSize = query.PageSize is 50 or 100 ? query.PageSize : DefaultPageSize;
+        var pageSize = query.PageSize is 20 or 50 or 100 ? query.PageSize : DefaultPageSize;
         pagination?.Set(summary.ExpenseCount);
         var totalPages = Math.Max(1, (int)Math.Ceiling(summary.ExpenseCount / (decimal)pageSize));
         var page = Math.Clamp(query.Page, 1, totalPages);

@@ -28,7 +28,8 @@ public sealed record PaymentFinancialCollectionEvidence(
     int ActiveDepositChequeLinks = 0,
     int ActiveRefundChequeLinks = 0,
     IReadOnlyList<FinancialReconciliationExecution>? ReconciliationExecutions = null,
-    IReadOnlyList<BankAccountTransaction>? BankAccountTransactions = null);
+    IReadOnlyList<BankAccountTransaction>? BankAccountTransactions = null,
+    IReadOnlyList<ChequeSettlement>? ChequeSettlements = null);
 
 public interface IPaymentFinancialCollectionEvaluator
 {

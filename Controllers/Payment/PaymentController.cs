@@ -1,4 +1,4 @@
-﻿using HossamFullAuth .Services.Payment;
+using HossamFullAuth .Services.Payment;
 using HossamFullAuth .ViewModels.Contract;
 using HossamFullAuth .ViewModels.Deposit;
 using HossamFullAuth .ViewModels.Payment;
@@ -34,6 +34,11 @@ namespace HossamFullAuth .Controllers.Payment
 
         #region Actions
 
+        [HttpGet("/Payments")]
+        [Authorize(Roles = RoleName.All)]
+        public IActionResult PaymentsAlias() =>
+            Redirect("/Payment" + Request.QueryString);
+
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
         public async Task<ActionResult> Index(CancellationToken cancellationToken,
@@ -41,6 +46,41 @@ namespace HossamFullAuth .Controllers.Payment
         {
             var model = await workspace.GetAsync(stage, !partial, cancellationToken);
             return partial ? PartialView("Components/_PaymentWorkflow", model) : View(model);
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RoleName.All)]
+        public async Task<ActionResult> Summary(
+            [FromServices] PaymentWorkspaceQuery workspace,
+            CancellationToken cancellationToken)
+        {
+            return PartialView("Components/_PaymentSummaryCards", await workspace.SummaryAsync(cancellationToken));
+        }
+
+        [HttpPost]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> TransferCashToBank(
+            [FromForm] int[]? paymentIds,
+            [FromServices] IPaymentRecordingService recordingService,
+            CancellationToken cancellationToken)
+        {
+            var result = await recordingService.TransferCashToBankAsync(paymentIds ?? [], cancellationToken);
+            var isAjax = string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest",
+                StringComparison.OrdinalIgnoreCase);
+            if (!isAjax)
+            {
+                TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+                return RedirectToAction(nameof(Index));
+            }
+
+            return StatusCode(result.Succeeded ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest, new
+            {
+                succeeded = result.Succeeded,
+                message = result.Message,
+                transferredCount = result.TransferredCount,
+                transferredAmount = result.TransferredAmount
+            });
         }
 
         [HttpGet]

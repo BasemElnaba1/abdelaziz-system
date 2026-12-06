@@ -12,7 +12,7 @@
 }
 @if(Model.Status == ChequeStatus.Returned)
 {
-    <a asp-controller="Cheque" asp-action="MarkWithdrawn" asp-route-id="@Model.Id" class="btn btn-primary btn-sm no-underline">Clear Cheque</a>
+    <a asp-controller="Cheque" asp-action="SettleReturned" asp-route-id="@Model.Id" class="btn btn-primary btn-sm no-underline">Settle Returned Cheque</a>
 }
 @if(Model.Status == ChequeStatus.SentToBank)
 {

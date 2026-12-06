@@ -33,6 +33,8 @@ public sealed class BankAccountTransaction : BaseModel
     public Cheque? Cheque { get; set; }
     public int? ChequeSettlementJournalId { get; set; }
     public ChequeSettlementJournal? ChequeSettlementJournal { get; set; }
+    public int? ChequeSettlementId { get; set; }
+    public ChequeSettlement? ChequeSettlement { get; set; }
     public int? FinancialReconciliationExecutionId { get; set; }
     public FinancialReconciliationExecution? FinancialReconciliationExecution { get; set; }
     public int? ExpenseId { get; set; }

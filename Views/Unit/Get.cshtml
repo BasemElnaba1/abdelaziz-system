@@ -39,5 +39,8 @@
                 <div><dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Status</dt><dd class="mt-2">@await Html.PartialAsync("Components/_UnitStatusBadge", Model.State)</dd></div>
             </dl>
         </section>
+
+        @await Html.PartialAsync("Components/_UnitContractHistory", Model)
     </div>
 </main>
+<script src="~/js/unit-contract-history.js" asp-append-version="true"></script>

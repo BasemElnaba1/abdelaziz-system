@@ -1,0 +1,120 @@
+@using HossamFullAuth.ViewModels.Unit
+@using HossamFullAuth.ViewModels.UI
+@model ViewUnitViewModel
+@{
+    var history = Model.ContractHistory ?? [];
+    var totalCount = history.Count;
+}
+<section class="mt-6 overflow-hidden card" aria-labelledby="unit-contract-history-title" data-unit-contract-history>
+    <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <h2 id="unit-contract-history-title" class="font-bold text-navy-900">Contract History</h2>
+            <span data-history-count class="badge badge-slate">@totalCount @(totalCount == 1 ? "Contract" : "Contracts")</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button"
+                    data-history-sort
+                    data-sort-dir="asc"
+                    class="btn btn-outline btn-sm"
+                    aria-label="Toggle contract history sort order">
+                Oldest First
+            </button>
+            <select data-history-status-filter
+                    aria-label="Filter contracts by status"
+                    class="select h-8 min-h-8 w-auto min-w-32 rounded-lg py-1 pr-8 text-xs">
+                <option value="All">All Statuses</option>
+                <option value="Active">Active</option>
+                <option value="Upcoming">Upcoming</option>
+                <option value="Expired">Expired</option>
+                <option value="Terminated">Terminated</option>
+            </select>
+            <a asp-controller="Contract"
+               asp-action="Create"
+               asp-route-unitId="@Model.Id"
+               class="btn btn-primary btn-sm whitespace-nowrap no-underline">+ New Contract</a>
+        </div>
+    </div>
+
+    @if (totalCount == 0)
+    {
+        <div class="px-6 py-12 text-center" data-history-empty>
+            <p class="text-sm text-slate-500">No contract records found for this unit yet.</p>
+            <div class="mt-4">
+                <a asp-controller="Contract"
+                   asp-action="Create"
+                   asp-route-unitId="@Model.Id"
+                   class="btn btn-primary btn-sm no-underline">+ Create First Contract</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="app-table w-full min-w-220 text-left">
+                <thead>
+                    <tr>
+                        <th class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Contract # / Reference</th>
+                        <th class="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Tenant</th>
+                        <th class="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Start Date</th>
+                        <th class="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-400">End Date</th>
+                        <th class="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Duration</th>
+                        <th class="px-4 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Contract Value</th>
+                        <th class="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Status</th>
+                        <th class="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100" data-history-tbody>
+                    @foreach (var item in history)
+                    {
+                        var (badgeClass, dotClass) = item.StatusKey switch
+                        {
+                            "Active" => ("badge-green", "bg-emerald-500"),
+                            "Upcoming" => ("badge-amber", "bg-amber-500"),
+                            "Terminated" => ("badge-red", "bg-red-500"),
+                            _ => ("badge-slate", "bg-slate-400")
+                        };
+                        <tr class="transition-colors hover:bg-slate-50/70"
+                            data-history-row
+                            data-id="@item.ContractId"
+                            data-start="@item.StartDate.ToString("yyyy-MM-dd")"
+                            data-status="@item.StatusKey">
+                            <td class="whitespace-nowrap px-5 py-3.5">
+                                <a asp-controller="Contract"
+                                   asp-action="Get"
+                                   asp-route-id="@item.ContractId"
+                                   class="font-semibold text-navy-900 hover:underline">@item.Reference</a>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <a asp-controller="Tenant"
+                                   asp-action="Get"
+                                   asp-route-id="@item.TenantId"
+                                   class="text-sm font-medium text-slate-700 hover:text-navy-900 hover:underline">@item.TenantName</a>
+                                <p class="mt-0.5 text-xs text-slate-400">Tenant #@item.TenantId.ToString("D5")</p>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600">@item.StartDate.ToString("dd MMM yyyy")</td>
+                            <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600">@item.EndDate.ToString("dd MMM yyyy")</td>
+                            <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600">@item.DurationLabel</td>
+                            <td class="whitespace-nowrap px-4 py-3.5 text-right text-sm font-bold text-slate-800">@FinancialUiPresentation.Aed(item.ContractAmount)</td>
+                            <td class="whitespace-nowrap px-4 py-3.5">
+                                <span class="badge @badgeClass"><span class="h-1.5 w-1.5 rounded-full @dotClass"></span>@item.StatusLabel</span>
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                                <div class="inline-flex items-center justify-end gap-2">
+                                    <a asp-controller="Contract"
+                                       asp-action="Get"
+                                       asp-route-id="@item.ContractId"
+                                       class="btn btn-outline btn-sm no-underline">View Contract</a>
+                                    <a asp-controller="Payment"
+                                       asp-action="GetContract"
+                                       asp-route-id="@item.ContractId"
+                                       class="btn btn-ghost btn-sm no-underline">View Payments</a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p data-history-filter-empty role="status" class="hidden px-6 py-10 text-center text-sm text-slate-500">No contracts match the selected status filter.</p>
+    }
+</section>

@@ -15,4 +15,27 @@ public sealed class DashboardNavigationTests
         Assert.Equal("Index", item.Action);
         Assert.DoesNotContain(navigation, link => link.Label == "My Projects");
     }
+
+    [Fact]
+    public void StaffNavigation_FollowsExpectedOrder()
+    {
+        var navigation = DashboardNavigation.Create("Dashboard");
+
+        Assert.Equal(
+            [
+                "Dashboard",
+                "Properties",
+                "Units",
+                "Owners",
+                "Tenants",
+                "Contracts",
+                "Payments",
+                "Cheques",
+                "Suppliers",
+                "Supplier Contracts",
+                "Expenses",
+                "Reports"
+            ],
+            navigation.Select(link => link.Label).ToArray());
+    }
 }

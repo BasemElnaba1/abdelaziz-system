@@ -69,26 +69,7 @@ public class ChequeManagerService : IChequeManagerService
         var cheque = _unitOfWork.ChequeRepository.Get(id);
         if (cheque == null || cheque.IsDeleted) return null;
 
-        var viewModel = cheque.ChequeModelToViewModel();
-        viewModel.RelatedRecords = _unitOfWork.ChequeRepository.GetRelatedRecords(id)
-            .Select(record => new ChequeRelatedRecordViewModel(
-                record.PaymentId,
-                record.ContractId,
-                record.ContractReference,
-                record.TenantId,
-                record.TenantName,
-                record.ProjectName,
-                record.UnitName,
-                record.DueDate))
-            .ToList();
-        viewModel.DueDate = viewModel.RelatedRecords
-            .Where(record => record.DueDate.HasValue)
-            .Select(record => record.DueDate)
-            .OrderBy(date => date)
-            .FirstOrDefault();
-        viewModel.PayerName = string.Join(", ", viewModel.RelatedRecords
-            .Select(record => record.TenantName)
-            .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct());
+        var viewModel = MapCheque(cheque);
         viewModel.IsReadyForBank = IsEligible(viewModel, DateTime.Today);
         return viewModel;
     }
@@ -121,6 +102,59 @@ public class ChequeManagerService : IChequeManagerService
             .Select(record => record.DueDate).OrderBy(date => date).FirstOrDefault();
         viewModel.PayerName = string.Join(", ", related.Select(record => record.TenantName)
             .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct());
+
+        var settlements = (cheque.Settlements ?? [])
+            .Where(s => !s.IsDeleted)
+            .OrderByDescending(s => s.PaymentDate)
+            .ThenByDescending(s => s.Id)
+            .ToList();
+        viewModel.Settlements = settlements
+            .Select(s => new ChequeSettlementItemViewModel(
+                s.Id,
+                s.Method,
+                s.Status,
+                s.Amount,
+                s.PaymentDate,
+                s.ClearedDate,
+                s.TargetBankAccountId,
+                s.TargetBankAccount?.AccountName ?? string.Empty,
+                s.TransferReference,
+                s.ReceiptNumber,
+                s.ReplacementChequeId,
+                s.ReplacementCheque?.ChequeNo ?? string.Empty,
+                s.ReplacementCheque?.Status,
+                s.DepositAttemptNumber,
+                !string.IsNullOrWhiteSpace(s.ProofAttachment),
+                s.Notes))
+            .ToList();
+
+        var dueByReplacementId = settlements
+            .Where(s => s.ReplacementChequeId.HasValue)
+            .ToDictionary(s => s.ReplacementChequeId!.Value, s => (DateTime?)s.PaymentDate);
+
+        viewModel.ReplacementCheques = (cheque.ReplacementCheques ?? [])
+            .Where(r => !r.IsDeleted)
+            .OrderByDescending(r => r.Id)
+            .Select(r => new ChequeReplacementLinkViewModel(
+                r.Id,
+                r.ChequeNo,
+                r.BankName,
+                r.Amount,
+                r.Status,
+                dueByReplacementId.GetValueOrDefault(r.Id)))
+            .ToList();
+
+        var totalSettled = settlements
+            .Where(s => s.Status == ChequeSettlementStatus.Cleared && s.Method != ChequeSettlementMethod.Redeposit)
+            .Sum(s => s.Amount);
+        var pendingReplacement = settlements
+            .Where(s => s.Status == ChequeSettlementStatus.Pending && s.Method == ChequeSettlementMethod.ReplacementCheque)
+            .Sum(s => s.Amount);
+
+        viewModel.TotalSettled = totalSettled;
+        viewModel.PendingReplacementTotal = pendingReplacement;
+        viewModel.RemainingBalance = Math.Max(0m, cheque.Amount + cheque.BounceFee - totalSettled);
+        viewModel.AvailableToAllocate = Math.Max(0m, viewModel.RemainingBalance - pendingReplacement);
         return viewModel;
     }
 
@@ -159,6 +193,11 @@ public class ChequeManagerService : IChequeManagerService
     {
         var cheque = _unitOfWork.ChequeRepository.Get(viewModel.Id);
         if (cheque == null || cheque.IsDeleted || cheque.Status != ChequeStatus.Received)
+        {
+            return false;
+        }
+
+        if (cheque.OriginalChequeId.HasValue && cheque.Amount != viewModel.Amount)
         {
             return false;
         }
@@ -203,6 +242,12 @@ public class ChequeManagerService : IChequeManagerService
         Guid? linkedPaymentVersion = financialLinks.Payments.Count == 1
             ? financialLinks.Payments[0].Version
             : null;
+        if (!linkedPaymentVersion.HasValue && cheque.OriginalChequeId.HasValue)
+        {
+            var originalLinks = _unitOfWork.ChequeRepository.GetFinancialLinks(cheque.OriginalChequeId.Value);
+            if (originalLinks.Payments.Count == 1)
+                linkedPaymentVersion = originalLinks.Payments[0].Version;
+        }
         var bankAccount = cheque.BankAccountsId.HasValue
             ? _unitOfWork.BankAccountRepository.Get(cheque.BankAccountsId.Value)
             : null;
@@ -218,6 +263,9 @@ public class ChequeManagerService : IChequeManagerService
             CurrentStatus = cheque.Status,
             Operation = operation,
             OperationDate = asOfDate.Date,
+            BounceFee = cheque.BounceFee,
+            ReturnNotes = cheque.ReturnNotes,
+            DepositAttemptCount = cheque.DepositAttemptCount,
             BankAccountId = cheque.BankAccountsId,
             BankAccountName = bankAccount?.AccountName ?? string.Empty,
             BankAccounts = _bankAccountSelectionService.GetAll()
@@ -256,6 +304,399 @@ public class ChequeManagerService : IChequeManagerService
         {
             _logger.LogError(exception, "Cheque {ChequeId} was returned but tenant notification failed", viewModel.Id);
             return result with { NotificationWarning = "The return was saved, but the tenant email could not be sent. Check the email configuration." };
+        }
+    }
+
+    public SettleReturnedChequeViewModel? GetSettleReturned(int chequeId, DateTime asOfDate)
+    {
+        var cheque = _unitOfWork.ChequeRepository.Get(chequeId);
+        if (cheque == null || cheque.IsDeleted || cheque.Status != ChequeStatus.Returned)
+            return null;
+
+        var mapped = MapCheque(cheque);
+        var financialLinks = _unitOfWork.ChequeRepository.GetFinancialLinks(chequeId);
+        var linkedPaymentVersion = financialLinks.Payments.Count == 1
+            ? (Guid?)financialLinks.Payments[0].Version
+            : null;
+
+        var accounts = _bankAccountSelectionService.GetAll();
+        var defaultBankAccountId = cheque.BankAccountsId.HasValue && accounts.Any(a => a.Id == cheque.BankAccountsId.Value)
+            ? cheque.BankAccountsId
+            : accounts.FirstOrDefault()?.Id;
+        var defaultBankAccountName = accounts.FirstOrDefault(a => a.Id == defaultBankAccountId)?.AccountName
+            ?? cheque.BankAccounts?.AccountName
+            ?? string.Empty;
+
+        var cashAccount = accounts.FirstOrDefault(a =>
+                a.AccountName.Contains("Cash", StringComparison.OrdinalIgnoreCase)
+                || a.AccountName.Contains("Office", StringComparison.OrdinalIgnoreCase))
+            ?? accounts.FirstOrDefault(a => a.Id == defaultBankAccountId);
+
+        var canRedeposit = mapped.TotalSettled == 0m && mapped.PendingReplacementTotal == 0m;
+        var defaultAmount = mapped.AvailableToAllocate > 0m ? (decimal?)mapped.AvailableToAllocate : null;
+
+        return new SettleReturnedChequeViewModel
+        {
+            ChequeId = cheque.Id,
+            ChequeVersion = cheque.Version,
+            LinkedPaymentVersion = linkedPaymentVersion,
+            ChequeNo = cheque.ChequeNo,
+            BankName = cheque.BankName,
+            OriginalAmount = cheque.Amount,
+            BounceFee = cheque.BounceFee,
+            TotalDue = mapped.TotalDue,
+            TotalSettled = mapped.TotalSettled,
+            PendingReplacementTotal = mapped.PendingReplacementTotal,
+            RemainingBalance = mapped.RemainingBalance,
+            AvailableToAllocate = mapped.AvailableToAllocate,
+            DepositAttemptCount = Math.Max(1, cheque.DepositAttemptCount),
+            ReturnedDate = cheque.ReturnedDate,
+            ReturnReason = cheque.ReturnReason,
+            ReturnNotes = cheque.ReturnNotes,
+            DefaultBankAccountId = defaultBankAccountId,
+            DefaultBankAccountName = defaultBankAccountName,
+            DefaultCashAccountId = cashAccount?.Id ?? defaultBankAccountId,
+            DefaultCashAccountName = cashAccount?.AccountName ?? defaultBankAccountName,
+            CanRedeposit = canRedeposit,
+            Method = ChequeSettlementMethod.BankTransfer,
+            Amount = defaultAmount,
+            PaymentDate = asOfDate.Date,
+            TargetBankAccountId = defaultBankAccountId,
+            ReplacementBankName = cheque.BankName,
+            ReplacementDueDate = asOfDate.Date,
+            ExistingSettlements = mapped.Settlements,
+            BankAccounts = accounts
+        };
+    }
+
+    public ChequeOperationResult SettleReturned(SettleReturnedChequeViewModel viewModel)
+    {
+        if (!_currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(_currentUser.UserId))
+            return new ChequeOperationResult(ChequeOperationStatus.ValidationFailed, "An authenticated user is required.");
+
+        string? newAttachment = null;
+        var attachmentCommitted = false;
+        using var transaction = _unitOfWork.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            ChequeOperationResult Fail(ChequeOperationStatus status, string? error = null)
+            {
+                transaction.Rollback();
+                return new ChequeOperationResult(status, error);
+            }
+
+            var cheque = _unitOfWork.ChequeRepository.Get(viewModel.ChequeId);
+            if (cheque == null || cheque.IsDeleted)
+                return Fail(ChequeOperationStatus.NotFound);
+            if (cheque.Status != ChequeStatus.Returned)
+                return Fail(
+                    ChequeOperationStatus.InvalidTransition,
+                    $"Cheque {cheque.ChequeNo} is currently {StatusLabel(cheque.Status)} and cannot be settled as a returned cheque.");
+
+            var links = _unitOfWork.ChequeRepository.GetFinancialLinks(cheque.Id);
+            var sourceCount = links.Payments.Count + links.DepositCount + links.RefundCount;
+            if (links.Payments.Count > 1 || links.DepositCount > 1 || links.RefundCount > 1 || sourceCount > 1)
+                return Fail(ChequeOperationStatus.ValidationFailed,
+                    "This cheque is linked to multiple financial records and requires integrity reconciliation before settlement.");
+
+            Models.Entities.Payment? linkedPayment = links.Payments.SingleOrDefault();
+            if (linkedPayment != null)
+            {
+                if (linkedPayment.TypeOfPayment != TypeOfPayment.Cheque || linkedPayment.ChqeueId != cheque.Id)
+                    return Fail(ChequeOperationStatus.ValidationFailed,
+                        "The linked Payment does not match this cheque and cannot be settled automatically.");
+                if (linkedPayment.State != State.BouncePayment)
+                    return Fail(ChequeOperationStatus.ValidationFailed,
+                        "The linked Payment is not in the expected bounced state. Reconcile before settling.");
+                if (linkedPayment.WorkflowGeneration != PaymentWorkflowGeneration.V2)
+                    return Fail(ChequeOperationStatus.ValidationFailed,
+                        "Legacy payments must be processed through Financial Reconciliation.");
+                if (!viewModel.LinkedPaymentVersion.HasValue)
+                    return Fail(ChequeOperationStatus.ConcurrencyConflict,
+                        "Reload the cheque before settling its linked Payment.");
+                _unitOfWork.PaymentRepository.SetOriginalVersion(linkedPayment, viewModel.LinkedPaymentVersion.Value);
+            }
+
+            _unitOfWork.ChequeRepository.SetOriginalVersion(cheque, viewModel.ChequeVersion);
+
+            var settlements = _unitOfWork.ChequeSettlementRepository.GetByChequeId(cheque.Id);
+            var totalCleared = settlements
+                .Where(s => s.Status == ChequeSettlementStatus.Cleared && s.Method != ChequeSettlementMethod.Redeposit)
+                .Sum(s => s.Amount);
+            var pendingReplacement = settlements
+                .Where(s => s.Status == ChequeSettlementStatus.Pending && s.Method == ChequeSettlementMethod.ReplacementCheque)
+                .Sum(s => s.Amount);
+            var totalDue = cheque.Amount + cheque.BounceFee;
+            var remainingBalance = Math.Max(0m, totalDue - totalCleared);
+            var availableToAllocate = Math.Max(0m, remainingBalance - pendingReplacement);
+
+            var activeAccounts = _bankAccountSelectionService.GetAll();
+            var userId = _currentUser.UserId!;
+            var notes = viewModel.Notes?.Trim() ?? string.Empty;
+
+            switch (viewModel.Method)
+            {
+                case ChequeSettlementMethod.BankTransfer:
+                case ChequeSettlementMethod.Cash:
+                {
+                    if (!viewModel.PaymentDate.HasValue)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Select the payment date.");
+                    var paymentDate = viewModel.PaymentDate.Value.Date;
+                    if (cheque.ReturnedDate.HasValue && paymentDate < cheque.ReturnedDate.Value.Date)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Settlement payment date cannot be before the cheque return date.");
+                    if (!viewModel.Amount.HasValue || viewModel.Amount.Value <= 0m)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Settlement amount must be greater than zero.");
+                    var amount = viewModel.Amount.Value;
+                    if (amount > availableToAllocate)
+                        return Fail(ChequeOperationStatus.ValidationFailed,
+                            $"Settlement amount (AED {amount:N2}) exceeds the remaining allocatable balance (AED {availableToAllocate:N2}).");
+
+                    if (viewModel.Method == ChequeSettlementMethod.BankTransfer
+                        && string.IsNullOrWhiteSpace(viewModel.TransferReference))
+                    {
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Enter the bank transfer reference.");
+                    }
+
+                    if (viewModel.Method == ChequeSettlementMethod.Cash
+                        && string.IsNullOrWhiteSpace(viewModel.ReceiptNumber))
+                    {
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Enter the cash receipt number.");
+                    }
+
+                    var accountId = viewModel.TargetBankAccountId ?? cheque.BankAccountsId;
+                    if (!accountId.HasValue || !activeAccounts.Any(a => a.Id == accountId.Value))
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Select an active target account.");
+
+                    var targetAccount = _unitOfWork.BankAccountRepository.Get(accountId.Value);
+                    if (targetAccount == null || targetAccount.IsDeleted)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "The selected target account is no longer available.");
+
+                    newAttachment = SaveProof(viewModel.ProofAttachment, "cheque-settlement-proofs");
+
+                    var settlement = new ChequeSettlement
+                    {
+                        Cheque = cheque,
+                        ChequeId = cheque.Id,
+                        Payment = linkedPayment,
+                        PaymentId = linkedPayment?.Id,
+                        Method = viewModel.Method,
+                        Status = ChequeSettlementStatus.Cleared,
+                        Amount = amount,
+                        PaymentDate = paymentDate,
+                        ClearedDate = paymentDate,
+                        TargetBankAccount = targetAccount,
+                        TargetBankAccountId = targetAccount.Id,
+                        TransferReference = viewModel.Method == ChequeSettlementMethod.BankTransfer
+                            ? viewModel.TransferReference!.Trim()
+                            : string.Empty,
+                        ReceiptNumber = viewModel.Method == ChequeSettlementMethod.Cash
+                            ? viewModel.ReceiptNumber!.Trim()
+                            : string.Empty,
+                        ProofAttachment = newAttachment ?? string.Empty,
+                        Notes = notes,
+                        RequiresBankAccountTransaction = true,
+                        CreatedByUser = userId,
+                        UpdatedByUser = userId
+                    };
+                    _unitOfWork.ChequeSettlementRepository.Add(settlement);
+
+                    var balanceBefore = targetAccount.AccountValue;
+                    targetAccount.AccountValue += amount;
+                    _unitOfWork.BankAccountRepository.Edit(targetAccount);
+
+                    var isTransfer = viewModel.Method == ChequeSettlementMethod.BankTransfer;
+                    _unitOfWork.BankAccountTransactionRepository.Add(new BankAccountTransaction
+                    {
+                        BankAccount = targetAccount,
+                        BankAccountId = targetAccount.Id,
+                        TransactionType = isTransfer
+                            ? BankAccountTransactionType.ReturnedChequeTransferSettlement
+                            : BankAccountTransactionType.ReturnedChequeCashSettlement,
+                        Direction = BankAccountTransactionDirection.Credit,
+                        Amount = amount,
+                        BalanceBefore = balanceBefore,
+                        BalanceAfter = targetAccount.AccountValue,
+                        TransactionDate = paymentDate,
+                        Description = isTransfer
+                            ? $"Returned cheque {cheque.ChequeNo} settlement via bank transfer ({settlement.TransferReference})"
+                            : $"Returned cheque {cheque.ChequeNo} settlement via cash (Receipt #{settlement.ReceiptNumber})",
+                        Payment = linkedPayment,
+                        PaymentId = linkedPayment?.Id,
+                        Cheque = cheque,
+                        ChequeId = cheque.Id,
+                        ChequeSettlement = settlement,
+                        CreatedByUser = userId,
+                        UpdatedByUser = userId
+                    });
+
+                    var newTotalCleared = totalCleared + amount;
+                    if (newTotalCleared >= totalDue)
+                    {
+                        cheque.Status = ChequeStatus.Settled;
+                        _unitOfWork.ChequeRepository.Edit(cheque);
+                        if (linkedPayment != null)
+                        {
+                            linkedPayment.State = State.ClearPayment;
+                            _unitOfWork.PaymentRepository.Edit(linkedPayment);
+                        }
+                    }
+
+                    break;
+                }
+
+                case ChequeSettlementMethod.ReplacementCheque:
+                {
+                    if (!viewModel.Amount.HasValue || viewModel.Amount.Value <= 0m)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Replacement cheque amount must be greater than zero.");
+                    var amount = viewModel.Amount.Value;
+                    if (amount > availableToAllocate)
+                        return Fail(ChequeOperationStatus.ValidationFailed,
+                            $"Replacement cheque amount (AED {amount:N2}) exceeds the remaining allocatable balance (AED {availableToAllocate:N2}).");
+                    if (string.IsNullOrWhiteSpace(viewModel.ReplacementChequeNo))
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Enter the replacement cheque number.");
+                    if (string.IsNullOrWhiteSpace(viewModel.ReplacementBankName))
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Enter the replacement cheque issuing bank.");
+                    if (!viewModel.ReplacementDueDate.HasValue)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Select the replacement cheque due date.");
+                    if (cheque.BankAccountsId.HasValue && !activeAccounts.Any(a => a.Id == cheque.BankAccountsId.Value))
+                        return Fail(ChequeOperationStatus.ValidationFailed, "The cheque's Project Bank Account is not active.");
+
+                    var dueDate = viewModel.ReplacementDueDate.Value.Date;
+                    var receivedDate = viewModel.PaymentDate?.Date ?? (dueDate < DateTime.Today ? dueDate : DateTime.Today);
+                    if (receivedDate > dueDate) receivedDate = dueDate;
+                    newAttachment = SaveProof(viewModel.ProofAttachment, "cheque-settlement-proofs");
+
+                    var replacementCheque = new Cheque
+                    {
+                        ChequeNo = viewModel.ReplacementChequeNo.Trim(),
+                        BankName = viewModel.ReplacementBankName.Trim(),
+                        Amount = amount,
+                        ReceivedDate = receivedDate,
+                        DateInsideAccount = null,
+                        DateOfCollect = null,
+                        ReturnedDate = null,
+                        ReturnReason = string.Empty,
+                        BounceFee = 0m,
+                        ReturnNotes = string.Empty,
+                        DepositAttemptCount = 0,
+                        CopyAtt = newAttachment ?? string.Empty,
+                        DateOfCollectAtt = string.Empty,
+                        BankStateAtt = string.Empty,
+                        ReturnProofAtt = string.Empty,
+                        Status = ChequeStatus.Received,
+                        BankAccountsId = cheque.BankAccountsId,
+                        OriginalChequeId = cheque.Id,
+                        CreatedByUser = userId,
+                        UpdatedByUser = userId
+                    };
+                    _unitOfWork.ChequeRepository.Add(replacementCheque);
+
+                    var settlement = new ChequeSettlement
+                    {
+                        Cheque = cheque,
+                        ChequeId = cheque.Id,
+                        Payment = linkedPayment,
+                        PaymentId = linkedPayment?.Id,
+                        Method = ChequeSettlementMethod.ReplacementCheque,
+                        Status = ChequeSettlementStatus.Pending,
+                        Amount = amount,
+                        PaymentDate = dueDate,
+                        TargetBankAccountId = cheque.BankAccountsId,
+                        ReplacementCheque = replacementCheque,
+                        ProofAttachment = newAttachment ?? string.Empty,
+                        Notes = notes,
+                        RequiresBankAccountTransaction = false,
+                        CreatedByUser = userId,
+                        UpdatedByUser = userId
+                    };
+                    _unitOfWork.ChequeSettlementRepository.Add(settlement);
+                    break;
+                }
+
+                case ChequeSettlementMethod.Redeposit:
+                {
+                    if (totalCleared > 0m || pendingReplacement > 0m)
+                        return Fail(ChequeOperationStatus.ValidationFailed,
+                            "Cannot re-deposit the same cheque after partial payments or replacement cheques have been recorded.");
+                    if (!viewModel.PaymentDate.HasValue)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Select the re-deposit date.");
+                    var redepositDate = viewModel.PaymentDate.Value.Date;
+                    if (cheque.ReturnedDate.HasValue && redepositDate < cheque.ReturnedDate.Value.Date)
+                        return Fail(ChequeOperationStatus.ValidationFailed, "Re-deposit date cannot be before the cheque return date.");
+                    if (!cheque.BankAccountsId.HasValue || !activeAccounts.Any(a => a.Id == cheque.BankAccountsId.Value))
+                        return Fail(ChequeOperationStatus.ValidationFailed, "The cheque's Project Bank Account is not active.");
+                    if (cheque.BankBatch != null && cheque.BankBatch.BankAccountsId != cheque.BankAccountsId)
+                        return Fail(ChequeOperationStatus.ValidationFailed,
+                            "The cheque and submission batch reference different bank accounts.");
+
+                    newAttachment = SaveProof(viewModel.ProofAttachment, "cheque-settlement-proofs");
+
+                    cheque.Status = ChequeStatus.SentToBank;
+                    cheque.DateInsideAccount = redepositDate;
+                    cheque.DateOfCollect = null;
+                    cheque.DepositAttemptCount = Math.Max(1, cheque.DepositAttemptCount) + 1;
+                    _unitOfWork.ChequeRepository.Edit(cheque);
+
+                    if (linkedPayment != null)
+                    {
+                        linkedPayment.State = State.PendingPayment;
+                        _unitOfWork.PaymentRepository.Edit(linkedPayment);
+                    }
+
+                    var settlement = new ChequeSettlement
+                    {
+                        Cheque = cheque,
+                        ChequeId = cheque.Id,
+                        Payment = linkedPayment,
+                        PaymentId = linkedPayment?.Id,
+                        Method = ChequeSettlementMethod.Redeposit,
+                        Status = ChequeSettlementStatus.Pending,
+                        Amount = cheque.Amount,
+                        PaymentDate = redepositDate,
+                        TargetBankAccountId = cheque.BankAccountsId,
+                        DepositAttemptNumber = cheque.DepositAttemptCount,
+                        ProofAttachment = newAttachment ?? string.Empty,
+                        Notes = notes,
+                        RequiresBankAccountTransaction = false,
+                        CreatedByUser = userId,
+                        UpdatedByUser = userId
+                    };
+                    _unitOfWork.ChequeSettlementRepository.Add(settlement);
+                    break;
+                }
+
+                default:
+                    return Fail(ChequeOperationStatus.ValidationFailed, "Select a valid settlement method.");
+            }
+
+            _unitOfWork.ChequeRepository.Edit(cheque);
+            _unitOfWork.CommitChanges();
+            transaction.Commit();
+            attachmentCommitted = true;
+            return new ChequeOperationResult(ChequeOperationStatus.Succeeded);
+        }
+        catch (FileValidationException exception)
+        {
+            transaction.Rollback();
+            return new ChequeOperationResult(ChequeOperationStatus.ValidationFailed, exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            transaction.Rollback();
+            return new ChequeOperationResult(
+                ChequeOperationStatus.ConcurrencyConflict,
+                "The cheque, linked Payment, or target Bank Account changed. Nothing was saved; reload and try again.");
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            return new ChequeOperationResult(
+                ChequeOperationStatus.ValidationFailed,
+                "The settlement could not be saved. Nothing was processed.");
+        }
+        finally
+        {
+            if (!attachmentCommitted && newAttachment != null) _fileStorageService?.Delete(newAttachment);
         }
     }
 
@@ -380,6 +821,7 @@ public class ChequeManagerService : IChequeManagerService
                 cheque.DateOfCollect = null;
                 cheque.ReturnedDate = null;
                 cheque.ReturnReason = string.Empty;
+                cheque.DepositAttemptCount = Math.Max(0, cheque.DepositAttemptCount) + 1;
                 cheque.BankAccountsId = batch.BankAccountsId;
                 cheque.ChequeBankBatchId = batch.Id;
             }
@@ -513,6 +955,14 @@ public class ChequeManagerService : IChequeManagerService
             _ => null
         };
         return string.IsNullOrWhiteSpace(key) ? null : key;
+    }
+
+    public string? GetSettlementProofAttachmentStorageKey(int settlementId)
+    {
+        var settlement = _unitOfWork.ChequeSettlementRepository.GetByIdWithDetails(settlementId);
+        return settlement == null || string.IsNullOrWhiteSpace(settlement.ProofAttachment)
+            ? null
+            : settlement.ProofAttachment;
     }
 
     public string? GetBankReceiptAttachmentStorageKey(int id)
@@ -678,10 +1128,21 @@ public class ChequeManagerService : IChequeManagerService
             if (operation == ChequeWorkflowOperation.Withdraw && cheque.Status == ChequeStatus.Returned
                 && (!cheque.ReturnedDate.HasValue || operationDate < cheque.ReturnedDate.Value.Date))
                 return Fail(ChequeOperationStatus.ValidationFailed, "Clearance date cannot be before the cheque's return date.");
+            var resolvedReturnReason = ResolveReturnReason(viewModel);
             if (operation == ChequeWorkflowOperation.Return
-                && string.IsNullOrWhiteSpace(viewModel.ReturnReason))
+                && string.IsNullOrWhiteSpace(resolvedReturnReason))
                 return Fail(ChequeOperationStatus.ValidationFailed,
                     "Enter the bank's return reason or notes.");
+            if (operation == ChequeWorkflowOperation.Return && viewModel.BounceFee < 0m)
+                return Fail(ChequeOperationStatus.ValidationFailed,
+                    "Bounce fee cannot be negative.");
+            if (operation == ChequeWorkflowOperation.Withdraw && cheque.Status == ChequeStatus.Returned
+                && _unitOfWork.ChequeSettlementRepository.GetByChequeId(cheque.Id)
+                    .Any(settlement => settlement.Status != ChequeSettlementStatus.Failed))
+            {
+                return Fail(ChequeOperationStatus.ValidationFailed,
+                    "This returned cheque has settlement records; use Settle Returned Cheque instead.");
+            }
 
             var links = _unitOfWork.ChequeRepository.GetFinancialLinks(cheque.Id);
             var sourceCount = links.Payments.Count + links.DepositCount + links.RefundCount;
@@ -694,12 +1155,63 @@ public class ChequeManagerService : IChequeManagerService
 
             Models.Entities.Payment? payment = links.Payments.SingleOrDefault();
             BankAccounts? settlementAccount = null;
+            ChequeSettlement? pendingReplacementSettlement = null;
+            Cheque? originalCheque = null;
+            Models.Entities.Payment? originalPayment = null;
+            decimal existingOriginalClearedTotal = 0m;
             if (operation != ChequeWorkflowOperation.SendToBank)
             {
                 if (cheque.BankBatch != null
                     && cheque.BankBatch.BankAccountsId != cheque.BankAccountsId)
                     return Fail(ChequeOperationStatus.ValidationFailed,
                         "The cheque and submission batch reference different bank accounts. Reconcile the record before processing.");
+
+                if (payment == null && operation == ChequeWorkflowOperation.Withdraw && cheque.OriginalChequeId.HasValue)
+                {
+                    pendingReplacementSettlement = _unitOfWork.ChequeSettlementRepository.GetByReplacementChequeId(cheque.Id);
+                    if (pendingReplacementSettlement != null)
+                    {
+                        if (pendingReplacementSettlement.Status != ChequeSettlementStatus.Pending)
+                            return Fail(ChequeOperationStatus.ConcurrencyConflict,
+                                "This replacement cheque settlement is no longer pending.");
+
+                        originalCheque = _unitOfWork.ChequeRepository.Get(pendingReplacementSettlement.ChequeId);
+                        if (originalCheque == null || originalCheque.IsDeleted || originalCheque.Status != ChequeStatus.Returned)
+                            return Fail(ChequeOperationStatus.ValidationFailed,
+                                "The original returned cheque linked to this replacement cheque is unavailable.");
+
+                        var originalLinks = _unitOfWork.ChequeRepository.GetFinancialLinks(originalCheque.Id);
+                        originalPayment = pendingReplacementSettlement.PaymentId.HasValue
+                            ? _unitOfWork.PaymentRepository.Get(pendingReplacementSettlement.PaymentId.Value)
+                            : originalLinks.Payments.SingleOrDefault();
+                        if (originalPayment != null)
+                        {
+                            if (!viewModel.LinkedPaymentVersion.HasValue)
+                                return Fail(ChequeOperationStatus.ConcurrencyConflict,
+                                    "Reload the cheque before settling its linked Payment.");
+                            _unitOfWork.PaymentRepository.SetOriginalVersion(
+                                originalPayment, viewModel.LinkedPaymentVersion.Value);
+                        }
+
+                        existingOriginalClearedTotal = _unitOfWork.ChequeSettlementRepository
+                            .GetByChequeId(originalCheque.Id)
+                            .Where(s => s.Id != pendingReplacementSettlement.Id
+                                        && s.Status == ChequeSettlementStatus.Cleared
+                                        && s.Method != ChequeSettlementMethod.Redeposit)
+                            .Sum(s => s.Amount);
+
+                        var replacementAccountId = cheque.BankBatch?.BankAccountsId ?? cheque.BankAccountsId!.Value;
+                        settlementAccount = _unitOfWork.BankAccountRepository.Get(replacementAccountId);
+                        if (settlementAccount == null || settlementAccount.IsDeleted)
+                            return Fail(ChequeOperationStatus.ValidationFailed,
+                                "The submission Bank Account is no longer available.");
+                        if (!viewModel.BankAccountVersion.HasValue)
+                            return Fail(ChequeOperationStatus.ConcurrencyConflict,
+                                "Reload the cheque before crediting its Bank Account.");
+                        _unitOfWork.BankAccountRepository.SetOriginalVersion(
+                            settlementAccount, viewModel.BankAccountVersion.Value);
+                    }
+                }
 
                 if (payment != null)
                 {
@@ -761,11 +1273,66 @@ public class ChequeManagerService : IChequeManagerService
                     cheque.Status = ChequeStatus.SentToBank;
                     cheque.DateInsideAccount = operationDate;
                     cheque.BankAccountsId = viewModel.BankAccountId;
+                    cheque.DepositAttemptCount = Math.Max(0, cheque.DepositAttemptCount) + 1;
                     break;
                 case ChequeWorkflowOperation.Withdraw:
                     cheque.Status = ChequeStatus.Withdrawn;
                     cheque.DateOfCollect = operationDate;
-                    if (payment != null)
+                    foreach (var redeposit in (cheque.Settlements ?? [])
+                                 .Where(s => !s.IsDeleted
+                                             && s.Method == ChequeSettlementMethod.Redeposit
+                                             && s.Status == ChequeSettlementStatus.Pending))
+                    {
+                        redeposit.Status = ChequeSettlementStatus.Cleared;
+                        redeposit.ClearedDate = operationDate;
+                        _unitOfWork.ChequeSettlementRepository.Edit(redeposit);
+                    }
+                    if (pendingReplacementSettlement != null)
+                    {
+                        var balanceBefore = settlementAccount!.AccountValue;
+                        settlementAccount.AccountValue += cheque.Amount;
+                        _unitOfWork.BankAccountRepository.Edit(settlementAccount);
+
+                        pendingReplacementSettlement.Status = ChequeSettlementStatus.Cleared;
+                        pendingReplacementSettlement.ClearedDate = operationDate;
+                        pendingReplacementSettlement.TargetBankAccountId = settlementAccount.Id;
+                        pendingReplacementSettlement.Amount = cheque.Amount;
+                        pendingReplacementSettlement.RequiresBankAccountTransaction = true;
+                        _unitOfWork.ChequeSettlementRepository.Edit(pendingReplacementSettlement);
+
+                        _unitOfWork.BankAccountTransactionRepository.Add(
+                            new BankAccountTransaction
+                            {
+                                BankAccount = settlementAccount,
+                                BankAccountId = settlementAccount.Id,
+                                TransactionType = BankAccountTransactionType.ReplacementChequeClearance,
+                                Direction = BankAccountTransactionDirection.Credit,
+                                Amount = cheque.Amount,
+                                BalanceBefore = balanceBefore,
+                                BalanceAfter = settlementAccount.AccountValue,
+                                TransactionDate = operationDate,
+                                Description = $"Replacement cheque {cheque.ChequeNo} clearance for cheque #{originalCheque!.ChequeNo}",
+                                PaymentId = originalPayment?.Id,
+                                Cheque = cheque,
+                                ChequeId = cheque.Id,
+                                ChequeSettlement = pendingReplacementSettlement,
+                                CreatedByUser = _currentUser.UserId!,
+                                UpdatedByUser = _currentUser.UserId!
+                            });
+
+                        if (existingOriginalClearedTotal + pendingReplacementSettlement.Amount
+                            >= originalCheque.Amount + originalCheque.BounceFee)
+                        {
+                            originalCheque.Status = ChequeStatus.Settled;
+                            _unitOfWork.ChequeRepository.Edit(originalCheque);
+                            if (originalPayment != null)
+                            {
+                                originalPayment.State = State.ClearPayment;
+                                _unitOfWork.PaymentRepository.Edit(originalPayment);
+                            }
+                        }
+                    }
+                    else if (payment != null)
                     {
                         payment.State = State.ClearPayment;
                         _unitOfWork.PaymentRepository.Edit(payment);
@@ -809,7 +1376,26 @@ public class ChequeManagerService : IChequeManagerService
                 case ChequeWorkflowOperation.Return:
                     cheque.Status = ChequeStatus.Returned;
                     cheque.ReturnedDate = operationDate;
-                    cheque.ReturnReason = viewModel.ReturnReason.Trim();
+                    cheque.ReturnReason = resolvedReturnReason;
+                    cheque.BounceFee = viewModel.BounceFee;
+                    cheque.ReturnNotes = viewModel.ReturnNotes?.Trim() ?? string.Empty;
+                    foreach (var redeposit in (cheque.Settlements ?? [])
+                                 .Where(s => !s.IsDeleted
+                                             && s.Method == ChequeSettlementMethod.Redeposit
+                                             && s.Status == ChequeSettlementStatus.Pending))
+                    {
+                        redeposit.Status = ChequeSettlementStatus.Failed;
+                        _unitOfWork.ChequeSettlementRepository.Edit(redeposit);
+                    }
+                    if (cheque.OriginalChequeId.HasValue)
+                    {
+                        var replacementSettlement = _unitOfWork.ChequeSettlementRepository.GetByReplacementChequeId(cheque.Id);
+                        if (replacementSettlement != null && replacementSettlement.Status == ChequeSettlementStatus.Pending)
+                        {
+                            replacementSettlement.Status = ChequeSettlementStatus.Failed;
+                            _unitOfWork.ChequeSettlementRepository.Edit(replacementSettlement);
+                        }
+                    }
                     if (payment != null)
                     {
                         payment.State = State.BouncePayment;
@@ -879,11 +1465,25 @@ public class ChequeManagerService : IChequeManagerService
         _ => throw new ArgumentOutOfRangeException(nameof(operation))
     };
 
+    private static string ResolveReturnReason(ChequeWorkflowViewModel viewModel)
+    {
+        if (!string.IsNullOrWhiteSpace(viewModel.ReturnReasonCategory))
+        {
+            var category = viewModel.ReturnReasonCategory.Trim();
+            if (string.Equals(category, ChequeReturnReasons.Other, StringComparison.OrdinalIgnoreCase))
+                return viewModel.ReturnReason?.Trim() ?? string.Empty;
+            return category;
+        }
+
+        return viewModel.ReturnReason?.Trim() ?? string.Empty;
+    }
+
     private static string StatusLabel(ChequeStatus status) => status switch
     {
         ChequeStatus.SentToBank => "sent to bank",
         ChequeStatus.Withdrawn => "withdrawn",
         ChequeStatus.Returned => "returned",
+        ChequeStatus.Settled => "settled",
         _ => "received"
     };
 }

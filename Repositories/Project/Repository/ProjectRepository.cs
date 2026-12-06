@@ -32,7 +32,7 @@ using Project = HossamFullAuth.Models.Entities.Project;
 
         public IEnumerable<Project> GetAllProjectHavingEmptyUnits()
         {
-            return entities.Include(d => d.Owner).Include(u => u.Units)
+            return entities.Include(d => d.Owner).Include(p => p.ProjectOwners).ThenInclude(po => po.Owner).Include(u => u.Units)
                 .Where(p => !p.IsDeleted && p.Units.Any(u => !u.IsDeleted && u.State == Models.Enums.UnitState.Vacant))
                 .ToList();
         }

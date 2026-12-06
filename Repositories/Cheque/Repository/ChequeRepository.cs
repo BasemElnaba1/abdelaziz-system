@@ -44,13 +44,27 @@ using PaymentEntity = HossamFullAuth.Models.Entities.Payment;
         {
             return entities.Include(cheque => cheque.BankAccounts)
                 .Include(cheque => cheque.BankBatch)
+                .Include(cheque => cheque.OriginalCheque)
+                .Include(cheque => cheque.ReplacementCheques.Where(r => !r.IsDeleted))
+                .Include(cheque => cheque.Settlements.Where(s => !s.IsDeleted))
+                    .ThenInclude(settlement => settlement.TargetBankAccount)
+                .Include(cheque => cheque.Settlements.Where(s => !s.IsDeleted))
+                    .ThenInclude(settlement => settlement.ReplacementCheque)
+                .AsSplitQuery()
                 .SingleOrDefault(cheque => cheque.Id == chequeId);
         }
 
         public IReadOnlyList<Cheque> GetAllWithBankAccount() => entities.AsNoTracking()
             .Include(cheque => cheque.BankAccounts)
             .Include(cheque => cheque.BankBatch)
+            .Include(cheque => cheque.OriginalCheque)
+            .Include(cheque => cheque.ReplacementCheques.Where(r => !r.IsDeleted))
+            .Include(cheque => cheque.Settlements.Where(s => !s.IsDeleted))
+                .ThenInclude(settlement => settlement.TargetBankAccount)
+            .Include(cheque => cheque.Settlements.Where(s => !s.IsDeleted))
+                .ThenInclude(settlement => settlement.ReplacementCheque)
             .Where(cheque => !cheque.IsDeleted)
+            .AsSplitQuery()
             .ToList();
 
         public IReadOnlyList<Cheque> GetTrackedForBankBatch(IReadOnlyCollection<int> chequeIds) => entities
@@ -60,9 +74,41 @@ using PaymentEntity = HossamFullAuth.Models.Entities.Payment;
         public IReadOnlyDictionary<int, IReadOnlyList<ViewModels.Cheque.ChequeRelatedRecordRow>> GetRelatedRecordsForCheques(IReadOnlyCollection<int> chequeIds)
         {
             if (chequeIds.Count == 0) return new Dictionary<int, IReadOnlyList<ViewModels.Cheque.ChequeRelatedRecordRow>>();
+
+            var distinctIds = chequeIds.Distinct().ToArray();
+            var lineage = entities.AsNoTracking()
+                .Where(c => !c.IsDeleted && (distinctIds.Contains(c.Id) || c.OriginalChequeId.HasValue))
+                .Select(c => new { c.Id, c.OriginalChequeId })
+                .ToDictionary(c => c.Id, c => c.OriginalChequeId);
+
+            var rootByChequeId = new Dictionary<int, int>();
+            var lookupChequeIds = new HashSet<int>(distinctIds);
+            foreach (var chequeId in distinctIds)
+            {
+                var current = chequeId;
+                var visited = new HashSet<int>();
+                while (lineage.TryGetValue(current, out var parentId) && parentId.HasValue && visited.Add(current))
+                {
+                    current = parentId.Value;
+                }
+                if (current != chequeId)
+                {
+                    rootByChequeId[chequeId] = current;
+                    lookupChequeIds.Add(current);
+                }
+            }
+
+            var lookupArray = lookupChequeIds.ToArray();
+            var replacementDueDates = rootByChequeId.Count == 0
+                ? new Dictionary<int, DateTime>()
+                : _context.Set<Models.Entities.ChequeSettlement>().AsNoTracking()
+                    .Where(s => !s.IsDeleted && s.ReplacementChequeId.HasValue && distinctIds.Contains(s.ReplacementChequeId.Value))
+                    .Select(s => new { ReplacementChequeId = s.ReplacementChequeId!.Value, s.PaymentDate })
+                    .ToDictionary(s => s.ReplacementChequeId, s => s.PaymentDate);
+
             var payments = _context.Set<PaymentEntity>().AsNoTracking()
                 .Where(payment => !payment.IsDeleted && !payment.Contract.IsDeleted
-                    && payment.ChqeueId.HasValue && chequeIds.Contains(payment.ChqeueId.Value))
+                    && payment.ChqeueId.HasValue && lookupArray.Contains(payment.ChqeueId.Value))
                 .Select(payment => new
                 {
                     ChequeId = payment.ChqeueId!.Value,
@@ -73,7 +119,7 @@ using PaymentEntity = HossamFullAuth.Models.Entities.Payment;
                 }).ToList();
             var deposits = _context.Set<ContractEntity>().AsNoTracking()
                 .Where(contract => !contract.IsDeleted && contract.Deposit.ChequeId.HasValue
-                    && chequeIds.Contains(contract.Deposit.ChequeId.Value))
+                    && lookupArray.Contains(contract.Deposit.ChequeId.Value))
                 .Select(contract => new
                 {
                     ChequeId = contract.Deposit.ChequeId!.Value,
@@ -81,46 +127,40 @@ using PaymentEntity = HossamFullAuth.Models.Entities.Payment;
                         contract.TenantId, contract.Tenant.FirstName + " " + contract.Tenant.LastName,
                         contract.Unit.Project.Name, contract.Unit.Name, null)
                 }).ToList();
-            return payments.Concat(deposits.Where(deposit => !payments.Any(payment =>
+
+            var directByCheque = payments.Concat(deposits.Where(deposit => !payments.Any(payment =>
                     payment.ChequeId == deposit.ChequeId && payment.Record.ContractId == deposit.Record.ContractId)))
-                .GroupBy(item => item.ChequeId).ToDictionary(group => group.Key,
+                .GroupBy(item => item.ChequeId)
+                .ToDictionary(group => group.Key,
                     group => (IReadOnlyList<ViewModels.Cheque.ChequeRelatedRecordRow>)group.Select(item => item.Record).ToList());
+
+            var result = new Dictionary<int, IReadOnlyList<ViewModels.Cheque.ChequeRelatedRecordRow>>();
+            foreach (var chequeId in distinctIds)
+            {
+                if (directByCheque.TryGetValue(chequeId, out var directRecords))
+                {
+                    result[chequeId] = directRecords;
+                    continue;
+                }
+
+                if (rootByChequeId.TryGetValue(chequeId, out var rootId)
+                    && directByCheque.TryGetValue(rootId, out var inheritedRecords))
+                {
+                    var dueDate = replacementDueDates.TryGetValue(chequeId, out var replacementDate)
+                        ? (DateTime?)replacementDate
+                        : null;
+                    result[chequeId] = inheritedRecords
+                        .Select(record => record with { DueDate = dueDate ?? record.DueDate })
+                        .ToList();
+                }
+            }
+
+            return result;
         }
 
         public IReadOnlyList<ViewModels.Cheque.ChequeRelatedRecordRow> GetRelatedRecords(int chequeId)
         {
-            var paymentRecords = _context.Set<PaymentEntity>().AsNoTracking()
-                .Where(payment => !payment.IsDeleted
-                                  && payment.ChqeueId == chequeId
-                                  && !payment.Contract.IsDeleted)
-                .Select(payment => new ViewModels.Cheque.ChequeRelatedRecordRow(
-                    payment.Id,
-                    payment.ContractId,
-                    payment.Contract.InvoiceNo,
-                    payment.Contract.TenantId,
-                    payment.Contract.Tenant.FirstName + " " + payment.Contract.Tenant.LastName,
-                    payment.Contract.Unit.Project.Name,
-                    payment.Contract.Unit.Name,
-                    payment.Date))
-                .ToList();
-
-            var paymentContractIds = paymentRecords.Select(item => item.ContractId).ToList();
-            var depositRecords = _context.Set<ContractEntity>().AsNoTracking()
-                .Where(contract => !contract.IsDeleted
-                                   && contract.Deposit.ChequeId == chequeId
-                                   && !paymentContractIds.Contains(contract.Id))
-                .Select(contract => new ViewModels.Cheque.ChequeRelatedRecordRow(
-                    null,
-                    contract.Id,
-                    contract.InvoiceNo,
-                    contract.TenantId,
-                    contract.Tenant.FirstName + " " + contract.Tenant.LastName,
-                    contract.Unit.Project.Name,
-                    contract.Unit.Name,
-                    null))
-                .ToList();
-
-            return paymentRecords.Concat(depositRecords).ToList();
+            return GetRelatedRecordsForCheques([chequeId]).GetValueOrDefault(chequeId) ?? [];
         }
 
         public ChequeFinancialLinks GetFinancialLinks(int chequeId)
