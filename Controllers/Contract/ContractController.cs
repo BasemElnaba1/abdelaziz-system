@@ -830,7 +830,8 @@ namespace HossamFullAuth .Controllers.Contract
             Request.Form["item.Chqeue.BankName"].ToArray(),
             Request.Form["item.Chqeue.ChequeNo"].ToArray(),
             Request.Form["existingPayment.Id"].ToArray(),
-            Request.Form["existingPayment.Version"].ToArray());
+            Request.Form["existingPayment.Version"].ToArray(),
+            Request.Form["item.TypeOfPayment"].ToArray());
 
         private void AddOperationErrors(ContractOperationResult result)
         {

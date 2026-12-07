@@ -13,20 +13,35 @@ public static class ContractPaymentScheduleMapping
         int paymentId,
         DateTime paymentDate,
         decimal paymentAmount,
-        State paymentState) => new()
+        State paymentState)
     {
-        ScheduledChequeBankName = contract.TypeOfPayment == TypeOfPayment.Cheque ? schedule.BankNames.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
-        ScheduledChequeNumber = contract.TypeOfPayment == TypeOfPayment.Cheque ? schedule.ChequeNumbers.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
-        Id = paymentId,
-        Amount = paymentAmount,
-        ContractId = contract.Id,
-        Date = paymentDate,
-        ObligationPeriodStart = paymentDate.Date,
-        ObligationPeriodEnd = paymentDate.Date,
-        State = paymentState,
-        Type = schedule.Types[index] == "0"
-            ? PaymentType.VatPayment
-            : PaymentType.RentPayment,
-        TypeOfPayment = contract.TypeOfPayment
-    };
+        var method = ResolvePaymentMethod(schedule.PaymentMethods?.ElementAtOrDefault(index), contract.TypeOfPayment);
+        return new()
+        {
+            ScheduledChequeBankName = method == TypeOfPayment.Cheque ? schedule.BankNames.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
+            ScheduledChequeNumber = method == TypeOfPayment.Cheque ? schedule.ChequeNumbers.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
+            Id = paymentId,
+            Amount = paymentAmount,
+            ContractId = contract.Id,
+            Date = paymentDate,
+            ObligationPeriodStart = paymentDate.Date,
+            ObligationPeriodEnd = paymentDate.Date,
+            State = paymentState,
+            Type = schedule.Types[index] == "0"
+                ? PaymentType.VatPayment
+                : PaymentType.RentPayment,
+            TypeOfPayment = method
+        };
+    }
+
+    private static TypeOfPayment ResolvePaymentMethod(string? raw, TypeOfPayment fallback)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return fallback;
+        if (int.TryParse(raw.Trim(), out var numeric) && Enum.IsDefined(typeof(TypeOfPayment), numeric))
+            return (TypeOfPayment)numeric;
+        if (Enum.TryParse<TypeOfPayment>(raw.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(typeof(TypeOfPayment), parsed))
+            return parsed;
+        return fallback;
+    }
 }

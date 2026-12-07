@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Repositories;
+using HossamFullAuth.Repositories;
 using HossamFullAuth.Repositories.Interfaces;
 using HossamFullAuth.ViewModels.Payment;
 using System;
@@ -121,15 +121,30 @@ namespace HossamFullAuth.Services.Payment
 
         public async Task<ViewPaymentViewModel?> GetPayablePaymentAsync(
             int id,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            bool allowChequeSwitch = false)
         {
             var payment = GetPaymnetIncludeAll(id);
-            if (!IsUnrecordedPending(payment)) return null;
+            if (payment == null) return null;
+            var isUnrecorded = IsUnrecordedPending(payment);
+            var isSwitchableCheque = allowChequeSwitch && IsSwitchableUnpaidCheque(payment);
+            if (!isUnrecorded && !isSwitchableCheque) return null;
+
             var evaluations = await FinancialEvaluator.EvaluateManyAsync([id], cancellationToken);
-            if (!evaluations.TryGetValue(id, out var evaluation)
-                || evaluation.Status != FinancialCollectionStatus.Outstanding)
-                return null;
+            if (!evaluations.TryGetValue(id, out var evaluation)) return null;
+            if (isUnrecorded && evaluation.Status != FinancialCollectionStatus.Outstanding) return null;
+            if (isSwitchableCheque && evaluation.Status != FinancialCollectionStatus.AwaitingChequeClearance) return null;
+
             ApplyPresentation(payment, evaluation, DateTime.Today);
+            payment.OriginalTypeOfPayment = payment.TypeOfPayment;
+            payment.AllowMethodChange = true;
+            if (isSwitchableCheque)
+            {
+                payment.ReplacedChequeNumber = !string.IsNullOrWhiteSpace(payment.Chqeue?.ChequeNo)
+                    ? payment.Chqeue.ChequeNo
+                    : payment.ScheduledChequeNumber;
+                payment.TypeOfPayment = TypeOfPayment.Cash;
+            }
             return payment;
         }
 
@@ -214,7 +229,9 @@ namespace HossamFullAuth.Services.Payment
         public bool PreparePaymentForRetry(ViewPaymentViewModel payment)
         {
             var scheduled = GetPaymnetIncludeAll(payment.Id);
-            if (!IsUnrecordedPending(scheduled))
+            var isUnrecorded = IsUnrecordedPending(scheduled);
+            var isSwitchableCheque = payment.AllowMethodChange && IsSwitchableUnpaidCheque(scheduled);
+            if (!isUnrecorded && !isSwitchableCheque)
             {
                 return false;
             }
@@ -225,8 +242,26 @@ namespace HossamFullAuth.Services.Payment
             payment.Date = scheduled.Date;
             payment.State = scheduled.State;
             payment.Type = scheduled.Type;
+            payment.OriginalTypeOfPayment = scheduled.TypeOfPayment;
+            if (isSwitchableCheque)
+            {
+                payment.ChqeueId = scheduled.ChqeueId;
+                payment.Chqeue = scheduled.Chqeue;
+                payment.ReplacedChequeNumber = !string.IsNullOrWhiteSpace(scheduled.Chqeue?.ChequeNo)
+                    ? scheduled.Chqeue.ChequeNo
+                    : scheduled.ScheduledChequeNumber;
+            }
             return true;
         }
+
+        private static bool IsSwitchableUnpaidCheque(ViewPaymentViewModel? payment) =>
+            payment?.State == State.PendingPayment
+            && payment.TypeOfPayment == TypeOfPayment.Cheque
+            && payment.Chqeue != null
+            && payment.Chqeue.Status == ChequeStatus.Received
+            && !payment.Chqeue.ChequeBankBatchId.HasValue
+            && payment.CashId == null
+            && payment.TransferId == null;
 
         private static bool IsUnrecordedPending(ViewPaymentViewModel? payment) =>
             payment?.State == State.PendingPayment

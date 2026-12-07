@@ -147,7 +147,7 @@ public sealed class PaymentRecordingService(
         };
         var validation = Validate(submitted, payment);
         if (validation != null) return validation;
-        var postingValidation = ResolveRequiredPostingAccount(payment, out var postingAccount);
+        var postingValidation = ResolveRequiredPostingAccount(payment, payment.TypeOfPayment, out var postingAccount);
         if (postingValidation != null) return postingValidation;
         ApplyPayment(submitted, payment, postingAccount, []);
         return PaymentOperationResult.Success(payment.ContractId);
@@ -167,7 +167,7 @@ public sealed class PaymentRecordingService(
                 return validation;
             }
 
-            var postingValidation = ResolveRequiredPostingAccount(scheduled!, out var postingAccount);
+            var postingValidation = ResolveRequiredPostingAccount(scheduled!, payment.TypeOfPayment, out var postingAccount);
             if (postingValidation != null)
             {
                 transaction.Rollback();
@@ -293,11 +293,15 @@ public sealed class PaymentRecordingService(
             return PaymentOperationResult.Failure(string.Empty,
                 "Only an unrecorded pending payment can be recorded.");
 
-        if (HasMethodRecord(scheduled))
+        var isSwitchingUnpaidCheque = submitted.AllowMethodChange
+            && IsSwitchableUnpaidCheque(scheduled)
+            && submitted.TypeOfPayment != TypeOfPayment.Cheque;
+
+        if (HasMethodRecord(scheduled) && !isSwitchingUnpaidCheque)
             return PaymentOperationResult.Failure(string.Empty,
                 "This payment already has payment method details and cannot be recorded again.");
 
-        if (submitted.TypeOfPayment != scheduled.TypeOfPayment)
+        if (submitted.TypeOfPayment != scheduled.TypeOfPayment && !submitted.AllowMethodChange)
             return PaymentOperationResult.Failure(nameof(submitted.TypeOfPayment),
                 "The recorded payment method must match the scheduled payment method.");
 
@@ -332,6 +336,16 @@ public sealed class PaymentRecordingService(
         return null;
     }
 
+    private static bool IsSwitchableUnpaidCheque(Models.Entities.Payment payment) =>
+        payment.State == State.PendingPayment
+        && payment.TypeOfPayment == TypeOfPayment.Cheque
+        && payment.Chqeue != null
+        && !payment.Chqeue.IsDeleted
+        && payment.Chqeue.Status == ChequeStatus.Received
+        && !payment.Chqeue.ChequeBankBatchId.HasValue
+        && !payment.CashId.HasValue
+        && !payment.TransferId.HasValue;
+
     private static bool HasMethodRecord(Models.Entities.Payment payment) =>
         payment.CashId.HasValue
         || payment.TransferId.HasValue
@@ -347,7 +361,55 @@ public sealed class PaymentRecordingService(
         ICollection<string> savedFiles)
     {
         var userId = currentUser.UserId ?? string.Empty;
-        current.Notes = submitted.Notes ?? string.Empty;
+        var notes = (submitted.Notes ?? string.Empty).Trim();
+
+        if (submitted.AllowMethodChange && submitted.TypeOfPayment != current.TypeOfPayment)
+        {
+            var originalMethod = current.TypeOfPayment;
+            var chequeNo = !string.IsNullOrWhiteSpace(current.Chqeue?.ChequeNo)
+                ? current.Chqeue.ChequeNo.Trim()
+                : (current.ScheduledChequeNumber ?? string.Empty).Trim();
+            var bankName = !string.IsNullOrWhiteSpace(current.Chqeue?.BankName)
+                ? current.Chqeue.BankName.Trim()
+                : (current.ScheduledChequeBankName ?? string.Empty).Trim();
+
+            if (current.Chqeue != null && !current.Chqeue.IsDeleted && current.Chqeue.Status == ChequeStatus.Received)
+            {
+                current.Chqeue.IsDeleted = true;
+                current.Chqeue.UpdatedByUser = userId;
+                current.Chqeue.UpdatedDate = DateTime.Now;
+                unitOfWork.ChequeRepository.Edit(current.Chqeue);
+                current.ChqeueId = null;
+                current.Chqeue = null!;
+            }
+
+            if (submitted.TypeOfPayment != TypeOfPayment.Cheque)
+            {
+                current.ScheduledChequeBankName = string.Empty;
+                current.ScheduledChequeNumber = string.Empty;
+            }
+
+            current.TypeOfPayment = submitted.TypeOfPayment;
+
+            var originalLabel = ViewModels.UI.FinancialUiPresentation.PaymentMethod(originalMethod);
+            var newLabel = ViewModels.UI.FinancialUiPresentation.PaymentMethod(submitted.TypeOfPayment);
+            string auditNote;
+            if (originalMethod == TypeOfPayment.Cheque)
+            {
+                var chequeRef = !string.IsNullOrWhiteSpace(chequeNo)
+                    ? $"Cheque #{chequeNo}" + (!string.IsNullOrWhiteSpace(bankName) ? $" ({bankName})" : string.Empty)
+                    : "Scheduled cheque";
+                auditNote = $"[Payment method changed from {originalLabel} to {newLabel} on {DateTime.Today:dd MMM yyyy} — {chequeRef} returned to tenant]";
+            }
+            else
+            {
+                auditNote = $"[Payment method changed from {originalLabel} to {newLabel} on {DateTime.Today:dd MMM yyyy}]";
+            }
+
+            notes = string.IsNullOrWhiteSpace(notes) ? auditNote : $"{notes}\n{auditNote}";
+        }
+
+        current.Notes = notes;
         switch (current.TypeOfPayment)
         {
             case TypeOfPayment.Cash:
@@ -420,11 +482,12 @@ public sealed class PaymentRecordingService(
 
     private PaymentOperationResult? ResolveRequiredPostingAccount(
         Models.Entities.Payment payment,
+        TypeOfPayment targetMethod,
         out BankAccounts? postingAccount)
     {
         postingAccount = null;
         if (payment.Type != PaymentType.RentPayment
-            && payment.TypeOfPayment != TypeOfPayment.Cheque)
+            && targetMethod != TypeOfPayment.Cheque)
             return null;
 
         postingAccount = _propertyBankAccountResolver.ResolveForPayment(payment);

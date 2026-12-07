@@ -277,9 +277,9 @@ namespace HossamFullAuth .Controllers.Payment
 
         [HttpGet]
         [Authorize(Roles = RoleName.All)]
-        public async Task<ActionResult> Pay(int id, CancellationToken cancellationToken)
+        public async Task<ActionResult> Pay(int id, bool switchMethod = false, CancellationToken cancellationToken = default)
         {
-            var payment = await _paymentManagerService.GetPayablePaymentAsync(id, cancellationToken);
+            var payment = await _paymentManagerService.GetPayablePaymentAsync(id, cancellationToken, allowChequeSwitch: switchMethod);
             return payment == null ? NotFound() : View(payment);
         }
         

@@ -45,6 +45,9 @@ namespace HossamFullAuth.ViewModels.Payment
         public DateTime? FinancialCollectionDate { get; set; }
         [Display(Name = "Type Of Payment")]
         public TypeOfPayment TypeOfPayment { get; set; }
+        public bool AllowMethodChange { get; set; }
+        public TypeOfPayment? OriginalTypeOfPayment { get; set; }
+        public string? ReplacedChequeNumber { get; set; }
         //
         [Display(Name = "Type")]
         public PaymentType Type { get; set; }

@@ -145,8 +145,11 @@
             var chequeInput = row.querySelector('[name="item.Chqeue.ChequeNo"]');
             var dateInput = row.querySelector('[name="item.Date"]');
             var amountInput = row.querySelector('[name="item.Amount"]');
+            var rowMethodSelect = row.querySelector('[name="item.TypeOfPayment"]');
 
-            var rowUsesCheque = isChequeMethod || (chequeInput && !chequeInput.disabled);
+            var rowUsesCheque = rowMethodSelect
+                ? rowMethodSelect.value === '0'
+                : (isChequeMethod || (chequeInput && !chequeInput.disabled && !chequeInput.readOnly));
             if (!rowUsesCheque) return;
 
             chequeRows.push({

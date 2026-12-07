@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.ViewModels.Contract;
+using HossamFullAuth.ViewModels.Contract;
 using HossamFullAuth.ViewModels.Deposit;
 using HossamFullAuth.ViewModels.Payment;
 using HossamFullAuth.ViewModels.Project;
@@ -52,7 +52,8 @@ namespace HossamFullAuth.Services.Payment
             CancellationToken cancellationToken = default);
         Task<ViewPaymentViewModel?> GetPayablePaymentAsync(
             int id,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            bool allowChequeSwitch = false);
         Task<ViewContractViewModel?> GetContractPageAsync(
             int id,
             DateTime asOfDate,
