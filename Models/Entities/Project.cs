@@ -35,11 +35,13 @@ namespace HossamFullAuth.Models.Entities
         //_______________
         public ICollection<Unit> Units { get; set; }
         public ICollection<ProjectOwner> ProjectOwners { get; set; }
+        public ICollection<PropertyBankAccount> PropertyBankAccounts { get; set; }
         public Project()
         {
             // ReSharper disable once VirtualMemberCallInConstructor
             Units = new HashSet<Unit>();
             ProjectOwners = new HashSet<ProjectOwner>();
+            PropertyBankAccounts = new HashSet<PropertyBankAccount>();
         }
 
     }

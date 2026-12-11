@@ -108,6 +108,7 @@ using UnitHistory = HossamFullAuth.Models.Entities.UnitHistory;
         ICaseContractRepository CaseContractRepository { get; }
 
         IApplicationLogRepository ApplicationLogRepository { get; }
+        Microsoft.EntityFrameworkCore.DbContext Context { get; }
 
         int CommitChanges();
         Task<IDbContextTransaction> BeginTransactionAsync(IsolationLevel isolationLevel);

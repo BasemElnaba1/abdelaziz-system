@@ -961,20 +961,48 @@ public sealed class BankAccountLedgerTests
             var owner = TestDataBuilder.Owner(TestDataBuilder.AuditUserId, "Ledger Payment Owner");
             database.Context.Owners.Add(owner);
             await database.Context.SaveChangesAsync();
+            var isCash = method == TypeOfPayment.Cash;
             var account = TestDataBuilder.Audit(new BankAccounts
             {
-                AccountName = "Ledger Collection Account",
+                AccountName = isCash ? "Ledger Cash Box" : "Ledger Collection Account",
+                AccountType = isCash ? PropertyAccountType.Cash : PropertyAccountType.Bank,
                 AccountValue = InitialBalance,
             });
             database.Context.BankAccounts.Add(account);
+
+            BankAccounts? primaryBank = null;
+            if (isCash)
+            {
+                primaryBank = TestDataBuilder.Audit(new BankAccounts
+                {
+                    AccountName = "Ledger Primary Bank",
+                    AccountType = PropertyAccountType.Bank,
+                    AccountValue = InitialBalance,
+                });
+                database.Context.BankAccounts.Add(primaryBank);
+            }
             await database.Context.SaveChangesAsync();
             var project = TestDataBuilder.Project("Ledger Payment Project");
             project.OwnerId = owner.Id;
-            project.BankAccountsId = account.Id;
+            project.BankAccountsId = isCash ? primaryBank!.Id : account.Id;
             var tenant = TestDataBuilder.Tenant("ledger");
             var deposit = TestDataBuilder.Deposit();
             database.Context.AddRange(project, tenant, deposit);
             await database.Context.SaveChangesAsync();
+            if (isCash)
+            {
+                database.Context.PropertyBankAccounts.Add(TestDataBuilder.Audit(new PropertyBankAccount
+                {
+                    ProjectId = project.Id,
+                    BankAccountId = account.Id,
+                    AccountName = account.AccountName,
+                    AccountType = PropertyAccountType.Cash,
+                    RoutingRole = RoutingRole.CashCollection,
+                    IsDefault = true,
+                    IsActive = true
+                }));
+                await database.Context.SaveChangesAsync();
+            }
             var unit = TestDataBuilder.Unit(project.Id, "LED-1", UnitState.Occupied);
             database.Context.Units.Add(unit);
             await database.Context.SaveChangesAsync();

@@ -81,15 +81,27 @@ namespace HossamFullAuth.ViewModels.Project
         [ValidateNever]
         public decimal RemainingOwnershipPercentage { get; set; }
         //
-        [Display(Name = "Bank Account")]
-        [Required(ErrorMessage = "Select a bank account.")]
+        [Display(Name = "Primary Bank Account")]
+        [Required(ErrorMessage = "Select a primary bank account.")]
         public int? BankAccountId { get; set; }
+        //
+        [Display(Name = "Cash Collection Account (Cash Box)")]
+        public int? CashCollectionAccountId { get; set; }
         //
         [Display(Name = "Bank Account")]
         public ViewAccountViewModel? BankAccount { get; set; }
         //
         [ValidateNever]
         public IReadOnlyList<ViewAccountViewModel> BankAccountOptions { get; set; } = [];
+
+        [ValidateNever]
+        public IReadOnlyList<ViewAccountViewModel> BankOnlyAccountOptions { get; set; } = [];
+
+        [ValidateNever]
+        public IReadOnlyList<ViewAccountViewModel> CashAccountOptions { get; set; } = [];
+
+        [ValidateNever]
+        public List<int> AdditionalBankAccountIds { get; set; } = [];
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

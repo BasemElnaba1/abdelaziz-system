@@ -1,0 +1,301 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Payment
+@model InstallmentDetailsViewModel
+@{
+    ViewData["Title"] = $"Installment #{Model.Installment.InstallmentNumber}";
+    ViewData["HideTopNavbar"] = true;
+    var badgeClass = Model.Installment.Status switch
+    {
+        ScheduledInstallmentStatus.Paid => "badge-green",
+        ScheduledInstallmentStatus.PartiallyPaid => "badge-amber",
+        _ => "badge-gray"
+    };
+}
+@await Html.PartialAsync("~/Views/Payment/Components/_PaymentPageHeader.cshtml")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <nav class="mb-6 flex items-center gap-2 text-sm text-slate-500">
+            <a asp-action="Index" class="hover:text-navy-900">Collections</a><span>/</span>
+            <a asp-action="Contract" asp-route-id="@Model.Installment.ContractId" class="hover:text-navy-900">@Model.ContractReference</a><span>/</span>
+            <span class="font-medium text-slate-700">Installment #@Model.Installment.InstallmentNumber</span>
+        </nav>
+
+        @if (TempData["CollectionsError"] is string err)
+        {
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">@err</div>
+        }
+        @if (TempData["CollectionsSuccess"] is string ok)
+        {
+            <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">@ok</div>
+        }
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Installment Amount</span><p class="mt-2 text-2xl font-bold text-navy-900">AED @Model.Installment.Amount.ToString("N2")</p></article>
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Paid Amount</span><p class="mt-2 text-2xl font-bold text-emerald-700">AED @Model.Installment.PaidAmount.ToString("N2")</p></article>
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Remaining Balance</span><p class="mt-2 text-2xl font-bold text-navy-900">AED @Model.Installment.RemainingBalance.ToString("N2")</p></article>
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Status</span><p class="mt-3"><span class="badge @badgeClass">@Model.Installment.Status</span></p></article>
+        </div>
+
+        <section class="mt-6 card p-5 sm:p-6">
+            <h2 class="text-lg font-bold text-navy-900">Payment Instruments &amp; Audit History</h2>
+            <p class="mt-1 text-sm text-slate-500">@Model.PropertyName • @Model.UnitName • Tenant: @Model.TenantName • Due: @Model.Installment.DueDate.ToString("yyyy-MM-dd")</p>
+
+            <div class="mt-4 overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2.5">Date</th>
+                            <th class="px-3 py-2.5">Method</th>
+                            <th class="px-3 py-2.5">Details / Bank Account</th>
+                            <th class="px-3 py-2.5 text-right">Amount</th>
+                            <th class="px-3 py-2.5">Status</th>
+                            <th class="px-3 py-2.5">Receipt</th>
+                            <th class="px-3 py-2.5 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @if (Model.Transactions.Count == 0)
+                        {
+                            <tr><td colspan="7" class="px-3 py-6 text-center text-slate-500">No payment instruments recorded yet.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var tx in Model.Transactions)
+                            {
+                                var txBadge = tx.Status switch
+                                {
+                                    PaymentTransactionStatus.Cleared => "badge-green",
+                                    PaymentTransactionStatus.Cancelled or PaymentTransactionStatus.Returned => "badge-red",
+                                    _ => "badge-blue"
+                                };
+                                <tr>
+                                    <td class="px-3 py-3 text-slate-600">@tx.TransactionDate.ToString("yyyy-MM-dd")</td>
+                                    <td class="px-3 py-3 font-semibold text-navy-900">@tx.Method</td>
+                                    <td class="px-3 py-3 text-slate-700">
+                                        @if (tx.Method == TypeOfPayment.Cheque)
+                                        {
+                                            <span>Cheque #@tx.ChequeNumber (@tx.ChequeBankName)</span>
+                                            @if (tx.ReturnedDate.HasValue)
+                                            {
+                                                <div class="text-xs text-red-600">Returned @tx.ReturnedDate.Value.ToString("yyyy-MM-dd"): @tx.ReturnReason</div>
+                                            }
+                                        }
+                                        else if (tx.Method == TypeOfPayment.BankTransfer)
+                                        {
+                                            <span>Ref: @tx.ReferenceNumber</span>
+                                            @if (tx.PropertyBankAccount != null)
+                                            {
+                                                <div class="text-xs text-slate-500">@tx.PropertyBankAccount.AccountName (@tx.PropertyBankAccount.BankName)</div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span>Cash Payment</span>
+                                        }
+                                    </td>
+                                    <td class="px-3 py-3 text-right font-semibold text-navy-900">AED @tx.Amount.ToString("N2")</td>
+                                    <td class="px-3 py-3"><span class="badge @txBadge">@tx.Status</span></td>
+                                    <td class="px-3 py-3 font-mono text-xs text-slate-600">@(string.IsNullOrWhiteSpace(tx.ReceiptNumber) ? "—" : tx.ReceiptNumber)</td>
+                                    <td class="px-3 py-3 text-right">
+                                        @if (tx.Method == TypeOfPayment.Cheque && tx.Status is PaymentTransactionStatus.Pending or PaymentTransactionStatus.Deposited && Model.PropertyBankAccounts.Count > 0)
+                                        {
+                                            <form asp-action="ClearCheque" method="post" class="inline-flex items-center gap-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="installmentId" value="@Model.Installment.Id" />
+                                                <input type="hidden" name="transactionId" value="@tx.Id" />
+                                                <input type="hidden" name="clearedDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                                                <select name="propertyBankAccountId" class="input-field py-1 text-xs">
+                                                    @foreach (var acct in Model.PropertyBankAccounts)
+                                                    {
+                                                        <option value="@acct.Id" selected="@acct.IsDefault">@acct.AccountName (@acct.BankName)</option>
+                                                    }
+                                                </select>
+                                                <button type="submit" class="btn btn-primary btn-sm">Clear</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if (Model.Installment.RemainingBalance > 0)
+        {
+            var defaultCashAcct = Model.PropertyCashAccounts.FirstOrDefault(a => a.IsDefault) ?? Model.PropertyCashAccounts.FirstOrDefault();
+            <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section class="card p-5 sm:p-6">
+                    <h2 class="text-lg font-bold text-navy-900">Record Partial / Full Payment</h2>
+                    <p class="mt-1 text-sm text-slate-500">Add a Cash, Bank Transfer, or Cheque transaction up to AED @Model.Installment.RemainingBalance.ToString("N2").</p>
+                    <form asp-action="RecordTransaction" method="post" class="mt-4 space-y-3" data-record-tx-form>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="ScheduledInstallmentId" value="@Model.Installment.Id" />
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="form-label">Method</label>
+                                <select name="Method" class="input-field" data-tx-method-select>
+                                    <option value="@TypeOfPayment.Cash">Cash</option>
+                                    <option value="@TypeOfPayment.BankTransfer">Bank Transfer</option>
+                                    <option value="@TypeOfPayment.Cheque">Cheque</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">Amount (AED)</label>
+                                <input type="number" step="0.01" min="0.01" max="@Model.Installment.RemainingBalance" name="Amount" value="@Model.Installment.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="input-field" required />
+                            </div>
+                            <div>
+                                <label class="form-label">Transaction Date</label>
+                                <input type="date" name="TransactionDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="input-field" required />
+                            </div>
+                            <div data-cash-routing-box>
+                                <label class="form-label">Target Cash Account (Auto-Routed)</label>
+                                @if (defaultCashAcct != null)
+                                {
+                                    <select name="PropertyBankAccountId" class="input-field" data-cash-account-select>
+                                        @foreach (var cashAcct in Model.PropertyCashAccounts)
+                                        {
+                                            <option value="@cashAcct.Id" selected="@(cashAcct.Id == defaultCashAcct.Id)">@cashAcct.AccountName (Cash)</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                        No Cash account configured for @Model.PropertyName.
+                                        <a asp-controller="Project" asp-action="Get" asp-route-id="@Model.ProjectId" class="font-semibold underline">Create Cash Account</a>
+                                    </div>
+                                }
+                            </div>
+                            <div class="hidden" data-bank-routing-box>
+                                <label class="form-label">Target Property Bank Account</label>
+                                <select name="PropertyBankAccountId" class="input-field" data-bank-account-select disabled>
+                                    @foreach (var acct in Model.PropertyBankAccounts)
+                                    {
+                                        <option value="@acct.Id" selected="@acct.IsDefault">@acct.AccountName — @acct.BankName @(acct.IsDefault ? "(Default)" : "")</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="hidden" data-transfer-ref-box>
+                                <label class="form-label">Transfer Reference #</label>
+                                <input type="text" name="ReferenceNumber" placeholder="TRN-..." class="input-field" />
+                            </div>
+                            <div class="hidden sm:col-span-2" data-cheque-fields-box>
+                                <label class="form-label">Cheque Details</label>
+                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                    <input type="text" name="ChequeNumber" placeholder="Cheque #" class="input-field" />
+                                    <input type="text" name="ChequeBankName" placeholder="Issuing Bank Name" class="input-field" />
+                                    <input type="date" name="ChequeDueDate" value="@Model.Installment.DueDate.ToString("yyyy-MM-dd")" class="input-field" />
+                                </div>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Record Payment</button>
+                    </form>
+                </section>
+
+                @{
+                    var pendingCheques = Model.Transactions
+                        .Where(t => t.Method == TypeOfPayment.Cheque && t.Status is PaymentTransactionStatus.Pending or PaymentTransactionStatus.Deposited)
+                        .ToList();
+                }
+                @if (pendingCheques.Count > 0)
+                {
+                    <section class="card border-amber-200 p-5 sm:p-6">
+                        <h2 class="text-lg font-bold text-navy-900">Replace Cheque / Change Payment Method</h2>
+                        <p class="mt-1 text-sm text-slate-500">Marks the pending cheque as Returned/Cancelled (never deleted) and records a Cash or Bank Transfer replacement payment.</p>
+                        <form asp-action="ReplaceCheque" method="post" class="mt-4 space-y-3" data-replace-tx-form>
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="ScheduledInstallmentId" value="@Model.Installment.Id" />
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label class="form-label">Cheque to Replace</label>
+                                    <select name="OriginalTransactionId" class="input-field" required>
+                                        @foreach (var chq in pendingCheques)
+                                        {
+                                            <option value="@chq.Id">Cheque #@chq.ChequeNumber (@chq.ChequeBankName) — AED @chq.Amount.ToString("N2")</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label">Replacement Method</label>
+                                    <select name="NewMethod" class="input-field" data-replace-method-select required>
+                                        <option value="@TypeOfPayment.Cash">Cash (Auto-routed to Property Cash Account)</option>
+                                        <option value="@TypeOfPayment.BankTransfer">Bank Transfer</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label">Amount (AED)</label>
+                                    <input type="number" step="0.01" min="0.01" max="@Model.Installment.RemainingBalance" name="Amount" value="@Model.Installment.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="input-field" required />
+                                </div>
+                                <div class="hidden" data-replace-bank-box>
+                                    <label class="form-label">Target Property Bank Account</label>
+                                    <select name="PropertyBankAccountId" class="input-field" data-replace-bank-select disabled>
+                                        @foreach (var acct in Model.PropertyBankAccounts)
+                                        {
+                                            <option value="@acct.Id" selected="@acct.IsDefault">@acct.AccountName — @acct.BankName @(acct.IsDefault ? "(Default)" : "")</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="hidden" data-replace-ref-box>
+                                    <label class="form-label">Transfer Reference #</label>
+                                    <input type="text" name="ReferenceNumber" placeholder="TRN-..." class="input-field" />
+                                </div>
+                                <div>
+                                    <label class="form-label">Return Date</label>
+                                    <input type="date" name="ReturnDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="input-field" required />
+                                </div>
+                            </div>
+                            <input type="hidden" name="PaymentDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <input type="text" name="ReturnReason" value="Cheque returned to tenant upon replacement payment" class="input-field" placeholder="Return reason" />
+                            <button type="submit" class="btn btn-primary">Replace Cheque &amp; Issue Receipt</button>
+                        </form>
+                    </section>
+                }
+            </div>
+            <script>
+                (function () {
+                    var recForm = document.querySelector('[data-record-tx-form]');
+                    if (recForm) {
+                        var methodSel = recForm.querySelector('[data-tx-method-select]');
+                        var cashBox = recForm.querySelector('[data-cash-routing-box]');
+                        var cashSel = recForm.querySelector('[data-cash-account-select]');
+                        var bankBox = recForm.querySelector('[data-bank-routing-box]');
+                        var bankSel = recForm.querySelector('[data-bank-account-select]');
+                        var refBox = recForm.querySelector('[data-transfer-ref-box]');
+                        var chqBox = recForm.querySelector('[data-cheque-fields-box]');
+                        function syncRec() {
+                            var val = methodSel.value;
+                            var isCash = val === 'Cash' || val === '2';
+                            var isTransfer = val === 'BankTransfer' || val === '1';
+                            var isCheque = val === 'Cheque' || val === '0';
+                            cashBox.classList.toggle('hidden', !isCash);
+                            if (cashSel) cashSel.disabled = !isCash;
+                            bankBox.classList.toggle('hidden', isCash);
+                            if (bankSel) bankSel.disabled = isCash;
+                            refBox.classList.toggle('hidden', !isTransfer);
+                            chqBox.classList.toggle('hidden', !isCheque);
+                        }
+                        methodSel.addEventListener('change', syncRec);
+                        syncRec();
+                    }
+                    var repForm = document.querySelector('[data-replace-tx-form]');
+                    if (repForm) {
+                        var repMethod = repForm.querySelector('[data-replace-method-select]');
+                        var repBankBox = repForm.querySelector('[data-replace-bank-box]');
+                        var repBankSel = repForm.querySelector('[data-replace-bank-select]');
+                        var repRefBox = repForm.querySelector('[data-replace-ref-box]');
+                        function syncRep() {
+                            var isTransfer = repMethod.value === 'BankTransfer' || repMethod.value === '1';
+                            repBankBox.classList.toggle('hidden', !isTransfer);
+                            if (repBankSel) repBankSel.disabled = !isTransfer;
+                            repRefBox.classList.toggle('hidden', !isTransfer);
+                        }
+                        repMethod.addEventListener('change', syncRep);
+                        syncRep();
+                    }
+                }());
+            </script>
+        }
+    </div>
+</main>

@@ -364,8 +364,10 @@ public sealed class PaymentTransactionTests
         scenario.Database.Context.ChangeTracker.Clear();
 
         Assert.False(result.Succeeded);
-        Assert.Contains(result.Errors,
-            error => error.Message == IPropertyBankAccountResolver.MissingAccountMessage);
+        var expectedMessage = method == TypeOfPayment.Cash
+            ? IPaymentRoutingService.MissingCashBoxMessage
+            : IPropertyBankAccountResolver.MissingAccountMessage;
+        Assert.Contains(result.Errors, error => error.Message == expectedMessage);
         var payment = await scenario.Payment();
         Assert.Equal(State.PendingPayment, payment.State);
         Assert.Null(payment.CashId);
@@ -387,8 +389,10 @@ public sealed class PaymentTransactionTests
         scenario.Database.Context.ChangeTracker.Clear();
 
         Assert.False(result.Succeeded);
-        Assert.Contains(result.Errors,
-            error => error.Message == IPropertyBankAccountResolver.MissingAccountMessage);
+        var expectedMessage = method == TypeOfPayment.Cash
+            ? IPaymentRoutingService.MissingCashBoxMessage
+            : IPropertyBankAccountResolver.MissingAccountMessage;
+        Assert.Contains(result.Errors, error => error.Message == expectedMessage);
         var payment = await scenario.Payment();
         Assert.Equal(State.PendingPayment, payment.State);
         Assert.Null(payment.CashId);
@@ -734,21 +738,52 @@ public sealed class PaymentTransactionTests
             database.Context.AddRange(ownerUser, owner);
             await database.Context.SaveChangesAsync();
 
+            var isCash = method == TypeOfPayment.Cash;
             var account = TestDataBuilder.Audit(new BankAccounts
             {
-                AccountName = "Payment Collection Account",
+                AccountName = isCash ? "Payment Cash Box" : "Payment Collection Account",
+                AccountType = isCash ? PropertyAccountType.Cash : PropertyAccountType.Bank,
                 AccountValue = InitialAccountValue,
             });
             database.Context.BankAccounts.Add(account);
+
+            BankAccounts? primaryBank = null;
+            if (isCash)
+            {
+                primaryBank = TestDataBuilder.Audit(new BankAccounts
+                {
+                    AccountName = "Payment Primary Bank",
+                    AccountType = PropertyAccountType.Bank,
+                    AccountValue = InitialAccountValue,
+                });
+                database.Context.BankAccounts.Add(primaryBank);
+            }
             await database.Context.SaveChangesAsync();
 
             var project = TestDataBuilder.Project("Payment Project");
             project.OwnerId = owner.Id;
-            project.BankAccountsId = includeProjectAccount ? account.Id : null;
+            project.BankAccountsId = includeProjectAccount
+                ? (isCash ? primaryBank!.Id : account.Id)
+                : null;
             var tenant = TestDataBuilder.Tenant("payment");
             var deposit = TestDataBuilder.Deposit();
             database.Context.AddRange(project, tenant, deposit);
             await database.Context.SaveChangesAsync();
+
+            if (includeProjectAccount && isCash)
+            {
+                database.Context.PropertyBankAccounts.Add(TestDataBuilder.Audit(new PropertyBankAccount
+                {
+                    ProjectId = project.Id,
+                    BankAccountId = account.Id,
+                    AccountName = account.AccountName,
+                    AccountType = PropertyAccountType.Cash,
+                    RoutingRole = RoutingRole.CashCollection,
+                    IsDefault = true,
+                    IsActive = true
+                }));
+                await database.Context.SaveChangesAsync();
+            }
 
             var unit = TestDataBuilder.Unit(project.Id, "PAY-1", UnitState.Occupied);
             database.Context.Units.Add(unit);

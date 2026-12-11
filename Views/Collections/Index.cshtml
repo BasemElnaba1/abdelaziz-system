@@ -1,0 +1,86 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Payment
+@model CollectionsIndexViewModel
+@{
+    ViewData["Title"] = "Payments & Collections";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("~/Views/Payment/Components/_PaymentPageHeader.cshtml")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight text-navy-900">Payments &amp; Collections</h1>
+                <p class="mt-1 text-sm text-slate-500">Scheduled installments decoupled from payment instruments, supporting partial payments, multi-bank accounts, and cheque swaps.</p>
+            </div>
+            <a asp-controller="Payment" asp-action="Index" class="btn btn-outline no-underline">Legacy Payments</a>
+        </div>
+
+        <form method="get" class="mt-6 grid grid-cols-1 gap-3 card p-4 sm:grid-cols-4">
+            <select name="projectId" class="input-field">
+                <option value="">All Properties</option>
+                @foreach (var prop in Model.Properties)
+                {
+                    <option value="@prop.Id" selected="@(Model.FilterProjectId == prop.Id)">@prop.Name</option>
+                }
+            </select>
+            <select name="status" class="input-field">
+                <option value="">All Statuses</option>
+                <option value="@ScheduledInstallmentStatus.Due" selected="@(Model.FilterStatus == ScheduledInstallmentStatus.Due)">Due</option>
+                <option value="@ScheduledInstallmentStatus.PartiallyPaid" selected="@(Model.FilterStatus == ScheduledInstallmentStatus.PartiallyPaid)">Partially Paid</option>
+                <option value="@ScheduledInstallmentStatus.Paid" selected="@(Model.FilterStatus == ScheduledInstallmentStatus.Paid)">Paid</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a asp-action="Index" class="btn btn-outline text-center no-underline">Reset</a>
+        </form>
+
+        <section class="mt-6 overflow-hidden card">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-4 py-3">Property / Unit</th>
+                            <th class="px-4 py-3">Tenant / Contract</th>
+                            <th class="px-4 py-3">Installment</th>
+                            <th class="px-4 py-3">Due Date</th>
+                            <th class="px-4 py-3 text-right">Amount</th>
+                            <th class="px-4 py-3 text-right">Paid</th>
+                            <th class="px-4 py-3 text-right">Remaining</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @if (Model.Installments.Count == 0)
+                        {
+                            <tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">No scheduled installments found.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var item in Model.Installments)
+                            {
+                                var badgeClass = item.Status switch
+                                {
+                                    ScheduledInstallmentStatus.Paid => "badge-green",
+                                    ScheduledInstallmentStatus.PartiallyPaid => "badge-amber",
+                                    _ => "badge-gray"
+                                };
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-3 font-medium text-navy-900">@item.PropertyName<div class="text-xs text-slate-500">@item.UnitName</div></td>
+                                    <td class="px-4 py-3 text-slate-700">@item.TenantName<div class="text-xs text-slate-500">@item.ContractReference</div></td>
+                                    <td class="px-4 py-3 font-semibold text-navy-900">#@item.InstallmentNumber @if (item.PendingChequeCount > 0){<span class="ml-1 badge badge-blue">@item.PendingChequeCount Pending Chq</span>}</td>
+                                    <td class="px-4 py-3 text-slate-600">@item.DueDate.ToString("yyyy-MM-dd")</td>
+                                    <td class="px-4 py-3 text-right font-semibold text-navy-900">AED @item.Amount.ToString("N2")</td>
+                                    <td class="px-4 py-3 text-right text-emerald-700">AED @item.PaidAmount.ToString("N2")</td>
+                                    <td class="px-4 py-3 text-right font-semibold text-slate-800">AED @item.RemainingBalance.ToString("N2")</td>
+                                    <td class="px-4 py-3"><span class="badge @badgeClass">@item.Status</span></td>
+                                    <td class="px-4 py-3 text-right"><a asp-action="Installment" asp-route-id="@item.Id" class="btn btn-primary btn-sm no-underline">Manage</a></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>

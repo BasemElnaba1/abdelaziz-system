@@ -1,0 +1,135 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Report
+@model PropertyAccountsReportViewModel
+@{
+    ViewData["Title"] = "Property Accounts Financial Report";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("Components/_ReportPageHeader")
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-blue-700">Financial Reports</p>
+                <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Property Accounts Breakdown (Cash &amp; Bank)</h1>
+                <p class="mt-2 text-sm text-slate-500">Filter, compare balances, and inspect transaction details for every Cash and Bank account across all properties.</p>
+            </div>
+            <div class="flex gap-2">
+                <a asp-controller="Collections" asp-action="Index" class="btn btn-outline no-underline">Collections</a>
+                <a asp-action="Index" class="btn btn-outline no-underline">Main Report</a>
+            </div>
+        </div>
+
+        <form method="get" asp-action="PropertyAccounts" class="mt-6 grid grid-cols-1 gap-3 card p-4 sm:grid-cols-6">
+            <select name="projectId" class="input-field">
+                <option value="">All Properties</option>
+                @foreach (var prop in Model.Properties)
+                {
+                    <option value="@prop.Id" selected="@(Model.FilterProjectId == prop.Id)">@prop.Name</option>
+                }
+            </select>
+            <select name="accountType" class="input-field">
+                <option value="">All Account Types</option>
+                <option value="@PropertyAccountType.Cash" selected="@(Model.FilterAccountType == PropertyAccountType.Cash)">Cash Accounts</option>
+                <option value="@PropertyAccountType.Bank" selected="@(Model.FilterAccountType == PropertyAccountType.Bank)">Bank Accounts</option>
+            </select>
+            <input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="input-field" />
+            <input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="input-field" />
+            <button type="submit" class="btn btn-primary">Apply Filters</button>
+            <a asp-action="PropertyAccounts" class="btn btn-outline text-center no-underline">Reset</a>
+        </form>
+
+        <section class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Total Cash Balance</span><p class="mt-2 text-2xl font-bold text-emerald-700">AED @Model.TotalCashBalance.ToString("N2")</p></article>
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Total Bank Balance</span><p class="mt-2 text-2xl font-bold text-navy-900">AED @Model.TotalBankBalance.ToString("N2")</p></article>
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Total Collected (Period)</span><p class="mt-2 text-2xl font-bold text-navy-900">AED @Model.TotalCollected.ToString("N2")</p></article>
+            <article class="card p-5"><span class="text-xs font-semibold text-slate-400 uppercase">Pending Cheques</span><p class="mt-2 text-2xl font-bold text-amber-700">@Model.TotalPendingChequesCount <span class="text-base font-medium text-slate-500">(AED @Model.TotalPendingChequesAmount.ToString("N2"))</span></p></article>
+        </section>
+
+        <section class="mt-6 space-y-4">
+            @if (Model.Accounts.Count == 0)
+            {
+                <div class="card px-6 py-12 text-center text-slate-500">No Cash or Bank accounts match the selected filters.</div>
+            }
+            else
+            {
+                @foreach (var acct in Model.Accounts)
+                {
+                    var isCash = acct.AccountType == PropertyAccountType.Cash;
+                    <article class="overflow-hidden card">
+                        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a asp-controller="Project" asp-action="Get" asp-route-id="@acct.ProjectId" class="text-sm font-semibold text-blue-700 no-underline hover:underline">@acct.PropertyName</a>
+                                    <span class="text-slate-300">•</span>
+                                    <h2 class="text-base font-bold text-navy-900">@acct.AccountName</h2>
+                                    <span class="badge @(isCash ? "badge-amber" : "badge-blue")">@acct.AccountType</span>
+                                    @if (acct.IsDefault) { <span class="badge badge-green">Default</span> }
+                                    @if (!acct.IsActive) { <span class="badge badge-red">Inactive</span> }
+                                </div>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    @if (!isCash) { <span>@acct.BankName @if (!string.IsNullOrWhiteSpace(acct.AccountNumberOrIban)){<span>· @acct.AccountNumberOrIban</span>}</span> }
+                                    else { <span>Property Cash Vault / Office Cash Account</span> }
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap gap-5 text-right text-sm">
+                                <div><span class="block text-xs text-slate-400 uppercase">Current Balance</span><span class="font-bold text-navy-900">AED @acct.CurrentBalance.ToString("N2")</span></div>
+                                <div><span class="block text-xs text-slate-400 uppercase">Collected</span><span class="font-bold text-emerald-700">AED @acct.TotalCollected.ToString("N2")</span></div>
+                                @if (!isCash)
+                                {
+                                    <div><span class="block text-xs text-slate-400 uppercase">Pending Cheques</span><span class="font-bold text-amber-700">@acct.PendingChequesCount (AED @acct.PendingChequesAmount.ToString("N2"))</span></div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                                <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-5 py-2.5">Date</th>
+                                        <th class="px-4 py-2.5">Contract / Unit</th>
+                                        <th class="px-4 py-2.5">Tenant</th>
+                                        <th class="px-4 py-2.5">Method</th>
+                                        <th class="px-4 py-2.5">Ref / Cheque</th>
+                                        <th class="px-4 py-2.5">Receipt</th>
+                                        <th class="px-4 py-2.5">Status</th>
+                                        <th class="px-5 py-2.5 text-right">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    @if (acct.Transactions.Count == 0)
+                                    {
+                                        <tr><td colspan="8" class="px-5 py-5 text-center text-xs text-slate-500">No transactions recorded for this account in the selected range.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var tx in acct.Transactions)
+                                        {
+                                            var txBadge = tx.Status switch
+                                            {
+                                                PaymentTransactionStatus.Cleared => "badge-green",
+                                                PaymentTransactionStatus.Cancelled or PaymentTransactionStatus.Returned => "badge-red",
+                                                _ => "badge-blue"
+                                            };
+                                            <tr>
+                                                <td class="px-5 py-2.5 text-slate-600">@tx.TransactionDate.ToString("yyyy-MM-dd")</td>
+                                                <td class="px-4 py-2.5 font-medium text-navy-900"><a asp-controller="Collections" asp-action="Installment" asp-route-id="@tx.ScheduledInstallmentId" class="hover:underline">@tx.ContractReference (#@tx.InstallmentNumber)</a> · @tx.UnitName</td>
+                                                <td class="px-4 py-2.5 text-slate-700">@tx.TenantName</td>
+                                                <td class="px-4 py-2.5 text-slate-700">@tx.Method</td>
+                                                <td class="px-4 py-2.5 text-slate-600">@(string.IsNullOrWhiteSpace(tx.ReferenceOrChequeNumber) ? "—" : tx.ReferenceOrChequeNumber)</td>
+                                                <td class="px-4 py-2.5 font-mono text-xs text-slate-600">@(string.IsNullOrWhiteSpace(tx.ReceiptNumber) ? "—" : tx.ReceiptNumber)</td>
+                                                <td class="px-4 py-2.5"><span class="badge @txBadge">@tx.Status</span></td>
+                                                <td class="px-5 py-2.5 text-right font-semibold text-navy-900">AED @tx.Amount.ToString("N2")</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </article>
+                }
+            }
+        </section>
+    </div>
+</main>

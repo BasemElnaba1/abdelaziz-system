@@ -165,7 +165,8 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
                 .Include(c => c.Unit).Include(c => c.Unit.Project).Include(c => c.Unit.Project.Owner)
                 .Include(d => d.Payments).ThenInclude(l => l.Cash)
                 .Include(d => d.Payments).ThenInclude(l => l.Chqeue)
-                .Include(d => d.Payments).ThenInclude(l => l.Transfer).FirstOrDefault(w =>
+                .Include(d => d.Payments).ThenInclude(l => l.Transfer)
+                .Include(d => d.Payments).ThenInclude(l => l.TargetAccount).FirstOrDefault(w =>
                     !w.IsDeleted && w.Id == id);
             if (temp == null)
             {

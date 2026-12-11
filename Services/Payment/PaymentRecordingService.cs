@@ -17,10 +17,13 @@ public sealed class PaymentRecordingService(
     ICurrentUser currentUser,
     ILogger<PaymentRecordingService> logger,
     IPaymentFinancialCollectionEvaluator? financialCollectionEvaluator = null,
-    IPropertyBankAccountResolver? propertyBankAccountResolver = null) : IPaymentRecordingService
+    IPropertyBankAccountResolver? propertyBankAccountResolver = null,
+    IPaymentRoutingService? paymentRoutingService = null) : IPaymentRecordingService
 {
     private readonly IPropertyBankAccountResolver _propertyBankAccountResolver =
         propertyBankAccountResolver ?? new PropertyBankAccountResolver(unitOfWork);
+    private readonly IPaymentRoutingService _paymentRoutingService =
+        paymentRoutingService ?? new PaymentRoutingService(unitOfWork);
 
     public PaymentOperationResult RecordSelectedCheques(BulkChequeReceiptViewModel receipt)
     {
@@ -86,16 +89,16 @@ public sealed class PaymentRecordingService(
                         (validation.Errors.FirstOrDefault()?.Message ?? "It is no longer eligible."));
                 }
 
-                var postingAccount = _propertyBankAccountResolver.ResolveForPayment(scheduled!);
-                if (postingAccount == null)
+                var route = _paymentRoutingService.ResolveForPayment(scheduled!, TypeOfPayment.Cheque);
+                if (!route.Succeeded || route.Account == null)
                 {
                     transaction.Rollback();
                     return PaymentOperationResult.Failure(
                         string.Empty,
-                        IPropertyBankAccountResolver.MissingAccountMessage);
+                        route.Error ?? IPropertyBankAccountResolver.MissingAccountMessage);
                 }
 
-                validated.Add((submitted, scheduled!, postingAccount));
+                validated.Add((submitted, scheduled!, route.Account));
             }
 
             // Validate every selected row before mutating any tracked financial entity.
@@ -281,7 +284,7 @@ public sealed class PaymentRecordingService(
         }
     }
 
-    private static PaymentOperationResult? Validate(
+    private PaymentOperationResult? Validate(
         ViewPaymentViewModel submitted,
         Models.Entities.Payment? scheduled)
     {
@@ -289,15 +292,45 @@ public sealed class PaymentRecordingService(
             return PaymentOperationResult.Failure(string.Empty,
                 "This scheduled payment no longer exists.");
 
-        if (scheduled.State != State.PendingPayment)
+        var installmentPaidAmount = unitOfWork.Context.Set<ScheduledInstallment>()
+            .AsNoTracking()
+            .Where(i => !i.IsDeleted && i.LegacyPaymentId == scheduled.Id)
+            .Select(i => (decimal?)i.PaidAmount)
+            .FirstOrDefault();
+
+        var hasClearedChequeSettlements = scheduled.ChqeueId.HasValue
+            && unitOfWork.Context.Set<ChequeSettlement>()
+                .AsNoTracking()
+                .Any(s => !s.IsDeleted
+                    && s.ChequeId == scheduled.ChqeueId.Value
+                    && s.Status == ChequeSettlementStatus.Cleared
+                    && s.Method != ChequeSettlementMethod.Redeposit);
+
+        var mutability = PaymentMethodMutabilityGuard.Evaluate(
+            scheduled,
+            collectionStatus: null,
+            installmentPaidAmount: installmentPaidAmount,
+            hasClearedChequeSettlements: hasClearedChequeSettlements);
+
+        if (!mutability.CanSwitchMethod)
+        {
+            if (!submitted.AllowMethodChange
+                && scheduled.State != State.PendingPayment
+                && scheduled.State != State.ClearPayment)
+            {
+                return PaymentOperationResult.Failure(string.Empty,
+                    "Only an unrecorded pending payment can be recorded.");
+            }
+
             return PaymentOperationResult.Failure(string.Empty,
-                "Only an unrecorded pending payment can be recorded.");
+                mutability.Reason ?? "Only an unrecorded pending payment can be recorded.");
+        }
 
-        var isSwitchingUnpaidCheque = submitted.AllowMethodChange
-            && IsSwitchableUnpaidCheque(scheduled)
-            && submitted.TypeOfPayment != TypeOfPayment.Cheque;
+        var isSwitchingCheque = submitted.AllowMethodChange
+            && mutability.RequiresChequeCancellation
+            && (submitted.TypeOfPayment != TypeOfPayment.Cheque || scheduled.Chqeue?.Status == ChequeStatus.Returned);
 
-        if (HasMethodRecord(scheduled) && !isSwitchingUnpaidCheque)
+        if (HasMethodRecord(scheduled) && !isSwitchingCheque)
             return PaymentOperationResult.Failure(string.Empty,
                 "This payment already has payment method details and cannot be recorded again.");
 
@@ -336,16 +369,6 @@ public sealed class PaymentRecordingService(
         return null;
     }
 
-    private static bool IsSwitchableUnpaidCheque(Models.Entities.Payment payment) =>
-        payment.State == State.PendingPayment
-        && payment.TypeOfPayment == TypeOfPayment.Cheque
-        && payment.Chqeue != null
-        && !payment.Chqeue.IsDeleted
-        && payment.Chqeue.Status == ChequeStatus.Received
-        && !payment.Chqeue.ChequeBankBatchId.HasValue
-        && !payment.CashId.HasValue
-        && !payment.TransferId.HasValue;
-
     private static bool HasMethodRecord(Models.Entities.Payment payment) =>
         payment.CashId.HasValue
         || payment.TransferId.HasValue
@@ -363,7 +386,14 @@ public sealed class PaymentRecordingService(
         var userId = currentUser.UserId ?? string.Empty;
         var notes = (submitted.Notes ?? string.Empty).Trim();
 
-        if (submitted.AllowMethodChange && submitted.TypeOfPayment != current.TypeOfPayment)
+        var isReplacingExistingCheque = submitted.AllowMethodChange
+            && current.Chqeue != null
+            && !current.Chqeue.IsDeleted
+            && (current.Chqeue.Status == ChequeStatus.Received && !current.Chqeue.ChequeBankBatchId.HasValue
+                || current.Chqeue.Status == ChequeStatus.Returned);
+
+        if (submitted.AllowMethodChange
+            && (submitted.TypeOfPayment != current.TypeOfPayment || isReplacingExistingCheque))
         {
             var originalMethod = current.TypeOfPayment;
             var chequeNo = !string.IsNullOrWhiteSpace(current.Chqeue?.ChequeNo)
@@ -373,9 +403,22 @@ public sealed class PaymentRecordingService(
                 ? current.Chqeue.BankName.Trim()
                 : (current.ScheduledChequeBankName ?? string.Empty).Trim();
 
-            if (current.Chqeue != null && !current.Chqeue.IsDeleted && current.Chqeue.Status == ChequeStatus.Received)
+            var originalLabel = ViewModels.UI.FinancialUiPresentation.PaymentMethod(originalMethod);
+            var newLabel = ViewModels.UI.FinancialUiPresentation.PaymentMethod(submitted.TypeOfPayment);
+
+            if (isReplacingExistingCheque && current.Chqeue != null)
             {
-                current.Chqeue.IsDeleted = true;
+                var previousStatus = current.Chqeue.Status;
+                current.Chqeue.Status = ChequeStatus.Cancelled;
+                current.Chqeue.ReturnedDate ??= DateTime.Today;
+                if (string.IsNullOrWhiteSpace(current.Chqeue.ReturnReason))
+                {
+                    current.Chqeue.ReturnReason = $"Cheque cancelled & returned to tenant (switched to {newLabel})";
+                }
+                var cancelAudit = $"[Replaced by {newLabel} on {DateTime.Today:dd MMM yyyy}; previous status: {previousStatus}]";
+                current.Chqeue.ReturnNotes = string.IsNullOrWhiteSpace(current.Chqeue.ReturnNotes)
+                    ? cancelAudit
+                    : $"{current.Chqeue.ReturnNotes}\n{cancelAudit}";
                 current.Chqeue.UpdatedByUser = userId;
                 current.Chqeue.UpdatedDate = DateTime.Now;
                 unitOfWork.ChequeRepository.Edit(current.Chqeue);
@@ -391,15 +434,13 @@ public sealed class PaymentRecordingService(
 
             current.TypeOfPayment = submitted.TypeOfPayment;
 
-            var originalLabel = ViewModels.UI.FinancialUiPresentation.PaymentMethod(originalMethod);
-            var newLabel = ViewModels.UI.FinancialUiPresentation.PaymentMethod(submitted.TypeOfPayment);
             string auditNote;
             if (originalMethod == TypeOfPayment.Cheque)
             {
                 var chequeRef = !string.IsNullOrWhiteSpace(chequeNo)
                     ? $"Cheque #{chequeNo}" + (!string.IsNullOrWhiteSpace(bankName) ? $" ({bankName})" : string.Empty)
                     : "Scheduled cheque";
-                auditNote = $"[Payment method changed from {originalLabel} to {newLabel} on {DateTime.Today:dd MMM yyyy} — {chequeRef} returned to tenant]";
+                auditNote = $"[Payment method changed from {originalLabel} to {newLabel} on {DateTime.Today:dd MMM yyyy} — {chequeRef} cancelled and returned to tenant]";
             }
             else
             {
@@ -423,13 +464,19 @@ public sealed class PaymentRecordingService(
                 unitOfWork.CashRepository.Add(cash);
                 current.Cash = cash;
                 current.State = State.ClearPayment;
+                if (postingAccount != null)
+                    current.TargetAccountId = postingAccount.Id;
                 PostRentPayment(current, postingAccount, cash, null);
                 break;
 
             case TypeOfPayment.BankTransfer:
                 var transferInput = submitted.Transfer!;
+                var transferRef = !string.IsNullOrWhiteSpace(transferInput.ReferenceNumber)
+                    ? transferInput.ReferenceNumber.Trim()
+                    : (current.ScheduledTransferReference ?? string.Empty).Trim();
                 var transfer = new Transfer
                 {
+                    ReferenceNumber = transferRef,
                     TransferApprovalAtt = SaveOptional(
                         transferInput.TransferApprovalAttachment, string.Empty, savedFiles),
                     BankStateAtt = SaveOptional(
@@ -442,6 +489,8 @@ public sealed class PaymentRecordingService(
                 unitOfWork.BankTransferRepository.Add(transfer);
                 current.Transfer = transfer;
                 current.State = State.ClearPayment;
+                if (postingAccount != null)
+                    current.TargetAccountId = postingAccount.Id;
                 PostRentPayment(current, postingAccount, null, transfer);
                 break;
 
@@ -468,6 +517,7 @@ public sealed class PaymentRecordingService(
                 };
                 unitOfWork.ChequeRepository.Add(cheque);
                 current.Chqeue = cheque;
+                current.TargetAccountId = postingAccount.Id;
                 current.State = State.PendingPayment;
                 break;
 
@@ -490,14 +540,15 @@ public sealed class PaymentRecordingService(
             && targetMethod != TypeOfPayment.Cheque)
             return null;
 
-        postingAccount = _propertyBankAccountResolver.ResolveForPayment(payment);
-        if (postingAccount == null)
+        var route = _paymentRoutingService.ResolveForPayment(payment, targetMethod);
+        if (!route.Succeeded || route.Account == null)
         {
             return PaymentOperationResult.Failure(
                 string.Empty,
-                IPropertyBankAccountResolver.MissingAccountMessage);
+                route.Error ?? IPropertyBankAccountResolver.MissingAccountMessage);
         }
 
+        postingAccount = route.Account;
         return null;
     }
 

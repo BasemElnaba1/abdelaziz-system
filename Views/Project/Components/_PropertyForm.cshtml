@@ -76,30 +76,106 @@
 
 <input asp-for="OwnerId" type="hidden" id="propertyOwner" />
 <section class="pt-8" aria-labelledby="banking-title">
-    <div class="mb-5">
-        <h2 id="banking-title" class="text-base font-bold text-navy-900">Banking</h2>
-        <p class="mt-1 text-sm text-slate-500">Select the bank account used by this property.</p>
-    </div>
-    <div class="form-field max-w-xl">
-        <label asp-for="BankAccountId" class="form-label">Bank Account <span class="form-required">*</span></label>
-        <div class="grid grid-cols-[minmax(0,1fr)_44px] items-start gap-2">
-            <select asp-for="BankAccountId" id="propertyBankAccount" class="select">
-                <option value="">Select bank account</option>
-                @foreach (var account in Model.BankAccountOptions)
-                {
-                    <option value="@account.Id" selected="@(account.Id == Model.BankAccountId ? "selected" : null)">@account.AccountName</option>
-                }
-            </select>
-            <button type="button"
-                    class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-xl font-semibold text-white shadow-sm transition-colors hover:bg-[#163D6B] focus:outline-none focus:ring-2 focus:ring-[#0B2545]/30 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                    aria-label="Create bank account"
-                    title="Create bank account"
-                    data-open-bank-account-modal
-                    data-create-url="@Url.Action("Create", "BankAccount")"
-                    data-project-id="@(Model is EditProjectViewModel ? Model.Id : null)">+</button>
+    <div class="mb-5 flex max-w-2xl flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 id="banking-title" class="text-base font-bold text-navy-900">Property Accounts &amp; Payment Routing</h2>
+            <p class="mt-0.5 text-sm text-slate-500">Configure where Cheques, Bank Transfers, and Cash collections for this property route automatically.</p>
         </div>
-        <span asp-validation-for="BankAccountId" class="form-error"></span>
-        <p class="mt-2 hidden text-xs font-medium text-red-600" role="alert" data-bank-account-create-error></p>
+        <button type="button"
+                class="btn btn-primary btn-sm whitespace-nowrap"
+                data-open-bank-account-modal
+                data-create-url="@Url.Action("Create", "BankAccount")"
+                data-project-id="@(Model is EditProjectViewModel ? Model.Id : null)">+ New Bank Account</button>
+    </div>
+
+    <div class="max-w-2xl space-y-4">
+        @* 1. Primary Bank Account (Cheques & Bank Transfers) *@
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <label asp-for="BankAccountId" class="text-sm font-bold text-navy-900">Primary Bank Account <span class="form-required">*</span></label>
+                <span class="badge badge-blue">Cheques &amp; Bank Transfers</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">Default destination account when collecting Cheques and Bank Transfers for units in this property.</p>
+            <div class="mt-3">
+                <select asp-for="BankAccountId" id="propertyBankAccount" class="select bg-white">
+                    <option value="">Select primary bank account</option>
+                    @foreach (var account in Model.BankOnlyAccountOptions)
+                    {
+                        <option value="@account.Id" selected="@(account.Id == Model.BankAccountId ? "selected" : null)">@account.AccountName</option>
+                    }
+                </select>
+            </div>
+            <span asp-validation-for="BankAccountId" class="form-error mt-1 block"></span>
+            <p class="mt-2 hidden text-xs font-medium text-red-600" role="alert" data-bank-account-create-error></p>
+        </div>
+
+        @* 2. Cash Collection Account (Cash Box) *@
+        <div class="rounded-2xl border border-amber-200/80 bg-amber-50/30 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <label asp-for="CashCollectionAccountId" class="text-sm font-bold text-navy-900">Cash Collection Account (Cash Box)</label>
+                <span class="badge badge-amber">Cash Payments</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-600">Isolated Cash Box for this property (1-to-1). Cash collections route here automatically until swept to a real bank account.</p>
+            <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <select asp-for="CashCollectionAccountId" id="propertyCashBoxAccount" class="select flex-1 bg-white">
+                    <option value="">No Cash Box assigned yet</option>
+                    @foreach (var cashAccount in Model.CashAccountOptions)
+                    {
+                        <option value="@cashAccount.Id" selected="@(cashAccount.Id == Model.CashCollectionAccountId ? "selected" : null)">@cashAccount.AccountName</option>
+                    }
+                </select>
+                <button type="button"
+                        class="btn btn-outline btn-sm shrink-0 whitespace-nowrap bg-white"
+                        data-auto-create-cash-box
+                        data-auto-create-url="@Url.Action("AutoCreateCashBox", "BankAccount")"
+                        data-project-id="@(Model is EditProjectViewModel ? Model.Id : null)">
+                    + Auto-Create "<span data-cashbox-prop-name>@(string.IsNullOrWhiteSpace(Model.Name) ? "Property" : Model.Name)</span> Cash Box"
+                </button>
+            </div>
+            <span asp-validation-for="CashCollectionAccountId" class="form-error mt-1 block"></span>
+            <p class="mt-2 hidden text-xs font-medium text-red-600" role="alert" data-cash-box-create-error></p>
+        </div>
+
+        @* 3. Additional / Owner Bank Accounts (Optional) *@
+        <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4" data-additional-bank-accounts-box>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-bold text-navy-900">Additional / Owner Bank Accounts <span class="text-xs font-normal text-slate-400">(optional)</span></h3>
+                    <p class="mt-0.5 text-xs text-slate-500">Link secondary or owner bank accounts available as transfer destinations.</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm whitespace-nowrap bg-white" data-add-additional-bank-account>+ Add Bank Account</button>
+            </div>
+            <div class="mt-3 space-y-2.5" data-additional-bank-accounts-list>
+                @foreach (var extraAccountId in Model.AdditionalBankAccountIds)
+                {
+                    <div class="flex items-center gap-2" data-additional-bank-row>
+                        <span class="inline-flex shrink-0 items-center rounded-lg bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">Extra</span>
+                        <select name="AdditionalBankAccountIds" class="select flex-1 bg-white">
+                            <option value="">Select bank account</option>
+                            @foreach (var account in Model.BankOnlyAccountOptions)
+                            {
+                                <option value="@account.Id" selected="@(account.Id == extraAccountId ? "selected" : null)">@account.AccountName</option>
+                            }
+                        </select>
+                        <button type="button" class="btn btn-outline btn-sm shrink-0 text-red-600 hover:border-red-200 hover:bg-red-50" data-remove-additional-bank-row>Remove</button>
+                    </div>
+                }
+            </div>
+            <span asp-validation-for="AdditionalBankAccountIds" class="form-error mt-1 block"></span>
+            <template data-additional-bank-row-template>
+                <div class="flex items-center gap-2" data-additional-bank-row>
+                    <span class="inline-flex shrink-0 items-center rounded-lg bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">Extra</span>
+                    <select name="AdditionalBankAccountIds" class="select flex-1 bg-white">
+                        <option value="">Select bank account</option>
+                        @foreach (var account in Model.BankOnlyAccountOptions)
+                        {
+                            <option value="@account.Id">@account.AccountName</option>
+                        }
+                    </select>
+                    <button type="button" class="btn btn-outline btn-sm shrink-0 text-red-600 hover:border-red-200 hover:bg-red-50" data-remove-additional-bank-row>Remove</button>
+                </div>
+            </template>
+        </div>
     </div>
 </section>
 

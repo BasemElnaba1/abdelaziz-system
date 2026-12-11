@@ -172,16 +172,42 @@
                 if (contentType.includes('application/json')) {
                     var result = await response.json();
                     var account = result.account;
-                    var option = new Option(account.accountName, account.id, true, true);
-                    bankAccountSelect.add(option);
-                    bankAccountSelect.value = String(account.id);
-                    // BankAccountId is the Property form field itself. Updating both the
-                    // selected and default-selected state keeps normal form serialization
-                    // and browser form restoration aligned without submitting the Property.
-                    option.selected = true;
-                    option.defaultSelected = true;
-                    preserveBankAccountFormState();
-                    bankAccountSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    var isCashAccount = account.accountType === 1;
+
+                    if (isCashAccount) {
+                        var cashSelect = document.getElementById('propertyCashBoxAccount');
+                        if (cashSelect) {
+                            var cashOpt = new Option(account.accountName, account.id, true, true);
+                            cashSelect.add(cashOpt);
+                            cashSelect.value = String(account.id);
+                            cashSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    } else {
+                        var primaryAlreadySelected = Boolean(bankAccountSelect.value && bankAccountSelect.value !== '');
+                        var primaryOption = new Option(account.accountName, account.id, !primaryAlreadySelected, !primaryAlreadySelected);
+                        bankAccountSelect.add(primaryOption);
+
+                        var additionalBox = document.querySelector('[data-additional-bank-accounts-box]');
+                        var template = additionalBox?.querySelector('[data-additional-bank-row-template]');
+                        var templateSelect = template?.content?.querySelector('select');
+                        if (templateSelect) {
+                            templateSelect.add(new Option(account.accountName, account.id, false, false));
+                        }
+                        additionalBox?.querySelectorAll('[data-additional-bank-row] select').forEach(function (sel) {
+                            sel.add(new Option(account.accountName, account.id, false, false));
+                        });
+
+                        if (!primaryAlreadySelected) {
+                            bankAccountSelect.value = String(account.id);
+                            primaryOption.selected = true;
+                            primaryOption.defaultSelected = true;
+                            preserveBankAccountFormState();
+                            bankAccountSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                        } else if (typeof window.addAdditionalBankAccountRow === 'function') {
+                            window.addAdditionalBankAccountRow(String(account.id));
+                        }
+                    }
+
                     showBankAccountError('');
                     closeBankAccountModal();
                     return;
@@ -218,6 +244,100 @@
             event.preventDefault();
             event.stopPropagation();
             createBankAccount(form);
+        });
+    }());
+
+    (function () {
+        var box = document.querySelector('[data-additional-bank-accounts-box]');
+        if (!box) return;
+        var list = box.querySelector('[data-additional-bank-accounts-list]');
+        var template = box.querySelector('[data-additional-bank-row-template]');
+        var addButton = document.querySelector('[data-add-additional-bank-account]');
+        var countBadge = box.querySelector('[data-additional-bank-count]');
+
+        function updateCount() {
+            if (!countBadge || !list) return;
+            var count = list.querySelectorAll('[data-additional-bank-row]').length;
+            countBadge.textContent = count + ' added';
+        }
+
+        function addRow(selectedId) {
+            if (!template || !list) return;
+            var fragment = template.content.cloneNode(true);
+            var select = fragment.querySelector('select');
+            if (select && selectedId) {
+                select.value = String(selectedId);
+            }
+            list.appendChild(fragment);
+            updateCount();
+        }
+
+        window.addAdditionalBankAccountRow = addRow;
+
+        addButton?.addEventListener('click', function () {
+            addRow('');
+        });
+
+        list?.addEventListener('click', function (event) {
+            var removeBtn = event.target.closest('[data-remove-additional-bank-row]');
+            if (!removeBtn) return;
+            removeBtn.closest('[data-additional-bank-row]')?.remove();
+            updateCount();
+        });
+
+        updateCount();
+
+        var autoCashBtn = document.querySelector('[data-auto-create-cash-box]');
+        var cashSelect = document.getElementById('propertyCashBoxAccount');
+        var cashError = document.querySelector('[data-cash-box-create-error]');
+        var propNameInput = document.querySelector('input[name="Name"]');
+        var cashBoxNameSpan = document.querySelector('[data-cashbox-prop-name]');
+
+        function syncCashBoxLabel() {
+            if (!cashBoxNameSpan) return;
+            var val = (propNameInput?.value || '').trim();
+            cashBoxNameSpan.textContent = val || 'Property';
+        }
+        propNameInput?.addEventListener('input', syncCashBoxLabel);
+        syncCashBoxLabel();
+
+        autoCashBtn?.addEventListener('click', async function () {
+            if (autoCashBtn.disabled) return;
+            autoCashBtn.disabled = true;
+            if (cashError) { cashError.textContent = ''; cashError.classList.add('hidden'); }
+            try {
+                var url = autoCashBtn.getAttribute('data-auto-create-url');
+                var projectId = autoCashBtn.getAttribute('data-project-id') || '';
+                var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+                var body = new FormData();
+                body.append('__RequestVerificationToken', token);
+                body.append('propertyName', (propNameInput?.value || '').trim());
+                if (projectId) body.append('projectId', projectId);
+
+                var resp = await fetch(url, {
+                    method: 'POST',
+                    body: body,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                });
+                var data = await resp.json();
+                if (!resp.ok || !data.succeeded) {
+                    throw new Error(data.message || 'Could not auto-create Cash Box.');
+                }
+                if (cashSelect && data.account) {
+                    var opt = new Option(data.account.accountName, data.account.id, true, true);
+                    cashSelect.add(opt);
+                    cashSelect.value = String(data.account.id);
+                    cashSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            } catch (err) {
+                if (cashError) {
+                    cashError.textContent = err.message || 'Could not auto-create Cash Box.';
+                    cashError.classList.remove('hidden');
+                }
+            } finally {
+                autoCashBtn.disabled = false;
+            }
         });
     }());
 </script>

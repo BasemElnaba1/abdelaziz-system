@@ -30,9 +30,22 @@ public sealed partial class PaymentCashOnHandTests
             var account = TestDataBuilder.Audit(new BankAccounts
             {
                 AccountName = "Main Operating Account",
+                AccountType = PropertyAccountType.Bank,
                 AccountValue = 0m
             });
-            db.BankAccounts.Add(account);
+            var alFalahCash = TestDataBuilder.Audit(new BankAccounts
+            {
+                AccountName = "Al Falah Cash Box",
+                AccountType = PropertyAccountType.Cash,
+                AccountValue = 0m
+            });
+            var marinaCash = TestDataBuilder.Audit(new BankAccounts
+            {
+                AccountName = "Marina Tower Cash Box",
+                AccountType = PropertyAccountType.Cash,
+                AccountValue = 0m
+            });
+            db.BankAccounts.AddRange(account, alFalahCash, marinaCash);
             await db.SaveChangesAsync();
 
             var alFalah = TestDataBuilder.Project("Al Falah Building");
@@ -47,6 +60,29 @@ public sealed partial class PaymentCashOnHandTests
             await db.SaveChangesAsync();
             alFalahId = alFalah.Id;
             marinaId = marina.Id;
+
+            db.PropertyBankAccounts.AddRange(
+                TestDataBuilder.Audit(new PropertyBankAccount
+                {
+                    ProjectId = alFalah.Id,
+                    BankAccountId = alFalahCash.Id,
+                    AccountName = alFalahCash.AccountName,
+                    AccountType = PropertyAccountType.Cash,
+                    RoutingRole = RoutingRole.CashCollection,
+                    IsDefault = true,
+                    IsActive = true
+                }),
+                TestDataBuilder.Audit(new PropertyBankAccount
+                {
+                    ProjectId = marina.Id,
+                    BankAccountId = marinaCash.Id,
+                    AccountName = marinaCash.AccountName,
+                    AccountType = PropertyAccountType.Cash,
+                    RoutingRole = RoutingRole.CashCollection,
+                    IsDefault = true,
+                    IsActive = true
+                }));
+            await db.SaveChangesAsync();
 
             var uF1 = TestDataBuilder.Unit(alFalah.Id, "AF-101");
             var uF2 = TestDataBuilder.Unit(alFalah.Id, "AF-102");

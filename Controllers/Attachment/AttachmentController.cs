@@ -103,6 +103,16 @@ public sealed class AttachmentController : Controller
         return Download(storageKey, $"payment-{paymentId}-{documentType}");
     }
 
+    [HttpGet("account-transfers/{transferId:int}/deposit-slip")]
+    public async Task<IActionResult> DownloadAccountTransfer(
+        int transferId,
+        [FromServices] HossamFullAuth.Services.Accounts.IAccountTransferService transferService,
+        CancellationToken cancellationToken)
+    {
+        var storageKey = await transferService.GetAttachmentPathAsync(transferId, cancellationToken);
+        return Download(storageKey, $"account-transfer-{transferId}-deposit-slip");
+    }
+
     private IActionResult Download(string? storageKey, string downloadName)
     {
         if (string.IsNullOrWhiteSpace(storageKey))

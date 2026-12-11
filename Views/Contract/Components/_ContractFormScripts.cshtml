@@ -242,17 +242,23 @@
         if (!schedule) return [];
 
         return Array.from(schedule.querySelectorAll('tbody tr')).map(function (row) {
-            var rowMethodSelect = row.querySelector('[name="item.TypeOfPayment"]');
+            var rowMethodSelect = row.querySelector('[data-row-payment-method]');
+            var hiddenMethod = row.querySelector('input[name="item.TypeOfPayment"]');
+            var isLocked = row.dataset.rowLocked === 'true';
             return {
                 id: row.querySelector('[name="item.Id"]')?.value || '0',
                 state: row.querySelector('[name="item.State"]')?.value || 'PendingPayment',
                 date: row.querySelector('[name="item.Date"]')?.value || '',
                 amount: row.querySelector('[name="item.Amount"]')?.value || '',
                 type: row.querySelector('[name="item.Type"]')?.value || '1',
-                method: rowMethodSelect ? rowMethodSelect.value : (method?.value || '0'),
+                method: hiddenMethod ? hiddenMethod.value : (rowMethodSelect ? rowMethodSelect.value : (method?.value || '0')),
                 methodCustom: rowMethodSelect ? rowMethodSelect.dataset.custom === 'true' : false,
+                locked: isLocked,
+                lockedBadge: isLocked ? (row.querySelector('[title]')?.textContent?.trim() || 'Locked') : '',
                 bank: row.querySelector('[name="item.Chqeue.BankName"]')?.value || '',
-                cheque: row.querySelector('[name="item.Chqeue.ChequeNo"]')?.value || ''
+                cheque: row.querySelector('[name="item.Chqeue.ChequeNo"]')?.value || '',
+                transferRef: row.querySelector('[name="item.Transfer.ReferenceNumber"]')?.value || '',
+                cashHintText: row.querySelector('[data-row-cash-hint]')?.textContent?.trim() || '→ Property Cash Box'
             };
         });
     }
@@ -270,72 +276,110 @@
         var keepMetadata = Boolean(preserveValues);
         var keepDates = Boolean(preserveValues && preserveDates);
         var existing = keepMetadata ? currentRows() : [];
-        var standaloneInstallments = Math.max(parseInt(installmentCount.value, 10) || 1, 1);
+        var existingAll = currentRows();
+        var lockedRentRows = existingAll.filter(function (row) { return row.type === '1' && row.locked; });
+        var standaloneInstallments = Math.max(parseInt(installmentCount.value, 10) || 1, lockedRentRows.length, 1);
         var withTax = tax && tax.value === '0';
         var rentCount = standaloneInstallments;
         var entryCount = rentCount + (withTax ? 1 : 0);
         var contractValue = parseFloat(amount?.value) || 0;
-        var paymentBase = rentCount > 0
-            ? Math.floor(contractValue / rentCount * 100) / 100
+        var lockedTotal = lockedRentRows.reduce(function (sum, row) { return sum + (parseFloat(row.amount) || 0); }, 0);
+        var editableRentCount = Math.max(rentCount - lockedRentRows.length, 0);
+        var remainingValue = Math.max(contractValue - lockedTotal, 0);
+        var paymentBase = editableRentCount > 0
+            ? Math.floor(remainingValue / editableRentCount * 100) / 100
             : 0;
         var paymentUsed = 0;
+        var editableSeen = 0;
         var distributedDates = distributeDates(rentCount);
         installmentCount.value = standaloneInstallments;
         number.value = entryCount;
         var defaultMethod = method?.value || '0';
         var rows = [];
+        var existingRent = existingAll.filter(function (row) { return row.type === '1'; });
         for (var index = 0; index < rentCount; index++) {
-            var oldRow = existing.filter(function (row) { return row.type === '1'; })[index];
+            var oldRow = existingRent[index];
+            var isLocked = Boolean(oldRow && oldRow.locked);
             var generatedAmount;
-            generatedAmount = index === rentCount - 1
-                ? contractValue - paymentUsed
-                : paymentBase;
-            paymentUsed += generatedAmount;
+            if (isLocked) {
+                generatedAmount = parseFloat(oldRow.amount) || 0;
+            } else {
+                editableSeen++;
+                generatedAmount = editableSeen === editableRentCount
+                    ? remainingValue - paymentUsed
+                    : paymentBase;
+                paymentUsed += generatedAmount;
+            }
             rows.push({
-                id: oldRow?.id || '0',
-                state: oldRow?.state || 'PendingPayment',
-                date: (keepDates && oldRow?.date) ? oldRow.date : (distributedDates[index] || ''),
+                id: (isLocked || keepMetadata) ? (oldRow?.id || '0') : '0',
+                state: (isLocked || keepMetadata) ? (oldRow?.state || 'PendingPayment') : 'PendingPayment',
+                date: isLocked ? oldRow.date : ((keepDates && oldRow?.date) ? oldRow.date : (distributedDates[index] || '')),
                 amount: money(generatedAmount),
                 type: '1',
                 label: 'Installment ' + (index + 1),
-                method: (keepMetadata && oldRow?.method != null) ? oldRow.method : defaultMethod,
-                methodCustom: keepMetadata && Boolean(oldRow?.methodCustom),
-                bank: oldRow?.bank || '',
-                cheque: oldRow?.cheque || ''
+                method: isLocked ? oldRow.method : ((keepMetadata && oldRow?.method != null) ? oldRow.method : defaultMethod),
+                methodCustom: isLocked ? true : (keepMetadata && Boolean(oldRow?.methodCustom)),
+                locked: isLocked,
+                lockedBadge: isLocked ? (oldRow.lockedBadge || 'Locked') : '',
+                bank: (isLocked || keepMetadata) ? (oldRow?.bank || '') : '',
+                cheque: (isLocked || keepMetadata) ? (oldRow?.cheque || '') : '',
+                transferRef: (isLocked || keepMetadata) ? (oldRow?.transferRef || '') : '',
+                cashHintText: oldRow?.cashHintText || '→ Property Cash Box'
             });
         }
 
         if (withTax) {
-            var oldVat = existing.find(function (row) { return row.type === '0'; });
+            var oldVat = existingAll.find(function (row) { return row.type === '0'; });
+            var vatLocked = Boolean(oldVat && oldVat.locked);
             rows.push({
-                id: oldVat?.id || '0',
-                state: oldVat?.state || 'PendingPayment',
-                date: (keepDates && oldVat?.date) ? oldVat.date : (distributedDates[distributedDates.length - 1] || ''),
-                amount: money(contractValue * 0.05),
+                id: (vatLocked || keepMetadata) ? (oldVat?.id || '0') : '0',
+                state: (vatLocked || keepMetadata) ? (oldVat?.state || 'PendingPayment') : 'PendingPayment',
+                date: vatLocked ? oldVat.date : ((keepDates && oldVat?.date) ? oldVat.date : (distributedDates[distributedDates.length - 1] || '')),
+                amount: vatLocked ? money(parseFloat(oldVat.amount) || 0) : money(contractValue * 0.05),
                 type: '0',
                 label: 'VAT',
-                method: (keepMetadata && oldVat?.method != null) ? oldVat.method : defaultMethod,
-                methodCustom: keepMetadata && Boolean(oldVat?.methodCustom),
-                bank: oldVat?.bank || '',
-                cheque: oldVat?.cheque || ''
+                method: vatLocked ? oldVat.method : ((keepMetadata && oldVat?.method != null) ? oldVat.method : defaultMethod),
+                methodCustom: vatLocked ? true : (keepMetadata && Boolean(oldVat?.methodCustom)),
+                locked: vatLocked,
+                lockedBadge: vatLocked ? (oldVat.lockedBadge || 'Locked') : '',
+                bank: (vatLocked || keepMetadata) ? (oldVat?.bank || '') : '',
+                cheque: (vatLocked || keepMetadata) ? (oldVat?.cheque || '') : '',
+                transferRef: (vatLocked || keepMetadata) ? (oldVat?.transferRef || '') : '',
+                cashHintText: oldVat?.cashHintText || '→ Property Cash Box'
             });
         }
 
-        schedule.innerHTML = '<table class="app-table w-full min-w-240 table-fixed text-left"><thead class="text-xs uppercase text-slate-400"><tr><th class="w-32 whitespace-nowrap px-3 py-3">Payment</th><th class="w-40 whitespace-nowrap px-3 py-3">Date</th><th class="w-36 whitespace-nowrap px-3 py-3">Standalone Amount</th><th class="w-24 whitespace-nowrap px-3 py-3">Entry Type</th><th class="w-36 whitespace-nowrap px-3 py-3">Payment Method</th><th class="px-3 py-3">Cheque details</th></tr></thead><tbody class="divide-y divide-slate-100">' +
+        schedule.innerHTML = '<table class="app-table w-full min-w-240 table-fixed text-left"><thead class="text-xs uppercase text-slate-400"><tr><th class="w-36 whitespace-nowrap px-3 py-3">Payment</th><th class="w-40 whitespace-nowrap px-3 py-3">Date</th><th class="w-36 whitespace-nowrap px-3 py-3">Amount</th><th class="w-20 whitespace-nowrap px-3 py-3">Type</th><th class="w-44 whitespace-nowrap px-3 py-3">Payment Method</th><th class="px-3 py-3">Payment details</th></tr></thead><tbody class="divide-y divide-slate-100">' +
             rows.map(function (row) {
                 var rowMethod = String(row.method ?? defaultMethod);
                 var isCheque = rowMethod === '0';
-                return '<tr>' +
-                    '<td class="px-3 py-3"><span class="text-sm font-semibold text-slate-700">' + row.label + '</span><input type="hidden" name="item.Id" value="' + row.id + '"><input type="hidden" name="item.State" value="' + row.state + '"></td>' +
-                    '<td class="px-3 py-3"><input type="date" name="item.Date" value="' + row.date + '" required class="input h-10 w-full min-w-0"></td>' +
-                    '<td class="px-3 py-3"><input type="number" name="item.Amount" value="' + row.amount + '" step="0.01" min="0.01" required class="input h-10 w-full min-w-0" placeholder="0.00"></td>' +
-                    '<td class="px-3 py-3"><input type="hidden" name="item.Type" value="' + row.type + '"><span class="badge bg-slate-100 text-slate-600">' + (row.type === '0' ? 'VAT' : 'Rent') + '</span></td>' +
-                    '<td class="px-3 py-3"><select name="item.TypeOfPayment" class="select h-10 w-full min-w-0" data-row-payment-method' + (row.methodCustom ? ' data-custom="true"' : '') + ' aria-label="Installment payment method">' +
+                var isTransfer = rowMethod === '1';
+                var isCash = rowMethod === '2';
+                var locked = Boolean(row.locked);
+                var lockedInputCls = locked ? ' bg-slate-100 text-slate-500 cursor-not-allowed' : '';
+                var lockedAttr = locked ? ' readonly' : '';
+                var methodCell = locked
+                    ? '<input type="hidden" name="item.TypeOfPayment" value="' + escapeAttribute(rowMethod) + '"><select disabled class="select h-10 w-full min-w-0 bg-slate-100 text-slate-500 cursor-not-allowed" data-row-payment-method data-locked="true" aria-label="Locked installment payment method">' +
                         '<option value="0"' + (rowMethod === '0' ? ' selected' : '') + '>Cheque</option>' +
                         '<option value="1"' + (rowMethod === '1' ? ' selected' : '') + '>Bank Transfer</option>' +
                         '<option value="2"' + (rowMethod === '2' ? ' selected' : '') + '>Cash</option>' +
-                    '</select></td>' +
-                    '<td class="px-3 py-3"><div class="' + (isCheque ? 'grid' : 'hidden') + ' w-full grid-cols-2 gap-2" data-row-cheque-fields><input name="item.Chqeue.BankName" value="' + escapeAttribute(isCheque ? row.bank : '') + '"' + (isCheque ? '' : ' readonly tabindex="-1"') + ' class="input h-10 w-full min-w-0" placeholder="Cheque issuing bank" aria-label="Cheque issuing bank"><input name="item.Chqeue.ChequeNo" value="' + escapeAttribute(isCheque ? row.cheque : '') + '"' + (isCheque ? '' : ' readonly tabindex="-1"') + ' class="input h-10 w-full min-w-0" placeholder="Cheque #" aria-label="Cheque number"></div><span class="' + (isCheque ? 'hidden' : 'inline') + ' text-xs text-slate-400" data-row-noncheque-hint>—</span></td>' +
+                      '</select>'
+                    : '<select name="item.TypeOfPayment" class="select h-10 w-full min-w-0" data-row-payment-method' + (row.methodCustom ? ' data-custom="true"' : '') + ' aria-label="Installment payment method">' +
+                        '<option value="0"' + (rowMethod === '0' ? ' selected' : '') + '>Cheque</option>' +
+                        '<option value="1"' + (rowMethod === '1' ? ' selected' : '') + '>Bank Transfer</option>' +
+                        '<option value="2"' + (rowMethod === '2' ? ' selected' : '') + '>Cash</option>' +
+                      '</select>';
+                return '<tr data-row-locked="' + (locked ? 'true' : 'false') + '"' + (locked ? ' class="bg-slate-50/70"' : '') + '>' +
+                    '<td class="px-3 py-3"><div class="flex flex-col gap-1"><span class="text-sm font-semibold text-slate-700">' + row.label + '</span>' + (locked ? '<span class="inline-flex w-fit items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">' + escapeAttribute(row.lockedBadge || 'Locked') + '</span>' : '') + '</div><input type="hidden" name="item.Id" value="' + row.id + '"><input type="hidden" name="item.State" value="' + row.state + '"></td>' +
+                    '<td class="px-3 py-3"><input type="date" name="item.Date" value="' + row.date + '" required' + lockedAttr + ' class="input h-10 w-full min-w-0' + lockedInputCls + '"></td>' +
+                    '<td class="px-3 py-3"><input type="number" name="item.Amount" value="' + row.amount + '" step="0.01" min="0.01" required' + lockedAttr + ' class="input h-10 w-full min-w-0' + lockedInputCls + '" placeholder="0.00"></td>' +
+                    '<td class="px-3 py-3"><input type="hidden" name="item.Type" value="' + row.type + '"><span class="badge bg-slate-100 text-slate-600">' + (row.type === '0' ? 'VAT' : 'Rent') + '</span></td>' +
+                    '<td class="px-3 py-3">' + methodCell + '</td>' +
+                    '<td class="px-3 py-3">' +
+                        '<div class="' + (isCheque ? 'grid' : 'hidden') + ' w-full grid-cols-2 gap-2" data-row-cheque-fields><input name="item.Chqeue.BankName" value="' + escapeAttribute(isCheque ? row.bank : '') + '"' + (isCheque && !locked ? '' : ' readonly tabindex="-1"') + ' class="input h-10 w-full min-w-0' + lockedInputCls + '" placeholder="Issuing Bank" aria-label="Cheque issuing bank"><input name="item.Chqeue.ChequeNo" value="' + escapeAttribute(isCheque ? row.cheque : '') + '"' + (isCheque && !locked ? '' : ' readonly tabindex="-1"') + ' class="input h-10 w-full min-w-0' + lockedInputCls + '" placeholder="Cheque #" aria-label="Cheque number"></div>' +
+                        '<div class="' + (isTransfer ? 'block' : 'hidden') + ' w-full" data-row-transfer-fields><input name="item.Transfer.ReferenceNumber" value="' + escapeAttribute(isTransfer ? (row.transferRef || '') : '') + '"' + (isTransfer && !locked ? '' : ' readonly tabindex="-1"') + ' class="input h-10 w-full min-w-0' + lockedInputCls + '" placeholder="Transfer Reference (Optional)" aria-label="Bank transfer reference"></div>' +
+                        '<span class="' + (isCash ? 'inline-flex' : 'hidden') + ' items-center rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-amber-900" data-row-cash-hint>' + escapeAttribute(row.cashHintText || '→ Property Cash Box') + '</span>' +
+                    '</td>' +
                     '</tr>';
             }).join('') + '</tbody></table>';
 
@@ -345,22 +389,40 @@
 
     function updateChequeRow(row) {
         if (!row) return;
+        var isLocked = row.dataset.rowLocked === 'true';
+        var hiddenMethod = row.querySelector('input[name="item.TypeOfPayment"]');
         var rowMethodSelect = row.querySelector('[data-row-payment-method]');
-        var isCheque = rowMethodSelect ? rowMethodSelect.value === '0' : (method && method.value === '0');
-        var wrapper = row.querySelector('[data-row-cheque-fields]');
-        var hint = row.querySelector('[data-row-noncheque-hint]');
-        if (wrapper) {
-            wrapper.classList.toggle('hidden', !isCheque);
-            wrapper.classList.toggle('grid', isCheque);
+        var rowVal = hiddenMethod ? hiddenMethod.value : (rowMethodSelect ? rowMethodSelect.value : (method ? method.value : '0'));
+        var isCheque = rowVal === '0';
+        var isTransfer = rowVal === '1';
+        var isCash = rowVal === '2';
+
+        var chequeWrap = row.querySelector('[data-row-cheque-fields]');
+        var transferWrap = row.querySelector('[data-row-transfer-fields]');
+        var cashHint = row.querySelector('[data-row-cash-hint]');
+
+        if (chequeWrap) {
+            chequeWrap.classList.toggle('hidden', !isCheque);
+            chequeWrap.classList.toggle('grid', isCheque);
         }
-        if (hint) {
-            hint.classList.toggle('hidden', isCheque);
-            hint.classList.toggle('inline', !isCheque);
+        if (transferWrap) {
+            transferWrap.classList.toggle('hidden', !isTransfer);
+            transferWrap.classList.toggle('block', isTransfer);
         }
+        if (cashHint) {
+            cashHint.classList.toggle('hidden', !isCash);
+            cashHint.classList.toggle('inline-flex', isCash);
+        }
+
         row.querySelectorAll('input[name^="item.Chqeue"]').forEach(function (input) {
-            input.readOnly = !isCheque;
-            input.tabIndex = isCheque ? 0 : -1;
-            if (!isCheque) input.value = '';
+            input.readOnly = !isCheque || isLocked;
+            input.tabIndex = (isCheque && !isLocked) ? 0 : -1;
+            if (!isCheque && !isLocked) input.value = '';
+        });
+        row.querySelectorAll('input[name="item.Transfer.ReferenceNumber"]').forEach(function (input) {
+            input.readOnly = !isTransfer || isLocked;
+            input.tabIndex = (isTransfer && !isLocked) ? 0 : -1;
+            if (!isTransfer && !isLocked) input.value = '';
         });
     }
 
@@ -409,6 +471,7 @@
     method?.addEventListener('change', function () {
         if (schedule) {
             schedule.querySelectorAll('[data-row-payment-method]').forEach(function (select) {
+                if (select.dataset.locked === 'true' || select.disabled) return;
                 if (select.dataset.custom !== 'true') {
                     select.value = method.value;
                 }

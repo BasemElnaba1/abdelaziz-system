@@ -31,7 +31,8 @@ public sealed record ContractPaymentScheduleSubmission(
     IReadOnlyList<string?> ChequeNumbers,
     IReadOnlyList<string?>? ExistingPaymentIds = null,
     IReadOnlyList<string?>? ExistingPaymentVersions = null,
-    IReadOnlyList<string?>? PaymentMethods = null);
+    IReadOnlyList<string?>? PaymentMethods = null,
+    IReadOnlyList<string?>? TransferReferences = null);
 
 public sealed record ContractCreatePreparation(
     CreateContractViewModel? Model,

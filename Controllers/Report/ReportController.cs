@@ -93,6 +93,19 @@ public sealed class ReportController : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> PropertyAccounts(
+        int? projectId,
+        HossamFullAuth.Models.Enums.PropertyAccountType? accountType,
+        DateTime? fromDate,
+        DateTime? toDate,
+        [FromServices] HossamFullAuth.Services.Accounts.IPropertyBankAccountService propertyBankAccountService)
+    {
+        var model = await propertyBankAccountService.GetAccountsReportAsync(
+            projectId, accountType, fromDate, toDate, HttpContext.RequestAborted);
+        return View(model);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Unit(
         int id,
         [Bind(Prefix = "Filters")] UnitFinancialHistoryFilterViewModel filters)

@@ -20,6 +20,7 @@ public static class ContractPaymentScheduleMapping
         {
             ScheduledChequeBankName = method == TypeOfPayment.Cheque ? schedule.BankNames.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
             ScheduledChequeNumber = method == TypeOfPayment.Cheque ? schedule.ChequeNumbers.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
+            ScheduledTransferReference = method == TypeOfPayment.BankTransfer ? schedule.TransferReferences?.ElementAtOrDefault(index)?.Trim() ?? string.Empty : string.Empty,
             Id = paymentId,
             Amount = paymentAmount,
             ContractId = contract.Id,

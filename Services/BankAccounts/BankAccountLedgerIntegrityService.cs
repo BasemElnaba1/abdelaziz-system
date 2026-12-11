@@ -46,6 +46,22 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
             .Select(item => item.InstallmentId!.Value).Distinct().ToArray();
         var chequeSettlementIds = transactions.Where(item => item.ChequeSettlementId.HasValue)
             .Select(item => item.ChequeSettlementId!.Value).Distinct().ToArray();
+        var paymentTransactionIds = transactions.Where(item => item.PaymentTransactionId.HasValue)
+            .Select(item => item.PaymentTransactionId!.Value).Distinct().ToArray();
+        var accountTransferIds = transactions.Where(item => item.AccountTransferId.HasValue)
+            .Select(item => item.AccountTransferId!.Value).Distinct().ToArray();
+
+        var cashBoxLinks = await context.PropertyBankAccounts.AsNoTracking()
+            .Where(item => !item.IsDeleted
+                           && item.IsActive
+                           && item.RoutingRole == RoutingRole.CashCollection
+                           && ids.Contains(item.BankAccountId))
+            .Select(item => new { item.ProjectId, item.BankAccountId })
+            .ToListAsync(cancellationToken);
+        var cashBoxByProject = cashBoxLinks
+            .GroupBy(item => item.ProjectId)
+            .ToDictionary(group => group.Key, group => group.First().BankAccountId);
+        var cashBoxProjectIds = cashBoxByProject.Keys.ToArray();
 
         var payments = await context.Payments.AsNoTracking()
             .Include(item => item.Cash).Include(item => item.Transfer).Include(item => item.Chqeue)
@@ -53,11 +69,14 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
             .Where(item => paymentIds.Contains(item.Id)
                            || (item.Cash != null && item.Cash.RequiresBankAccountTransaction
                                || item.Transfer != null && item.Transfer.RequiresBankAccountTransaction)
-                           && item.Contract != null
-                           && item.Contract.Unit != null
-                           && item.Contract.Unit.Project != null
-                           && item.Contract.Unit.Project.BankAccountsId.HasValue
-                           && ids.Contains(item.Contract.Unit.Project.BankAccountsId.Value))
+                           && ((item.TargetAccountId.HasValue && ids.Contains(item.TargetAccountId.Value))
+                               || (!item.TargetAccountId.HasValue
+                                   && item.Contract != null
+                                   && item.Contract.Unit != null
+                                   && item.Contract.Unit.Project != null
+                                   && ((item.Contract.Unit.Project.BankAccountsId.HasValue
+                                        && ids.Contains(item.Contract.Unit.Project.BankAccountsId.Value))
+                                       || (item.Cash != null && cashBoxProjectIds.Contains(item.Contract.Unit.ProjectId))))))
             .ToDictionaryAsync(item => item.Id, cancellationToken);
         var journals = await context.ChequeSettlementJournals.AsNoTracking()
             .Where(item => item.RequiresBankAccountTransaction && ids.Contains(item.BankAccountId))
@@ -79,6 +98,20 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
                                 && ids.Contains(item.TargetBankAccountId.Value))
                                || chequeSettlementIds.Contains(item.Id)))
             .ToDictionaryAsync(item => item.Id, cancellationToken);
+        var paymentTransactions = await context.PaymentTransactions.AsNoTracking()
+            .Include(item => item.PropertyBankAccount)
+            .Where(item => !item.IsDeleted
+                           && ((item.RequiresBankAccountTransaction
+                                && item.PropertyBankAccount != null
+                                && ids.Contains(item.PropertyBankAccount.BankAccountId))
+                               || paymentTransactionIds.Contains(item.Id)))
+            .ToDictionaryAsync(item => item.Id, cancellationToken);
+        var accountTransfers = await context.AccountTransfers.AsNoTracking()
+            .Where(item => !item.IsDeleted
+                           && (ids.Contains(item.FromAccountId)
+                               || ids.Contains(item.ToAccountId)
+                               || accountTransferIds.Contains(item.Id)))
+            .ToDictionaryAsync(item => item.Id, cancellationToken);
 
         return accounts.Select(account => Evaluate(
                 account,
@@ -89,7 +122,10 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
                 expenses,
                 salaries,
                 installments,
-                chequeSettlements))
+                chequeSettlements,
+                paymentTransactions,
+                accountTransfers,
+                cashBoxByProject))
             .ToList();
     }
 
@@ -102,7 +138,10 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         IReadOnlyList<ExpenseEntity> expenses,
         IReadOnlyList<Salaries> salaries,
         IReadOnlyList<InstallmentEntity> installments,
-        IReadOnlyDictionary<int, ChequeSettlement> chequeSettlements)
+        IReadOnlyDictionary<int, ChequeSettlement> chequeSettlements,
+        IReadOnlyDictionary<int, PaymentTransaction> paymentTransactions,
+        IReadOnlyDictionary<int, AccountTransfer> accountTransfers,
+        IReadOnlyDictionary<int, int> cashBoxByProject)
     {
         var issues = new List<BankAccountLedgerIntegrityIssue>();
         void Add(string code, string message)
@@ -127,7 +166,7 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
             if (reconstructed.HasValue && transaction.BalanceBefore != reconstructed.Value)
                 Add("BALANCE_CHAIN_BROKEN", "Ledger transactions do not form one continuous account chain.");
             reconstructed = transaction.BalanceAfter;
-            ValidateSource(account, transaction, payments, expenses, salaries, installments, chequeSettlements, Add);
+            ValidateSource(account, transaction, payments, expenses, salaries, installments, chequeSettlements, paymentTransactions, accountTransfers, Add);
         }
 
         if (reconstructed.HasValue && reconstructed.Value != account.AccountValue)
@@ -135,6 +174,17 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
 
         foreach (var payment in payments.Values)
         {
+            int? paymentAccountId = payment.TargetAccountId;
+            if (!paymentAccountId.HasValue)
+            {
+                var projId = payment.Contract?.Unit?.ProjectId;
+                if (payment.Cash != null && projId.HasValue && cashBoxByProject.TryGetValue(projId.Value, out var cashBoxId))
+                    paymentAccountId = cashBoxId;
+                else
+                    paymentAccountId = payment.Contract?.Unit?.Project?.BankAccountsId;
+            }
+            if (paymentAccountId != account.Id)
+                continue;
             if (payment.Cash?.RequiresBankAccountTransaction == true
                 && !transactions.Any(item => item.TransactionType == BankAccountTransactionType.CashPaymentReceipt
                                              && item.PaymentId == payment.Id && item.CashId == payment.Cash.Id))
@@ -161,6 +211,28 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         foreach (var settlement in chequeSettlements.Values.Where(item => item.RequiresBankAccountTransaction && item.TargetBankAccountId == account.Id))
             if (!transactions.Any(item => item.ChequeSettlementId == settlement.Id))
                 Add("KNOWN_POSTING_MISSING", "A post-ledger Returned Cheque settlement is missing its account transaction.");
+        foreach (var paymentTx in paymentTransactions.Values.Where(item => item.RequiresBankAccountTransaction && item.PropertyBankAccount?.BankAccountId == account.Id))
+            if (!transactions.Any(item => item.PaymentTransactionId == paymentTx.Id))
+                Add("KNOWN_POSTING_MISSING", "A post-ledger Payment transaction is missing its account transaction.");
+        foreach (var transfer in accountTransfers.Values)
+        {
+            if (transfer.FromAccountId == account.Id)
+            {
+                if (!transactions.Any(item => item.TransactionType == BankAccountTransactionType.InternalTransferOut && item.AccountTransferId == transfer.Id))
+                    Add("KNOWN_POSTING_MISSING", "An internal Cash-to-Bank transfer debit is missing its account transaction.");
+                if (transfer.Status == AccountTransferStatus.Reversed
+                    && !transactions.Any(item => item.TransactionType == BankAccountTransactionType.InternalTransferReversalIn && item.AccountTransferId == transfer.Id))
+                    Add("KNOWN_POSTING_MISSING", "A reversed internal transfer credit is missing its account transaction.");
+            }
+            if (transfer.ToAccountId == account.Id)
+            {
+                if (!transactions.Any(item => item.TransactionType == BankAccountTransactionType.InternalTransferIn && item.AccountTransferId == transfer.Id))
+                    Add("KNOWN_POSTING_MISSING", "An internal Cash-to-Bank transfer credit is missing its account transaction.");
+                if (transfer.Status == AccountTransferStatus.Reversed
+                    && !transactions.Any(item => item.TransactionType == BankAccountTransactionType.InternalTransferReversalOut && item.AccountTransferId == transfer.Id))
+                    Add("KNOWN_POSTING_MISSING", "A reversed internal transfer debit is missing its account transaction.");
+            }
+        }
 
         var status = issues.Count == 0
             ? BankAccountLedgerIntegrityStatus.Healthy
@@ -181,6 +253,8 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         IReadOnlyList<Salaries> salaries,
         IReadOnlyList<InstallmentEntity> installments,
         IReadOnlyDictionary<int, ChequeSettlement> chequeSettlements,
+        IReadOnlyDictionary<int, PaymentTransaction> paymentTransactions,
+        IReadOnlyDictionary<int, AccountTransfer> accountTransfers,
         Action<string, string> add)
     {
         if (transaction.BankAccountId != account.Id)
@@ -216,5 +290,14 @@ public sealed class BankAccountLedgerIntegrityService(AppDbContext context)
         if (transaction.InstallmentId.HasValue
             && installments.All(item => item.Id != transaction.InstallmentId || item.Amount != transaction.Amount))
             add("SOURCE_MISMATCH", "An Installment ledger source is missing or has a different amount.");
+        if (transaction.PaymentTransactionId.HasValue
+            && (!paymentTransactions.TryGetValue(transaction.PaymentTransactionId.Value, out var paymentTx)
+                || paymentTx.Amount != transaction.Amount))
+            add("SOURCE_MISMATCH", "A PaymentTransaction ledger source is missing or has a different amount.");
+        if (transaction.AccountTransferId.HasValue
+            && (!accountTransfers.TryGetValue(transaction.AccountTransferId.Value, out var transfer)
+                || transfer.Amount != transaction.Amount
+                || (transfer.FromAccountId != account.Id && transfer.ToAccountId != account.Id)))
+            add("SOURCE_MISMATCH", "An AccountTransfer ledger source is missing, mismatched, or references a different account.");
     }
 }

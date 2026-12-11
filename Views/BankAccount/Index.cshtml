@@ -20,7 +20,7 @@
                 <h1 class="text-3xl font-bold tracking-tight text-navy-900">Bank Accounts</h1>
                 <p class="mt-2 text-sm text-slate-500">Review current balances and open the authoritative transaction ledger for each account.</p>
             </div>
-            <div class="flex gap-2"><a asp-controller="Project" asp-action="Index" class="btn btn-primary no-underline">Manage from Properties</a><a asp-action="LedgerIntegrity" class="btn btn-outline no-underline">Ledger Integrity</a></div>
+            <div class="flex flex-wrap gap-2"><a asp-controller="AccountTransfer" asp-action="Index" class="btn btn-primary no-underline">Cash Boxes &amp; Transfers</a><a asp-controller="Project" asp-action="Index" class="btn btn-outline no-underline">Manage from Properties</a><a asp-action="LedgerIntegrity" class="btn btn-outline no-underline">Ledger Integrity</a></div>
         </div>
 
         @await Html.PartialAsync("~/Views/Shared/Components/UI/_ListSearch.cshtml")
@@ -42,7 +42,10 @@
                         @foreach (var account in Model.Accounts)
                         {
                             <tr class="transition-colors hover:bg-slate-50/70">
-                                <td class="px-6 py-4 font-semibold text-slate-800">@account.AccountName</td>
+                                <td class="px-6 py-4 font-semibold text-slate-800">
+                                    <span>@account.AccountName</span>
+                                    <span class="ml-2 badge @(account.AccountType == HossamFullAuth.Models.Enums.PropertyAccountType.Cash ? "badge-amber" : "badge-blue")">@(account.AccountType == HossamFullAuth.Models.Enums.PropertyAccountType.Cash ? "Cash Box" : "Bank")</span>
+                                </td>
                                 <td class="px-4 py-4 text-right font-semibold text-navy-900">@FinancialUiPresentation.Aed(account.AccountValue)</td>
                                 <td class="px-6 py-4"><div class="flex justify-end gap-2"><a asp-action="Transactions" asp-route-id="@account.Id" class="btn btn-primary btn-sm no-underline">View Transactions</a><a asp-action="Get" asp-route-id="@account.Id" class="btn btn-ghost btn-sm no-underline">Account Details</a><a asp-action="Edit" asp-route-id="@account.Id" class="btn btn-outline btn-sm no-underline">Edit</a></div></td>
                             </tr>

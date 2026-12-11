@@ -85,6 +85,16 @@ public sealed class BankAccountLedgerQueryService(
             $"Returned Cheque #{item.ChequeId} Cash Settlement (#{item.ChequeSettlementId})",
         BankAccountTransactionType.ReplacementChequeClearance =>
             $"Replacement Cheque {item.Cheque?.ChequeNo ?? "#" + item.ChequeId} Clearance (#{item.ChequeSettlementId})",
+        BankAccountTransactionType.InstallmentTransactionReceipt =>
+            $"Installment Collection Tx #{item.PaymentTransactionId}",
+        BankAccountTransactionType.InternalTransferOut =>
+            $"Internal Cash Sweep Out (Transfer #{item.AccountTransferId})",
+        BankAccountTransactionType.InternalTransferIn =>
+            $"Internal Cash Sweep In (Transfer #{item.AccountTransferId})",
+        BankAccountTransactionType.InternalTransferReversalIn =>
+            $"Internal Transfer Reversal In (Transfer #{item.AccountTransferId})",
+        BankAccountTransactionType.InternalTransferReversalOut =>
+            $"Internal Transfer Reversal Out (Transfer #{item.AccountTransferId})",
         BankAccountTransactionType.ReconciliationChequePosting =>
             $"Reconciliation execution #{item.FinancialReconciliationExecutionId}",
         BankAccountTransactionType.ExpensePayment or BankAccountTransactionType.ExpenseReversal =>

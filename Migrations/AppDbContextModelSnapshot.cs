@@ -17,6 +17,108 @@ namespace HossamFullAuth.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "9.0.18");
 
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.AccountTransfer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnOrder(0);
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AttachmentPath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FromAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReversalReason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReversedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ToAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("TransferDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUser");
+
+                    b.HasIndex("FromAccountId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("ToAccountId");
+
+                    b.HasIndex("UpdatedByUser");
+
+                    b.HasIndex("TransferDate", "Status");
+
+                    b.ToTable("AccountTransfer", t =>
+                        {
+                            t.HasCheckConstraint("CK_AccountTransfer_Amount", "Amount > 0");
+
+                            t.HasCheckConstraint("CK_AccountTransfer_DifferentAccounts", "FromAccountId <> ToAccountId");
+
+                            t.HasCheckConstraint("CK_AccountTransfer_Reversal", "(Status = 0 AND ReversedAt IS NULL) OR (Status = 1 AND ReversedAt IS NOT NULL AND ReversalReason <> '')");
+
+                            t.HasCheckConstraint("CK_AccountTransfer_Status", "Status IN (0, 1)");
+                        });
+                });
+
             modelBuilder.Entity("HossamFullAuth.Models.Entities.BankAccountLedgerBaseline", b =>
                 {
                     b.Property<int>("Id")
@@ -72,6 +174,9 @@ namespace HossamFullAuth.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnOrder(0);
 
+                    b.Property<int?>("AccountTransferId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("Amount")
                         .HasColumnType("decimal(18,2)");
 
@@ -126,6 +231,9 @@ namespace HossamFullAuth.Migrations
                     b.Property<int?>("PaymentId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PaymentTransactionId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("SalaryId")
                         .HasColumnType("INTEGER");
 
@@ -169,6 +277,10 @@ namespace HossamFullAuth.Migrations
 
                     b.HasIndex("PaymentId");
 
+                    b.HasIndex("PaymentTransactionId")
+                        .IsUnique()
+                        .HasFilter("PaymentTransactionId IS NOT NULL");
+
                     b.HasIndex("TransactionDate");
 
                     b.HasIndex("TransferId")
@@ -176,6 +288,10 @@ namespace HossamFullAuth.Migrations
                         .HasFilter("TransferId IS NOT NULL");
 
                     b.HasIndex("UpdatedByUser");
+
+                    b.HasIndex("AccountTransferId", "TransactionType")
+                        .IsUnique()
+                        .HasFilter("AccountTransferId IS NOT NULL");
 
                     b.HasIndex("BankAccountId", "Id");
 
@@ -203,13 +319,13 @@ namespace HossamFullAuth.Migrations
 
                             t.HasCheckConstraint("CK_BankAccountTransaction_Direction", "Direction IN (1, 2)");
 
-                            t.HasCheckConstraint("CK_BankAccountTransaction_DirectionByType", "(TransactionType IN (1, 10, 11, 12, 13, 14, 15, 16, 21, 42) AND Direction = 1) OR (TransactionType IN (20, 30, 40, 41) AND Direction = 2)");
+                            t.HasCheckConstraint("CK_BankAccountTransaction_DirectionByType", "(TransactionType IN (1, 10, 11, 12, 13, 14, 15, 16, 17, 21, 42, 51, 52) AND Direction = 1) OR (TransactionType IN (20, 30, 40, 41, 50, 53) AND Direction = 2)");
 
                             t.HasCheckConstraint("CK_BankAccountTransaction_NotDeleted", "IsDeleted = 0");
 
-                            t.HasCheckConstraint("CK_BankAccountTransaction_Source", "(TransactionType = 1 AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType = 10 AND PaymentId IS NOT NULL AND CashId IS NOT NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType = 11 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NOT NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType = 12 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType = 13 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NOT NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType IN (14, 15, 16) AND ChequeSettlementId IS NOT NULL AND ChequeId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType IN (20, 21) AND ExpenseId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL) OR (TransactionType = 30 AND SalaryId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND InstallmentId IS NULL) OR (TransactionType IN (40, 41, 42) AND InstallmentId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL)");
+                            t.HasCheckConstraint("CK_BankAccountTransaction_Source", "(TransactionType = 1 AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType = 10 AND PaymentId IS NOT NULL AND CashId IS NOT NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType = 11 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NOT NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType = 12 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType = 13 AND PaymentId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NOT NULL AND ChequeSettlementJournalId IS NOT NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NOT NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType IN (14, 15, 16) AND ChequeSettlementId IS NOT NULL AND ChequeId IS NOT NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeSettlementJournalId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType = 17 AND PaymentTransactionId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND AccountTransferId IS NULL) OR (TransactionType IN (20, 21) AND ExpenseId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType = 30 AND SalaryId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType IN (40, 41, 42) AND InstallmentId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND PaymentTransactionId IS NULL AND AccountTransferId IS NULL) OR (TransactionType IN (50, 51, 52, 53) AND AccountTransferId IS NOT NULL AND PaymentId IS NULL AND CashId IS NULL AND TransferId IS NULL AND ChequeId IS NULL AND ChequeSettlementJournalId IS NULL AND ChequeSettlementId IS NULL AND FinancialReconciliationExecutionId IS NULL AND ExpenseId IS NULL AND SalaryId IS NULL AND InstallmentId IS NULL AND PaymentTransactionId IS NULL)");
 
-                            t.HasCheckConstraint("CK_BankAccountTransaction_Type", "TransactionType IN (1, 10, 11, 12, 13, 14, 15, 16, 20, 21, 30, 40, 41, 42)");
+                            t.HasCheckConstraint("CK_BankAccountTransaction_Type", "TransactionType IN (1, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 30, 40, 41, 42, 50, 51, 52, 53)");
                         });
                 });
 
@@ -224,8 +340,34 @@ namespace HossamFullAuth.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AccountNumberOrIban")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<int>("AccountType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<decimal>("AccountValue")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Branch")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
 
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("TEXT");
@@ -254,7 +396,10 @@ namespace HossamFullAuth.Migrations
 
                     b.HasIndex("UpdatedByUser");
 
-                    b.ToTable("BankAccount");
+                    b.ToTable("BankAccount", t =>
+                        {
+                            t.HasCheckConstraint("CK_BankAccount_AccountType", "AccountType IN (0, 1)");
+                        });
                 });
 
             modelBuilder.Entity("HossamFullAuth.Models.Entities.Bounce", b =>
@@ -517,7 +662,7 @@ namespace HossamFullAuth.Migrations
 
                             t.HasCheckConstraint("CK_Cheque_DepositAttemptCount", "DepositAttemptCount >= 0");
 
-                            t.HasCheckConstraint("CK_Cheque_Workflow", "(Status = 0 AND ReturnedDate IS NULL) OR (Status = 1 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND (ReturnedDate IS NULL OR (DepositAttemptCount >= 2 AND ReturnReason <> ''))) OR (Status = 2 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NOT NULL AND (ReturnedDate IS NULL OR (ReturnedDate <= DateOfCollect AND ReturnReason <> ''))) OR (Status = 3 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR (Status = 4 AND DateInsideAccount IS NOT NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '')");
+                            t.HasCheckConstraint("CK_Cheque_Workflow", "(Status = 0 AND ReturnedDate IS NULL) OR (Status = 1 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND (ReturnedDate IS NULL OR (DepositAttemptCount >= 2 AND ReturnReason <> ''))) OR (Status = 2 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NOT NULL AND (ReturnedDate IS NULL OR (ReturnedDate <= DateOfCollect AND ReturnReason <> ''))) OR (Status = 3 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR (Status = 4 AND DateInsideAccount IS NOT NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR (Status = 5 AND ReturnedDate IS NOT NULL AND ReturnReason <> '')");
                         });
                 });
 
@@ -1944,7 +2089,14 @@ namespace HossamFullAuth.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ScheduledTransferReference")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("State")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TargetAccountId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("TransferId")
@@ -1982,6 +2134,8 @@ namespace HossamFullAuth.Migrations
 
                     b.HasIndex("CreatedByUser");
 
+                    b.HasIndex("TargetAccountId");
+
                     b.HasIndex("TransferId")
                         .IsUnique();
 
@@ -1994,6 +2148,121 @@ namespace HossamFullAuth.Migrations
                             t.HasCheckConstraint("CK_Payment_Method", "(TypeOfPayment = 0 AND TransferId IS NULL AND CashId IS NULL AND (State = 1 OR ChqeueId IS NOT NULL)) OR (TypeOfPayment = 1 AND ChqeueId IS NULL AND CashId IS NULL AND (State = 1 OR TransferId IS NOT NULL)) OR (TypeOfPayment = 2 AND ChqeueId IS NULL AND TransferId IS NULL AND (State = 1 OR CashId IS NOT NULL))");
 
                             t.HasCheckConstraint("CK_Payment_ObligationPeriod", "ObligationPeriodStart IS NULL AND ObligationPeriodEnd IS NULL OR ObligationPeriodStart IS NOT NULL AND ObligationPeriodEnd IS NOT NULL AND ObligationPeriodEnd >= ObligationPeriodStart");
+                        });
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.PaymentTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnOrder(0);
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ChequeBankName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ChequeDueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ChequeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ChequeNumber")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PropertyBankAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReceiptNumber")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReplacedByTransactionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RequiresBankAccountTransaction")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReturnReason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReturnedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ScheduledInstallmentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChequeId");
+
+                    b.HasIndex("CreatedByUser");
+
+                    b.HasIndex("PropertyBankAccountId");
+
+                    b.HasIndex("ReplacedByTransactionId");
+
+                    b.HasIndex("ScheduledInstallmentId");
+
+                    b.HasIndex("UpdatedByUser");
+
+                    b.ToTable("PaymentTransaction", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentTransaction_Amount", "Amount > 0");
+
+                            t.HasCheckConstraint("CK_PaymentTransaction_Method", "Method IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("CK_PaymentTransaction_Status", "Status IN (0, 1, 2, 3, 4)");
                         });
                 });
 
@@ -2098,6 +2367,102 @@ namespace HossamFullAuth.Migrations
                     b.ToTable("ProjectOwners", t =>
                         {
                             t.HasCheckConstraint("CK_ProjectOwner_OwnershipPercentage", "OwnershipPercentage > 0 AND OwnershipPercentage <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.PropertyBankAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnOrder(0);
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AccountNumberOrIban")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AccountType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BankAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Branch")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RoutingRole")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("UpdatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId")
+                        .IsUnique()
+                        .HasFilter("IsDeleted = 0 AND IsActive = 1 AND RoutingRole = 1");
+
+                    b.HasIndex("CreatedByUser");
+
+                    b.HasIndex("UpdatedByUser");
+
+                    b.HasIndex("ProjectId", "IsActive");
+
+                    b.HasIndex("ProjectId", "RoutingRole")
+                        .IsUnique()
+                        .HasFilter("IsDeleted = 0 AND IsActive = 1 AND RoutingRole = 1");
+
+                    b.HasIndex("ProjectId", "AccountType", "IsActive");
+
+                    b.ToTable("PropertyBankAccount", t =>
+                        {
+                            t.HasCheckConstraint("CK_PropertyBankAccount_AccountType", "AccountType IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_PropertyBankAccount_RoleMatchesType", "(RoutingRole = 1 AND AccountType = 1) OR (RoutingRole IN (0, 2) AND AccountType = 0)");
+
+                            t.HasCheckConstraint("CK_PropertyBankAccount_RoutingRole", "RoutingRole IN (0, 1, 2)");
                         });
                 });
 
@@ -2496,6 +2861,82 @@ namespace HossamFullAuth.Migrations
                     b.HasIndex("UpdatedByUser");
 
                     b.ToTable("Salaries");
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.ScheduledInstallment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnOrder(0);
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ContractId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("InstallmentNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("LegacyPaymentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdatedByUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUser");
+
+                    b.HasIndex("LegacyPaymentId")
+                        .IsUnique()
+                        .HasFilter("LegacyPaymentId IS NOT NULL");
+
+                    b.HasIndex("UpdatedByUser");
+
+                    b.HasIndex("ContractId", "InstallmentNumber");
+
+                    b.ToTable("ScheduledInstallment", t =>
+                        {
+                            t.HasCheckConstraint("CK_ScheduledInstallment_Amount", "Amount >= 0");
+
+                            t.HasCheckConstraint("CK_ScheduledInstallment_PaidAmount", "PaidAmount >= 0");
+
+                            t.HasCheckConstraint("CK_ScheduledInstallment_Status", "Status IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("HossamFullAuth.Models.Entities.Supplier", b =>
@@ -3133,6 +3574,10 @@ namespace HossamFullAuth.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("RequiresBankAccountTransaction")
                         .HasColumnType("INTEGER");
 
@@ -3505,6 +3950,48 @@ namespace HossamFullAuth.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.AccountTransfer", b =>
+                {
+                    b.HasOne("HossamFullAuth.Models.Users", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Entities.BankAccounts", "FromAccount")
+                        .WithMany()
+                        .HasForeignKey("FromAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HossamFullAuth.Models.Entities.BankAccounts", "ToAccount")
+                        .WithMany()
+                        .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Users", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("FromAccount");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("ToAccount");
+
+                    b.Navigation("UpdatedBy");
+                });
+
             modelBuilder.Entity("HossamFullAuth.Models.Entities.BankAccountLedgerBaseline", b =>
                 {
                     b.HasOne("HossamFullAuth.Models.Entities.BankAccounts", "BankAccount")
@@ -3534,6 +4021,11 @@ namespace HossamFullAuth.Migrations
 
             modelBuilder.Entity("HossamFullAuth.Models.Entities.BankAccountTransaction", b =>
                 {
+                    b.HasOne("HossamFullAuth.Models.Entities.AccountTransfer", "AccountTransfer")
+                        .WithMany()
+                        .HasForeignKey("AccountTransferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HossamFullAuth.Models.Entities.BankAccounts", "BankAccount")
                         .WithMany()
                         .HasForeignKey("BankAccountId")
@@ -3586,6 +4078,11 @@ namespace HossamFullAuth.Migrations
                         .HasForeignKey("PaymentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("HossamFullAuth.Models.Entities.PaymentTransaction", "PaymentTransaction")
+                        .WithMany()
+                        .HasForeignKey("PaymentTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HossamFullAuth.Models.Entities.Salaries", "Salary")
                         .WithMany()
                         .HasForeignKey("SalaryId")
@@ -3601,6 +4098,8 @@ namespace HossamFullAuth.Migrations
                         .HasForeignKey("UpdatedByUser")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AccountTransfer");
 
                     b.Navigation("BankAccount");
 
@@ -3621,6 +4120,8 @@ namespace HossamFullAuth.Migrations
                     b.Navigation("Installment");
 
                     b.Navigation("Payment");
+
+                    b.Navigation("PaymentTransaction");
 
                     b.Navigation("Salary");
 
@@ -4392,6 +4893,11 @@ namespace HossamFullAuth.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HossamFullAuth.Models.Entities.BankAccounts", "TargetAccount")
+                        .WithMany()
+                        .HasForeignKey("TargetAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HossamFullAuth.Models.Entities.Transfer", "Transfer")
                         .WithMany()
                         .HasForeignKey("TransferId")
@@ -4411,7 +4917,57 @@ namespace HossamFullAuth.Migrations
 
                     b.Navigation("CreatedBy");
 
+                    b.Navigation("TargetAccount");
+
                     b.Navigation("Transfer");
+
+                    b.Navigation("UpdatedBy");
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.PaymentTransaction", b =>
+                {
+                    b.HasOne("HossamFullAuth.Models.Entities.Cheque", "Cheque")
+                        .WithMany()
+                        .HasForeignKey("ChequeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HossamFullAuth.Models.Users", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Entities.PropertyBankAccount", "PropertyBankAccount")
+                        .WithMany()
+                        .HasForeignKey("PropertyBankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HossamFullAuth.Models.Entities.PaymentTransaction", "ReplacedByTransaction")
+                        .WithMany()
+                        .HasForeignKey("ReplacedByTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HossamFullAuth.Models.Entities.ScheduledInstallment", "ScheduledInstallment")
+                        .WithMany("Transactions")
+                        .HasForeignKey("ScheduledInstallmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Users", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cheque");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("PropertyBankAccount");
+
+                    b.Navigation("ReplacedByTransaction");
+
+                    b.Navigation("ScheduledInstallment");
 
                     b.Navigation("UpdatedBy");
                 });
@@ -4466,6 +5022,41 @@ namespace HossamFullAuth.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.PropertyBankAccount", b =>
+                {
+                    b.HasOne("HossamFullAuth.Models.Entities.BankAccounts", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Users", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Entities.Project", "Project")
+                        .WithMany("PropertyBankAccounts")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Users", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BankAccount");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("UpdatedBy");
                 });
 
             modelBuilder.Entity("HossamFullAuth.Models.Entities.Refunds", b =>
@@ -4678,6 +5269,40 @@ namespace HossamFullAuth.Migrations
                     b.Navigation("CreatedBy");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("UpdatedBy");
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.ScheduledInstallment", b =>
+                {
+                    b.HasOne("HossamFullAuth.Models.Entities.Contract", "Contract")
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Users", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HossamFullAuth.Models.Entities.Payment", "LegacyPayment")
+                        .WithMany()
+                        .HasForeignKey("LegacyPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HossamFullAuth.Models.Users", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUser")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LegacyPayment");
 
                     b.Navigation("UpdatedBy");
                 });
@@ -5183,6 +5808,8 @@ namespace HossamFullAuth.Migrations
                 {
                     b.Navigation("ProjectOwners");
 
+                    b.Navigation("PropertyBankAccounts");
+
                     b.Navigation("Units");
                 });
 
@@ -5191,6 +5818,11 @@ namespace HossamFullAuth.Migrations
                     b.Navigation("Expensess");
 
                     b.Navigation("RequiredGoods");
+                });
+
+            modelBuilder.Entity("HossamFullAuth.Models.Entities.ScheduledInstallment", b =>
+                {
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("HossamFullAuth.Models.Entities.Supplier", b =>

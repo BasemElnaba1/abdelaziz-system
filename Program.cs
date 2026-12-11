@@ -109,6 +109,10 @@ builder.Services.AddScoped<IApplicationLogManagerService, ApplicationLogManagerS
 builder.Services.AddScoped<IBankAccountServiceManager, BankAccountServiceManager>();
 builder.Services.AddScoped<IBankAccountSelectionService, BankAccountSelectionService>();
 builder.Services.AddScoped<IPropertyBankAccountResolver, PropertyBankAccountResolver>();
+builder.Services.AddScoped<IPaymentRoutingService, PaymentRoutingService>();
+builder.Services.AddScoped<IPropertyBankAccountService, PropertyBankAccountService>();
+builder.Services.AddScoped<IAccountTransferService, AccountTransferService>();
+builder.Services.AddScoped<ICollectionsService, CollectionsService>();
 builder.Services.AddScoped<IBankAccountLedgerIntegrityService, BankAccountLedgerIntegrityService>();
 builder.Services.AddScoped<IBankAccountLedgerQueryService, BankAccountLedgerQueryService>();
 builder.Services.AddScoped<IOwnerAccountActivationService, OwnerAccountActivationService>();

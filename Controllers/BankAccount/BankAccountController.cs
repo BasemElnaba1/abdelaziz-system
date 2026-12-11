@@ -1,4 +1,4 @@
-﻿using HossamFullAuth .Services.Accounts;
+using HossamFullAuth .Services.Accounts;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc; 
 using HossamFullAuth .Models;
@@ -78,7 +78,8 @@ namespace HossamFullAuth .Controllers.BankAccount
                             account = new
                             {
                                 account!.Id,
-                                account.AccountName
+                                account.AccountName,
+                                accountType = (int)account.AccountType
                             }
                         });
                     }
@@ -99,6 +100,53 @@ namespace HossamFullAuth .Controllers.BankAccount
             return viewModel.Modal
                 ? PartialView("~/Views/BankAccount/Components/_BankAccountCreateModal.cshtml", viewModel)
                 : View(viewModel);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = RoleName.All)]
+        [ValidateAntiForgeryToken]
+        public ActionResult AutoCreateCashBox(string? propertyName, int? projectId)
+        {
+            var baseLabel = string.IsNullOrWhiteSpace(propertyName)
+                ? "Property Cash Box"
+                : $"{propertyName.Trim()} Cash Box";
+
+            var candidateName = baseLabel;
+            var allNames = _bankAccountManagerService.GetAllAccounts()
+                .Select(a => a.AccountName)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var suffix = 2;
+            while (allNames.Contains(candidateName))
+            {
+                candidateName = $"{baseLabel} #{suffix++}";
+            }
+
+            var model = new CreateBankAccountViewModel
+            {
+                AccountName = candidateName,
+                AccountType = PropertyAccountType.Cash,
+                AccountValue = 0m,
+                ProjectId = projectId,
+                Modal = true
+            };
+
+            if (!_bankAccountManagerService.Create(model))
+            {
+                return BadRequest(new { succeeded = false, message = "Could not create the Cash Box account. Please sign in and try again." });
+            }
+
+            var created = _bankAccountManagerService.Get(model.Id);
+            return Json(new
+            {
+                succeeded = true,
+                account = new
+                {
+                    created!.Id,
+                    created.AccountName,
+                    accountType = (int)created.AccountType
+                }
+            });
         }
 
         [HttpGet]

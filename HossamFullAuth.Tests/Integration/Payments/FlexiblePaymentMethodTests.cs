@@ -240,13 +240,15 @@ public sealed class FlexiblePaymentMethodTests
         Assert.Contains("returned to tenant", updated.Notes);
         Assert.Contains("Tenant paid cash at office", updated.Notes);
 
-        // Original cheque archived (soft-deleted) so it disappears from active cheque queues
+        // Original cheque preserved in DB with Cancelled status & audit metadata (never deleted)
         var archivedCheque = await scenario.Database.Context.Cheques
             .IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(c => c.Id == originalChequeId);
-        Assert.True(archivedCheque.IsDeleted);
-        Assert.Equal(0, await scenario.Database.Context.Cheques.CountAsync(c => !c.IsDeleted));
+        Assert.False(archivedCheque.IsDeleted);
+        Assert.Equal(ChequeStatus.Cancelled, archivedCheque.Status);
+        Assert.NotNull(archivedCheque.ReturnedDate);
+        Assert.Equal(0, await scenario.Database.Context.Cheques.CountAsync(c => !c.IsDeleted && c.Status != ChequeStatus.Cancelled));
 
         // Contract / Unit / Property relationships untouched
         Assert.Equal(originalContractId, updated.ContractId);
@@ -277,15 +279,34 @@ public sealed class FlexiblePaymentMethodTests
             var account = TestDataBuilder.Audit(new BankAccounts
             {
                 AccountName = "Flexible Method Account",
+                AccountType = PropertyAccountType.Bank,
                 AccountValue = InitialBankBalance
             });
-            context.BankAccounts.Add(account);
+            var cashBox = TestDataBuilder.Audit(new BankAccounts
+            {
+                AccountName = "Flexible Cash Box",
+                AccountType = PropertyAccountType.Cash,
+                AccountValue = 0m
+            });
+            context.BankAccounts.AddRange(account, cashBox);
             await context.SaveChangesAsync();
 
             var project = TestDataBuilder.Project("Flexible Tower");
             project.BankAccountsId = account.Id;
             var tenant = TestDataBuilder.Tenant("flexible-tenant");
             context.AddRange(project, tenant);
+            await context.SaveChangesAsync();
+
+            context.PropertyBankAccounts.Add(TestDataBuilder.Audit(new PropertyBankAccount
+            {
+                ProjectId = project.Id,
+                BankAccountId = cashBox.Id,
+                AccountName = cashBox.AccountName,
+                AccountType = PropertyAccountType.Cash,
+                RoutingRole = RoutingRole.CashCollection,
+                IsDefault = true,
+                IsActive = true
+            }));
             await context.SaveChangesAsync();
 
             var unit = TestDataBuilder.Unit(project.Id, "FLX-101");

@@ -83,7 +83,11 @@ namespace HossamFullAuth.Services.Core
                 Id =viewModel.Id,
                 Version = viewModel.Version == Guid.Empty ? Guid.NewGuid() : viewModel.Version,
                 AccountName = viewModel.AccountName,
-                AccountValue = viewModel.AccountValue
+                AccountValue = viewModel.AccountValue,
+                AccountType = viewModel.AccountType,
+                BankName = viewModel.AccountType == Models.Enums.PropertyAccountType.Cash ? string.Empty : (viewModel.BankName?.Trim() ?? string.Empty),
+                AccountNumberOrIban = viewModel.AccountType == Models.Enums.PropertyAccountType.Cash ? string.Empty : (viewModel.AccountNumberOrIban?.Trim() ?? string.Empty),
+                Branch = viewModel.AccountType == Models.Enums.PropertyAccountType.Cash ? string.Empty : (viewModel.Branch?.Trim() ?? string.Empty)
             };
         }
 
@@ -156,13 +160,15 @@ namespace HossamFullAuth.Services.Core
                 Id = cheque.Id,
                 Version = cheque.Version == Guid.Empty ? Guid.NewGuid() : cheque.Version,
                 Amount = cheque.Amount,
-                BankStateAtt = cheque.BankStateAtt,
+                BankStateAtt = cheque.BankStateAtt ?? string.Empty,
                 ReceivedDate = cheque.ReceivedDate,
-                BankName = cheque.BankName ?? string.Empty,
-                ChequeNo = cheque.ChequeNo ?? string.Empty,
-                CopyAtt = cheque.CopyAtt,
-                DateOfCollectAtt = cheque.DateOfCollectAtt,
-                ReturnReason = string.Empty
+                BankName = cheque.BankName?.Trim() ?? string.Empty,
+                ChequeNo = cheque.ChequeNo?.Trim() ?? string.Empty,
+                CopyAtt = cheque.CopyAtt ?? string.Empty,
+                DateOfCollectAtt = cheque.DateOfCollectAtt ?? string.Empty,
+                ReturnProofAtt = cheque.ReturnProofAtt ?? string.Empty,
+                ReturnReason = string.Empty,
+                ReturnNotes = cheque.ReturnNotes?.Trim() ?? string.Empty
             };
         }
 
@@ -171,13 +177,13 @@ namespace HossamFullAuth.Services.Core
             return new Models.Entities.Termination
             {
                 Id = termination.Id,
-                AddcAtt = termination.ADDC,
+                AddcAtt = termination.ADDC ?? string.Empty,
                 Date = termination.Date,
                 ContractId = termination.ContractId,
-                LetterAtt = termination.Letter,
-                PaymentApprovalAtt = termination.PaymentApproval,
-                TawtheeqAtt = termination.Tawtheeq,
-                TerminationDetails = termination.TerminationDetails,
+                LetterAtt = termination.Letter ?? string.Empty,
+                PaymentApprovalAtt = termination.PaymentApproval ?? string.Empty,
+                TawtheeqAtt = termination.Tawtheeq ?? string.Empty,
+                TerminationDetails = termination.TerminationDetails?.Trim() ?? string.Empty,
             };
         }
 
@@ -187,10 +193,10 @@ namespace HossamFullAuth.Services.Core
             {
                 Id = cash.Id,
                 Amount = cash.Amount,
-                BankStateAtt = cash.BankState,
+                BankStateAtt = cash.BankState ?? string.Empty,
                 DateInsideAccount = cash.DateInsideAccount,
                 ReceivedDate = cash.ReceivedDate,
-                DepositRecAtt = cash.DepositRec
+                DepositRecAtt = cash.DepositRec ?? string.Empty
             };
         }
 
@@ -227,15 +233,17 @@ namespace HossamFullAuth.Services.Core
                 Amount = payment.Amount,
                 Date = payment.Date,
                 Version = payment.Version == Guid.Empty ? Guid.NewGuid() : payment.Version,
-                ScheduledChequeBankName = payment.ScheduledChequeBankName,
-                ScheduledChequeNumber = payment.ScheduledChequeNumber,
+                ScheduledChequeBankName = payment.ScheduledChequeBankName?.Trim() ?? string.Empty,
+                ScheduledChequeNumber = payment.ScheduledChequeNumber?.Trim() ?? string.Empty,
+                ScheduledTransferReference = payment.ScheduledTransferReference?.Trim() ?? string.Empty,
+                TargetAccountId = payment.TargetAccountId,
                 ObligationPeriodStart = payment.ObligationPeriodStart ?? payment.Date.Date,
                 ObligationPeriodEnd = payment.ObligationPeriodEnd ?? payment.Date.Date,
                 State = payment.State,
                 Type = payment.Type,
                 TypeOfPayment = payment.TypeOfPayment,
                 Id = payment.Id,
-                Notes = payment.Notes,
+                Notes = payment.Notes?.Trim() ?? string.Empty,
                 ContractId = payment.ContractId
             };
         }
@@ -249,18 +257,19 @@ namespace HossamFullAuth.Services.Core
                 ContractState = contract.ContractState,
                 UnitId = contract.UnitId,
                 EndDate = contract.EndDate,
-                SignAtt = contract.SignAtt,
+                SignAtt = contract.SignAtt ?? string.Empty,
                 Id = contract.Id,
                 NoOfPayments = contract.NoOfPayments,
                 TypeOfPayment = contract.TypeOfPayment,
                 StartDate = contract.StartDate,
                 CreateContractDate = contract.CreateDate,
                 TenantId = contract.TenantId,
-                TawtheeqAtt = contract.TawtheeqAtt,
-                TawtheeqNo = contract.TawtheeqNo,
+                TawtheeqAtt = contract.TawtheeqAtt ?? string.Empty,
+                TawtheeqNo = contract.TawtheeqNo?.Trim() ?? string.Empty,
                 DepositId = contract.DepositId,
                 Deposit = contract.Deposit.DepositViewModelToModel(),
-                Notes = contract.Notes,
+                Notes = contract.Notes?.Trim() ?? string.Empty,
+                InvoiceNo = contract.InvoiceNo ?? string.Empty,
                 HossamFullAuthTaxes = contract.HossamFullAuthTaxes
                 
             };

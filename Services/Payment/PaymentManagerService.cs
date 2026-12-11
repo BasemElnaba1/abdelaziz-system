@@ -126,16 +126,24 @@ namespace HossamFullAuth.Services.Payment
         {
             var payment = GetPaymnetIncludeAll(id);
             if (payment == null) return null;
-            var isUnrecorded = IsUnrecordedPending(payment);
-            var isSwitchableCheque = allowChequeSwitch && IsSwitchableUnpaidCheque(payment);
-            if (!isUnrecorded && !isSwitchableCheque) return null;
 
             var evaluations = await FinancialEvaluator.EvaluateManyAsync([id], cancellationToken);
             if (!evaluations.TryGetValue(id, out var evaluation)) return null;
-            if (isUnrecorded && evaluation.Status != FinancialCollectionStatus.Outstanding) return null;
-            if (isSwitchableCheque && evaluation.Status != FinancialCollectionStatus.AwaitingChequeClearance) return null;
 
             ApplyPresentation(payment, evaluation, DateTime.Today);
+
+            var mutability = PaymentMethodMutabilityGuard.Evaluate(payment);
+            var isUnrecorded = IsUnrecordedPending(payment);
+            var isSwitchableCheque = allowChequeSwitch
+                && mutability.CanSwitchMethod
+                && mutability.RequiresChequeCancellation;
+
+            if (!isUnrecorded && !isSwitchableCheque) return null;
+            if (isUnrecorded && evaluation.Status != FinancialCollectionStatus.Outstanding) return null;
+            if (isSwitchableCheque
+                && evaluation.Status is not (FinancialCollectionStatus.AwaitingChequeClearance or FinancialCollectionStatus.Returned))
+                return null;
+
             payment.OriginalTypeOfPayment = payment.TypeOfPayment;
             payment.AllowMethodChange = true;
             if (isSwitchableCheque)
@@ -145,6 +153,8 @@ namespace HossamFullAuth.Services.Payment
                     : payment.ScheduledChequeNumber;
                 payment.TypeOfPayment = TypeOfPayment.Cash;
             }
+
+            await PopulateRoutingPreviewAsync(payment, cancellationToken);
             return payment;
         }
 
@@ -229,8 +239,12 @@ namespace HossamFullAuth.Services.Payment
         public bool PreparePaymentForRetry(ViewPaymentViewModel payment)
         {
             var scheduled = GetPaymnetIncludeAll(payment.Id);
+            if (scheduled == null) return false;
             var isUnrecorded = IsUnrecordedPending(scheduled);
-            var isSwitchableCheque = payment.AllowMethodChange && IsSwitchableUnpaidCheque(scheduled);
+            var mutability = PaymentMethodMutabilityGuard.Evaluate(scheduled);
+            var isSwitchableCheque = payment.AllowMethodChange
+                && mutability.CanSwitchMethod
+                && mutability.RequiresChequeCancellation;
             if (!isUnrecorded && !isSwitchableCheque)
             {
                 return false;
@@ -243,6 +257,9 @@ namespace HossamFullAuth.Services.Payment
             payment.State = scheduled.State;
             payment.Type = scheduled.Type;
             payment.OriginalTypeOfPayment = scheduled.TypeOfPayment;
+            payment.CanSwitchMethod = mutability.CanSwitchMethod;
+            payment.IsMethodHardLocked = mutability.IsHardLocked;
+            payment.MethodLockReason = mutability.Reason;
             if (isSwitchableCheque)
             {
                 payment.ChqeueId = scheduled.ChqeueId;
@@ -251,17 +268,29 @@ namespace HossamFullAuth.Services.Payment
                     ? scheduled.Chqeue.ChequeNo
                     : scheduled.ScheduledChequeNumber;
             }
+            PopulateRoutingPreviewAsync(payment).GetAwaiter().GetResult();
             return true;
         }
 
+        private async Task PopulateRoutingPreviewAsync(
+            ViewPaymentViewModel payment,
+            CancellationToken cancellationToken = default)
+        {
+            var projectId = payment.Contract?.Unit?.ProjectId;
+            if (!projectId.HasValue || projectId.Value <= 0) return;
+
+            var routing = new Accounts.PaymentRoutingService(_unitOfWork);
+            var preview = await routing.GetRoutingPreviewAsync(projectId.Value, cancellationToken);
+            if (preview == null) return;
+
+            payment.RoutingPrimaryBankName = preview.PrimaryBankAccountName;
+            payment.RoutingCashBoxName = preview.CashBoxAccountName;
+            payment.HasCashBox = preview.HasCashBox;
+        }
+
         private static bool IsSwitchableUnpaidCheque(ViewPaymentViewModel? payment) =>
-            payment?.State == State.PendingPayment
-            && payment.TypeOfPayment == TypeOfPayment.Cheque
-            && payment.Chqeue != null
-            && payment.Chqeue.Status == ChequeStatus.Received
-            && !payment.Chqeue.ChequeBankBatchId.HasValue
-            && payment.CashId == null
-            && payment.TransferId == null;
+            payment != null
+            && PaymentMethodMutabilityGuard.Evaluate(payment) is { CanSwitchMethod: true, RequiresChequeCancellation: true };
 
         private static bool IsUnrecordedPending(ViewPaymentViewModel? payment) =>
             payment?.State == State.PendingPayment
@@ -944,6 +973,10 @@ namespace HossamFullAuth.Services.Payment
             var evaluations = await FinancialEvaluator.EvaluateManyAsync([id], cancellationToken);
             if (evaluations.TryGetValue(id, out var evaluation))
                 ApplyPresentation(payment, evaluation, asOfDate);
+            if (payment.TargetAccountId.HasValue && string.IsNullOrWhiteSpace(payment.TargetAccountName))
+            {
+                payment.TargetAccountName = _unitOfWork.BankAccountRepository.Get(payment.TargetAccountId.Value)?.AccountName;
+            }
             return payment;
         }
 
@@ -1011,6 +1044,10 @@ namespace HossamFullAuth.Services.Payment
                 payment.ChqeueId.HasValue,
                 evaluation.Status);
             payment.StatusBadge = payment.Presentation.StatusBadge;
+            var mutability = PaymentMethodMutabilityGuard.Evaluate(payment);
+            payment.CanSwitchMethod = mutability.CanSwitchMethod;
+            payment.IsMethodHardLocked = mutability.IsHardLocked;
+            payment.MethodLockReason = mutability.Reason;
         }
 
         private IPaymentFinancialCollectionEvaluator FinancialEvaluator =>
@@ -1039,6 +1076,10 @@ namespace HossamFullAuth.Services.Payment
                 hasReliableChequeWorkflow,
                 entity.ChqeueId.HasValue);
             payment.StatusBadge = payment.Presentation.StatusBadge;
+            var mutability = PaymentMethodMutabilityGuard.Evaluate(payment);
+            payment.CanSwitchMethod = mutability.CanSwitchMethod;
+            payment.IsMethodHardLocked = mutability.IsHardLocked;
+            payment.MethodLockReason = mutability.Reason;
         }
 
         public IEnumerable<CustomizeViewContractViewModel> GetAllPaymentsIncludeAllDetails()

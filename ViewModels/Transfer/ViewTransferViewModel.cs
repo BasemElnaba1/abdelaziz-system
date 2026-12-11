@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http;
 
@@ -12,6 +12,10 @@ namespace HossamFullAuth.ViewModels.Transfer
         [Required(ErrorMessageResourceType = typeof(Localization.Shared.Resource), ErrorMessageResourceName = "RequiredFieldValidation")]
         [Range(minimum: 1, maximum: double.MaxValue, ErrorMessageResourceName = "RangeValidation", ErrorMessageResourceType = typeof(Localization.Shared.Resource))]
         public decimal Amount { get; set; }
+        //
+        [Display(Name = "Transfer Reference")]
+        [StringLength(200)]
+        public string? ReferenceNumber { get; set; }
         //
         [Display(Name = "Transfer Approval Attachment")]
         public string? TransferApprovalAtt { get; set; }

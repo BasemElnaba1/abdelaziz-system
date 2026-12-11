@@ -1,41 +1,111 @@
+@using HossamFullAuth.Models.Enums
 @using HossamFullAuth.ViewModels.Account
 @using HossamFullAuth.ViewModels.UI
 @model ViewAccountViewModel
+@{
+    var isEdit = Model is EditBankAccountViewModel;
+    var isCash = Model.AccountType == PropertyAccountType.Cash;
+}
 
 <div asp-validation-summary="ModelOnly" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 [&.validation-summary-valid]:hidden"></div>
 <input asp-for="Id" type="hidden" />
-@if (Model is EditBankAccountViewModel)
+@if (isEdit)
 {
     <input asp-for="Version" type="hidden" />
 }
 
-<section aria-labelledby="bank-account-information-title">
+<section aria-labelledby="bank-account-information-title" data-bank-account-form-scope>
     <div class="mb-5">
         <h2 id="bank-account-information-title" class="text-base font-bold text-navy-900">Account Information</h2>
-        <p class="mt-1 text-sm text-slate-500">Enter the bank account information used by the Property.</p>
+        <p class="mt-1 text-sm text-slate-500">Choose whether this is a Bank Account or a Cash Box, then enter its details.</p>
     </div>
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div class="form-field md:col-span-2">
+            <span class="form-label">Account Type <span class="form-required">*</span></span>
+            @if (isEdit)
+            {
+                <input asp-for="AccountType" type="hidden" />
+                <div class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-navy-900">
+                    <span class="badge @(isCash ? "badge-amber" : "badge-blue")">@(isCash ? "Cash Box" : "Bank Account")</span>
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account Type">
+                    <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-navy-900 transition-colors hover:bg-slate-50 has-[:checked]:border-navy-900 has-[:checked]:bg-blue-50/40">
+                        <input type="radio" name="AccountType" value="0" checked="@(!isCash)" class="h-4 w-4 text-navy-900" data-account-type-radio />
+                        <span>Bank Account<span class="block text-xs font-normal text-slate-500">Cheques, transfers &amp; sweeps</span></span>
+                    </label>
+                    <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-navy-900 transition-colors hover:bg-slate-50 has-[:checked]:border-amber-600 has-[:checked]:bg-amber-50/40">
+                        <input type="radio" name="AccountType" value="1" checked="@(isCash)" class="h-4 w-4 text-amber-600" data-account-type-radio />
+                        <span>Cash Box<span class="block text-xs font-normal text-slate-500">Property cash collections</span></span>
+                    </label>
+                </div>
+            }
+        </div>
+
+        <div class="form-field md:col-span-2">
             <label asp-for="AccountName" class="form-label">Account Name <span class="form-required">*</span></label>
-            <input asp-for="AccountName" class="input" placeholder="Enter account name" autofocus />
+            <input asp-for="AccountName" class="input" placeholder="e.g., ADCB Operating Account or Tower A Cash Box" autofocus />
             <span asp-validation-for="AccountName" class="form-error"></span>
         </div>
-        @if (Model is EditBankAccountViewModel)
+
+        <div class="contents @(isCash ? "hidden" : "")" data-bank-only-fields>
+            <div class="form-field">
+                <label asp-for="BankName" class="form-label">Bank Name <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                <input asp-for="BankName" class="input" placeholder="e.g., Emirates NBD, ADCB" />
+                <span asp-validation-for="BankName" class="form-error"></span>
+            </div>
+            <div class="form-field">
+                <label asp-for="AccountNumberOrIban" class="form-label">Account Number / IBAN <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                <input asp-for="AccountNumberOrIban" class="input" placeholder="AE..." />
+                <span asp-validation-for="AccountNumberOrIban" class="form-error"></span>
+            </div>
+            <div class="form-field md:col-span-2">
+                <label asp-for="Branch" class="form-label">Branch <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                <input asp-for="Branch" class="input" placeholder="Branch name or location" />
+                <span asp-validation-for="Branch" class="form-error"></span>
+            </div>
+        </div>
+
+        @if (isEdit)
         {
             <div class="form-field md:col-span-2">
                 <span class="form-label">Current Balance</span>
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-lg font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.AccountValue)</div>
-                <p class="mt-2 text-xs leading-5 text-slate-500">Balance changes are recorded only by existing payment, expense, salary, and investment workflows.</p>
+                <p class="mt-2 text-xs leading-5 text-slate-500">Balance changes are recorded only by payment collections, internal transfers, expense, salary, and investment workflows.</p>
             </div>
         }
         else
         {
             <div class="form-field md:col-span-2">
                 <label asp-for="AccountValue" class="form-label">Opening Balance (AED) <span class="form-required">*</span></label>
-                <div class="relative"><span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-semibold text-slate-500">AED</span><input asp-for="AccountValue" type="number" step="0.01" class="input pl-14" /></div>
-                <p class="mt-2 text-xs text-slate-500">Enter the balance that exists when this account is first added.</p>
+                <div class="relative"><span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-semibold text-slate-500">AED</span><input asp-for="AccountValue" type="number" step="0.01" min="0" class="input pl-14" /></div>
+                <p class="mt-2 text-xs text-slate-500">Enter the balance that exists when this account is first added (0.00 for a new empty Cash Box).</p>
                 <span asp-validation-for="AccountValue" class="form-error"></span>
             </div>
         }
     </div>
 </section>
+<script>
+(function () {
+    var scopes = document.querySelectorAll('[data-bank-account-form-scope]');
+    var scope = scopes[scopes.length - 1];
+    if (!scope) return;
+    var radios = scope.querySelectorAll('[data-account-type-radio]');
+    var bankFields = scope.querySelector('[data-bank-only-fields]');
+    function syncAccountType() {
+        var checked = scope.querySelector('[data-account-type-radio]:checked');
+        var isCash = checked ? checked.value === '1' : false;
+        if (bankFields) {
+            bankFields.classList.toggle('hidden', isCash);
+            bankFields.querySelectorAll('input').forEach(function (inp) {
+                inp.disabled = isCash;
+                if (isCash) inp.value = '';
+            });
+        }
+    }
+    radios.forEach(function (r) { r.addEventListener('change', syncAccountType); });
+    if (radios.length > 0) syncAccountType();
+}());
+</script>

@@ -43,4 +43,8 @@ public sealed class BankAccountTransaction : BaseModel
     public Salaries? Salary { get; set; }
     public int? InstallmentId { get; set; }
     public Installment? Installment { get; set; }
+    public int? PaymentTransactionId { get; set; }
+    public PaymentTransaction? PaymentTransaction { get; set; }
+    public int? AccountTransferId { get; set; }
+    public AccountTransfer? AccountTransfer { get; set; }
 }

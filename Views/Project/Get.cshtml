@@ -39,20 +39,191 @@
 
         <section class="mt-6 overflow-hidden card" aria-labelledby="bank-accounts-title">
             <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                <div><h2 id="bank-accounts-title" class="text-lg font-bold text-navy-900">Bank Accounts</h2><p class="mt-1 text-sm text-slate-500">The account linked to this Property and used by its financial workflows.</p></div>
-                <a asp-controller="BankAccount" asp-action="Create" asp-route-projectId="@Model.Id" class="btn btn-primary whitespace-nowrap no-underline">+ Create Bank Account</a>
+                <div>
+                    <h2 id="bank-accounts-title" class="text-lg font-bold text-navy-900">Accounts Summary (Cash &amp; Bank)</h2>
+                    <p class="mt-1 text-sm text-slate-500">Manually managed Cash and Bank accounts linked to this Property, with live balances, collections, pending cheques, and transaction history.</p>
+                </div>
+                <a asp-controller="Report" asp-action="PropertyAccounts" asp-route-projectId="@Model.Id" class="btn btn-outline whitespace-nowrap no-underline">Full Accounts Report</a>
             </div>
-            @if (Model.BankAccount == null)
+            @if (TempData["PropertyBankAccountError"] is string bankErr)
             {
-                <div class="px-6 py-10 text-center"><p class="font-semibold text-slate-700">No bank account linked</p><p class="mt-1 text-sm text-slate-500">Create an account from this Property to preserve the current Property context.</p></div>
+                <div class="mx-5 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-6">@bankErr</div>
+            }
+            @if (TempData["PropertyBankAccountSuccess"] is string bankOk)
+            {
+                <div class="mx-5 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 sm:mx-6">@bankOk</div>
+            }
+            @{
+                var accountsReport = ViewBag.PropertyAccountsReport as HossamFullAuth.ViewModels.Report.PropertyAccountsReportViewModel;
+                var propertyAccounts = accountsReport?.Accounts ?? [];
+            }
+            @if (propertyAccounts.Count > 0)
+            {
+                <div class="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:grid-cols-4 sm:px-6">
+                    <div class="rounded-xl border border-slate-200 bg-white p-3.5"><span class="text-xs font-semibold text-slate-400 uppercase">Cash Balance</span><p class="mt-1 text-lg font-bold text-emerald-700">AED @accountsReport!.TotalCashBalance.ToString("N2")</p></div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-3.5"><span class="text-xs font-semibold text-slate-400 uppercase">Bank Balance</span><p class="mt-1 text-lg font-bold text-navy-900">AED @accountsReport.TotalBankBalance.ToString("N2")</p></div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-3.5"><span class="text-xs font-semibold text-slate-400 uppercase">Total Collected</span><p class="mt-1 text-lg font-bold text-navy-900">AED @accountsReport.TotalCollected.ToString("N2")</p></div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-3.5"><span class="text-xs font-semibold text-slate-400 uppercase">Pending Cheques</span><p class="mt-1 text-lg font-bold text-amber-700">@accountsReport.TotalPendingChequesCount <span class="text-sm font-medium text-slate-500">(AED @accountsReport.TotalPendingChequesAmount.ToString("N2"))</span></p></div>
+                </div>
+                <div class="divide-y divide-slate-100">
+                    @foreach (var acct in propertyAccounts)
+                    {
+                        var isCash = acct.AccountType == HossamFullAuth.Models.Enums.PropertyAccountType.Cash;
+                        <div class="px-5 py-4 sm:px-6">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="font-semibold text-navy-900">@acct.AccountName</p>
+                                        <span class="badge @(isCash ? "badge-amber" : "badge-blue")">@acct.AccountType</span>
+                                        @if (!isCash && !string.IsNullOrWhiteSpace(acct.BankName))
+                                        {
+                                            <span class="badge badge-gray">@acct.BankName</span>
+                                        }
+                                        @if (acct.IsDefault)
+                                        {
+                                            <span class="badge badge-green">Default</span>
+                                        }
+                                        @if (!acct.IsActive)
+                                        {
+                                            <span class="badge badge-red">Inactive</span>
+                                        }
+                                    </div>
+                                    <p class="mt-1 text-sm text-slate-500">
+                                        @if (!isCash && !string.IsNullOrWhiteSpace(acct.AccountNumberOrIban))
+                                        {
+                                            <span>IBAN / Acct: <span class="font-mono text-slate-700">@acct.AccountNumberOrIban</span> • </span>
+                                        }
+                                        @if (!isCash && !string.IsNullOrWhiteSpace(acct.Branch))
+                                        {
+                                            <span>Branch: @acct.Branch • </span>
+                                        }
+                                        Balance: <span class="font-semibold text-navy-900">AED @acct.CurrentBalance.ToString("N2")</span>
+                                        • Collected: <span class="font-semibold text-emerald-700">AED @acct.TotalCollected.ToString("N2")</span>
+                                        @if (!isCash)
+                                        {
+                                            <span> • Pending Cheques: <span class="font-semibold text-amber-700">@acct.PendingChequesCount (AED @acct.PendingChequesAmount.ToString("N2"))</span></span>
+                                        }
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if (!acct.IsDefault)
+                                    {
+                                        <form asp-action="SetDefaultPropertyBankAccount" method="post" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="projectId" value="@Model.Id" />
+                                            <input type="hidden" name="propertyBankAccountId" value="@acct.Id" />
+                                            <button type="submit" class="btn btn-outline btn-sm">Set Default</button>
+                                        </form>
+                                        <form asp-action="TogglePropertyBankAccount" method="post" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="projectId" value="@Model.Id" />
+                                            <input type="hidden" name="propertyBankAccountId" value="@acct.Id" />
+                                            <input type="hidden" name="isActive" value="@(!acct.IsActive)" />
+                                            <button type="submit" class="btn btn-outline btn-sm">@(acct.IsActive ? "Deactivate" : "Activate")</button>
+                                        </form>
+                                    }
+                                    <a asp-controller="BankAccount" asp-action="Get" asp-route-id="@acct.BankAccountId" asp-route-projectId="@Model.Id" class="btn btn-outline btn-sm no-underline">Ledger</a>
+                                </div>
+                            </div>
+
+                            <details class="mt-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5">
+                                <summary class="cursor-pointer text-xs font-semibold text-slate-600 select-none">Transactions Drill-Down (@acct.Transactions.Count)</summary>
+                                @if (acct.Transactions.Count == 0)
+                                {
+                                    <p class="mt-2 text-xs text-slate-500">No collection transactions recorded against this account yet.</p>
+                                }
+                                else
+                                {
+                                    <div class="mt-2 overflow-x-auto">
+                                        <table class="min-w-full divide-y divide-slate-200 text-xs">
+                                            <thead class="text-left text-slate-500 uppercase">
+                                                <tr>
+                                                    <th class="py-1.5 pr-3">Date</th>
+                                                    <th class="py-1.5 pr-3">Contract / Unit</th>
+                                                    <th class="py-1.5 pr-3">Tenant</th>
+                                                    <th class="py-1.5 pr-3">Method</th>
+                                                    <th class="py-1.5 pr-3">Ref / Cheque</th>
+                                                    <th class="py-1.5 pr-3">Receipt</th>
+                                                    <th class="py-1.5 pr-3">Status</th>
+                                                    <th class="py-1.5 text-right">Amount</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100">
+                                                @foreach (var tx in acct.Transactions)
+                                                {
+                                                    <tr>
+                                                        <td class="py-1.5 pr-3 text-slate-600">@tx.TransactionDate.ToString("yyyy-MM-dd")</td>
+                                                        <td class="py-1.5 pr-3 font-medium text-navy-900"><a asp-controller="Collections" asp-action="Installment" asp-route-id="@tx.ScheduledInstallmentId" class="hover:underline">@tx.ContractReference (#@tx.InstallmentNumber)</a> · @tx.UnitName</td>
+                                                        <td class="py-1.5 pr-3 text-slate-700">@tx.TenantName</td>
+                                                        <td class="py-1.5 pr-3 text-slate-700">@tx.Method</td>
+                                                        <td class="py-1.5 pr-3 text-slate-600">@(string.IsNullOrWhiteSpace(tx.ReferenceOrChequeNumber) ? "—" : tx.ReferenceOrChequeNumber)</td>
+                                                        <td class="py-1.5 pr-3 font-mono text-slate-600">@(string.IsNullOrWhiteSpace(tx.ReceiptNumber) ? "—" : tx.ReceiptNumber)</td>
+                                                        <td class="py-1.5 pr-3"><span class="badge @(tx.Status == HossamFullAuth.Models.Enums.PaymentTransactionStatus.Cleared ? "badge-green" : tx.Status is HossamFullAuth.Models.Enums.PaymentTransactionStatus.Cancelled or HossamFullAuth.Models.Enums.PaymentTransactionStatus.Returned ? "badge-red" : "badge-blue")">@tx.Status</span></td>
+                                                        <td class="py-1.5 text-right font-semibold text-navy-900">AED @tx.Amount.ToString("N2")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                }
+                            </details>
+                        </div>
+                    }
+                </div>
             }
             else
             {
-                <div class="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                    <div><p class="font-semibold text-navy-900">@Model.BankAccount.AccountName</p><p class="mt-1 text-sm text-slate-500">AED @Model.BankAccount.AccountValue.ToString("N2")</p></div>
-                    <div class="flex gap-2"><a asp-controller="BankAccount" asp-action="Get" asp-route-id="@Model.BankAccount.Id" asp-route-projectId="@Model.Id" class="btn btn-outline btn-sm no-underline">View</a><a asp-controller="BankAccount" asp-action="Edit" asp-route-id="@Model.BankAccount.Id" asp-route-projectId="@Model.Id" class="btn btn-primary btn-sm no-underline">Edit</a></div>
+                <div class="px-6 py-8 text-center">
+                    <p class="font-semibold text-slate-700">No Cash or Bank accounts configured yet</p>
+                    <p class="mt-1 text-sm text-slate-500">Manually add a Cash Account (e.g., @Model.Name (Cash)) and/or one or more Bank Accounts below.</p>
                 </div>
             }
+            <form asp-action="AddPropertyBankAccount" method="post" class="border-t border-slate-100 bg-slate-50/70 px-5 py-5 sm:px-6" data-property-account-form data-property-name="@Model.Name">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="projectId" value="@Model.Id" />
+                <h3 class="text-sm font-semibold text-navy-900">Add Property Cash or Bank Account</h3>
+                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                    <select name="accountType" class="input-field" data-account-type-select>
+                        <option value="0">Bank Account</option>
+                        <option value="1">Cash Account</option>
+                    </select>
+                    <input type="text" name="accountName" required placeholder="Account Name" class="input-field" data-account-name-input />
+                    <input type="text" name="bankName" placeholder="Bank Name (e.g. Emirates NBD)" class="input-field" data-bank-only-field />
+                    <input type="text" name="accountNumberOrIban" placeholder="Account # / IBAN" class="input-field" data-bank-only-field />
+                    <input type="text" name="branch" placeholder="Branch (optional)" class="input-field" data-bank-only-field />
+                    <input type="number" name="openingBalance" step="0.01" min="0" value="0" placeholder="Opening Balance" class="input-field" />
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <label class="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="isDefault" value="true" /> Set as default for this account type</label>
+                    <button type="submit" class="btn btn-primary btn-sm">+ Add Account</button>
+                </div>
+            </form>
         </section>
+        <script>
+            (function () {
+                var form = document.querySelector('[data-property-account-form]');
+                if (!form) return;
+                var typeSelect = form.querySelector('[data-account-type-select]');
+                var nameInput = form.querySelector('[data-account-name-input]');
+                var bankFields = form.querySelectorAll('[data-bank-only-field]');
+                var propName = form.getAttribute('data-property-name') || 'Property';
+                function syncFields() {
+                    var isCash = typeSelect.value === '1';
+                    bankFields.forEach(function (el) {
+                        el.classList.toggle('hidden', isCash);
+                        if (el.name === 'bankName' || el.name === 'accountNumberOrIban') {
+                            el.required = !isCash;
+                        }
+                    });
+                    if (isCash && (!nameInput.value || nameInput.value.trim() === '')) {
+                        nameInput.value = propName + ' (Cash)';
+                    } else if (!isCash && nameInput.value === propName + ' (Cash)') {
+                        nameInput.value = '';
+                    }
+                }
+                typeSelect.addEventListener('change', syncFields);
+                syncFields();
+            }());
+        </script>
     </div>
 </main>

@@ -14,10 +14,13 @@
 
 <main class="min-h-full bg-slate-50">
     <div class="app-container py-7 sm:py-9 lg:py-10">
-        <div>
-            <p class="text-sm font-semibold text-blue-700">Reports</p>
-            <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Main Report</h1>
-            <p class="mt-2 text-sm text-slate-500">Property financial performance, unit expenses, and actual occupancy gaps for a selected period.</p>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-blue-700">Reports</p>
+                <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Main Report</h1>
+                <p class="mt-2 text-sm text-slate-500">Property financial performance, unit expenses, and actual occupancy gaps for a selected period.</p>
+            </div>
+            <a asp-action="PropertyAccounts" class="btn btn-primary whitespace-nowrap no-underline">Property Accounts Report (Cash &amp; Bank)</a>
         </div>
 
         <form method="get" asp-action="Index" list-filter-panel aria-label="Report filters">

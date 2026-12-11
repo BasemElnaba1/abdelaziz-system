@@ -10,6 +10,7 @@ namespace HossamFullAuth.Models.Entities
     {
         public string ScheduledChequeBankName { get; set; } = string.Empty;
         public string ScheduledChequeNumber { get; set; } = string.Empty;
+        public string ScheduledTransferReference { get; set; } = string.Empty;
         public Guid Version { get; set; } = Guid.NewGuid();
         public PaymentWorkflowGeneration? WorkflowGeneration { get; set; }
         // Immutable economic/due period. Payment.Date remains the operational
@@ -42,6 +43,10 @@ namespace HossamFullAuth.Models.Entities
         [ForeignKey("Cash")]
         public int? CashId { get; set; }
         public virtual Cash Cash { get; set; }
+
+        [ForeignKey(nameof(TargetAccount))]
+        public int? TargetAccountId { get; set; }
+        public BankAccounts? TargetAccount { get; set; }
         //[ForeignKey("Bill")]
         //public int BillId { get; set; }
         //public Bill Bill { get; set; }

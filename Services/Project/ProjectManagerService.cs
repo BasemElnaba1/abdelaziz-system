@@ -77,6 +77,12 @@ namespace HossamFullAuth.Services.Project
             {
                 _unitOfWork.ProjectRepository.Add(project);
                 _unitOfWork.CommitChanges();
+                SyncPropertyBankAccounts(
+                    project.Id,
+                    newProject.BankAccountId,
+                    newProject.CashCollectionAccountId,
+                    newProject.AdditionalBankAccountIds);
+                _unitOfWork.CommitChanges();
             }
             catch
             {
@@ -148,6 +154,11 @@ namespace HossamFullAuth.Services.Project
             try
             {
                 _unitOfWork.ProjectRepository.Edit(currentProject);
+                SyncPropertyBankAccounts(
+                    currentProject.Id,
+                    project.BankAccountId,
+                    project.CashCollectionAccountId,
+                    project.AdditionalBankAccountIds);
                 _unitOfWork.CommitChanges();
             }
             catch
@@ -158,6 +169,110 @@ namespace HossamFullAuth.Services.Project
             }
             if (newImage != null) DeleteImage(oldImage);
             return ProjectOperationResult.Success();
+        }
+
+        private void SyncPropertyBankAccounts(
+            int projectId,
+            int? primaryBankAccountId,
+            int? cashCollectionAccountId,
+            IReadOnlyList<int>? additionalBankAccountIds)
+        {
+            var set = _unitOfWork.Context.Set<Models.Entities.PropertyBankAccount>();
+            var existingRows = set
+                .Where(a => !a.IsDeleted && a.ProjectId == projectId)
+                .ToList();
+
+            // 1. Sync Bank Accounts (PrimaryBank + Extra)
+            var desiredBankIds = new List<int>();
+            if (primaryBankAccountId.HasValue && primaryBankAccountId.Value > 0)
+                desiredBankIds.Add(primaryBankAccountId.Value);
+
+            if (additionalBankAccountIds != null)
+            {
+                foreach (var id in additionalBankAccountIds.Where(id => id > 0))
+                {
+                    if (!desiredBankIds.Contains(id))
+                        desiredBankIds.Add(id);
+                }
+            }
+
+            var existingBankRows = existingRows
+                .Where(a => a.AccountType == Models.Enums.PropertyAccountType.Bank)
+                .ToList();
+
+            foreach (var row in existingBankRows)
+            {
+                var keep = desiredBankIds.Contains(row.BankAccountId);
+                var isPrimary = primaryBankAccountId.HasValue && row.BankAccountId == primaryBankAccountId.Value;
+                row.IsActive = keep;
+                row.IsDefault = keep && isPrimary;
+                row.RoutingRole = isPrimary ? Models.Enums.RoutingRole.PrimaryBank : Models.Enums.RoutingRole.Extra;
+            }
+
+            foreach (var accountId in desiredBankIds)
+            {
+                if (existingBankRows.Any(r => r.BankAccountId == accountId))
+                    continue;
+
+                var ledgerAccount = _unitOfWork.BankAccountRepository.Get(accountId);
+                if (ledgerAccount == null
+                    || ledgerAccount.IsDeleted
+                    || ledgerAccount.AccountType != Models.Enums.PropertyAccountType.Bank)
+                    continue;
+
+                var isPrimary = primaryBankAccountId.HasValue && accountId == primaryBankAccountId.Value;
+                set.Add(new Models.Entities.PropertyBankAccount
+                {
+                    ProjectId = projectId,
+                    BankAccountId = accountId,
+                    AccountType = Models.Enums.PropertyAccountType.Bank,
+                    RoutingRole = isPrimary ? Models.Enums.RoutingRole.PrimaryBank : Models.Enums.RoutingRole.Extra,
+                    BankName = string.IsNullOrWhiteSpace(ledgerAccount.BankName) ? ledgerAccount.AccountName : ledgerAccount.BankName,
+                    AccountName = ledgerAccount.AccountName,
+                    AccountNumberOrIban = string.IsNullOrWhiteSpace(ledgerAccount.AccountNumberOrIban) ? $"ACCT-{accountId}" : ledgerAccount.AccountNumberOrIban,
+                    Branch = ledgerAccount.Branch ?? string.Empty,
+                    IsActive = true,
+                    IsDefault = isPrimary
+                });
+            }
+
+            // 2. Sync Cash Collection Account (at most one active CashCollection per property)
+            var existingCashRows = existingRows
+                .Where(a => a.AccountType == Models.Enums.PropertyAccountType.Cash)
+                .ToList();
+
+            foreach (var row in existingCashRows)
+            {
+                var keep = cashCollectionAccountId.HasValue && row.BankAccountId == cashCollectionAccountId.Value;
+                row.IsActive = keep;
+                row.IsDefault = keep;
+                row.RoutingRole = Models.Enums.RoutingRole.CashCollection;
+            }
+
+            if (cashCollectionAccountId.HasValue
+                && cashCollectionAccountId.Value > 0
+                && !existingCashRows.Any(r => r.BankAccountId == cashCollectionAccountId.Value))
+            {
+                var cashLedger = _unitOfWork.BankAccountRepository.Get(cashCollectionAccountId.Value);
+                if (cashLedger != null
+                    && !cashLedger.IsDeleted
+                    && cashLedger.AccountType == Models.Enums.PropertyAccountType.Cash)
+                {
+                    set.Add(new Models.Entities.PropertyBankAccount
+                    {
+                        ProjectId = projectId,
+                        BankAccountId = cashLedger.Id,
+                        AccountType = Models.Enums.PropertyAccountType.Cash,
+                        RoutingRole = Models.Enums.RoutingRole.CashCollection,
+                        BankName = "Cash",
+                        AccountName = cashLedger.AccountName,
+                        AccountNumberOrIban = string.Empty,
+                        Branch = string.Empty,
+                        IsActive = true,
+                        IsDefault = true
+                    });
+                }
+            }
         }
 
         private string? SaveImage(IFormFile? file)
@@ -289,6 +404,19 @@ namespace HossamFullAuth.Services.Project
                 UnitsCount = project.UnitsCount,
                 OwnerId = project.OwnerId,
                 BankAccountId = project.BankAccountsId,
+                CashCollectionAccountId = _unitOfWork.Context.Set<Models.Entities.PropertyBankAccount>()
+                    .Where(a => !a.IsDeleted && a.ProjectId == id && a.IsActive && a.RoutingRole == Models.Enums.RoutingRole.CashCollection)
+                    .OrderBy(a => a.Id)
+                    .Select(a => (int?)a.BankAccountId)
+                    .FirstOrDefault(),
+                AdditionalBankAccountIds = _unitOfWork.Context.Set<Models.Entities.PropertyBankAccount>()
+                    .Where(a => !a.IsDeleted && a.ProjectId == id && a.IsActive
+                        && a.RoutingRole == Models.Enums.RoutingRole.Extra
+                        && a.AccountType == Models.Enums.PropertyAccountType.Bank
+                        && a.BankAccountId != project.BankAccountsId)
+                    .OrderBy(a => a.Id)
+                    .Select(a => a.BankAccountId)
+                    .ToList(),
                 ProjectOwnerships = project.ProjectOwners
                     .Where(ownership => !ownership.Owner.IsDeleted)
                     .OrderBy(ownership => ownership.Owner.Name)
@@ -426,13 +554,32 @@ namespace HossamFullAuth.Services.Project
                     Name = owner.Name
                 })
                 .ToList();
-            project.BankAccountOptions = _bankAccountSelectionService.GetAll()
+            var allAccounts = _unitOfWork.Context.Set<Models.Entities.BankAccounts>()
+                .Where(a => !a.IsDeleted)
+                .OrderBy(a => a.AccountName)
                 .Select(account => new ViewModels.Account.ViewAccountViewModel
                 {
                     Id = account.Id,
                     AccountName = account.AccountName,
-                    AccountValue = account.CurrentBalance
+                    AccountValue = account.AccountValue,
+                    AccountType = account.AccountType,
+                    BankName = account.BankName,
+                    AccountNumberOrIban = account.AccountNumberOrIban,
+                    Branch = account.Branch
                 })
+                .ToList();
+
+            var takenCashAccountIds = _unitOfWork.Context.Set<Models.Entities.PropertyBankAccount>()
+                .Where(a => !a.IsDeleted && a.IsActive && a.RoutingRole == Models.Enums.RoutingRole.CashCollection && a.ProjectId != project.Id)
+                .Select(a => a.BankAccountId)
+                .ToHashSet();
+
+            project.BankAccountOptions = allAccounts;
+            project.BankOnlyAccountOptions = allAccounts
+                .Where(a => a.AccountType == Models.Enums.PropertyAccountType.Bank)
+                .ToList();
+            project.CashAccountOptions = allAccounts
+                .Where(a => a.AccountType == Models.Enums.PropertyAccountType.Cash && !takenCashAccountIds.Contains(a.Id))
                 .ToList();
         }
 
@@ -499,12 +646,55 @@ namespace HossamFullAuth.Services.Project
                     ?.OwnerId;
             }
 
+            var allBankAccounts = _unitOfWork.Context.Set<Models.Entities.BankAccounts>()
+                .Where(a => !a.IsDeleted)
+                .Select(a => new { a.Id, a.AccountType })
+                .ToDictionary(a => a.Id, a => a.AccountType);
+
             if (!project.BankAccountId.HasValue
-                || !_bankAccountSelectionService.GetAll()
-                    .Any(account => account.Id == project.BankAccountId.Value))
+                || !allBankAccounts.TryGetValue(project.BankAccountId.Value, out var primaryType)
+                || primaryType != Models.Enums.PropertyAccountType.Bank)
             {
                 errors.Add(new ProjectOperationError(nameof(project.BankAccountId),
-                    "Select a valid bank account."));
+                    "Select a valid Bank Account as the Primary Bank Account."));
+            }
+
+            if (project.CashCollectionAccountId.HasValue && project.CashCollectionAccountId.Value > 0)
+            {
+                if (!allBankAccounts.TryGetValue(project.CashCollectionAccountId.Value, out var cashType)
+                    || cashType != Models.Enums.PropertyAccountType.Cash)
+                {
+                    errors.Add(new ProjectOperationError(nameof(project.CashCollectionAccountId),
+                        "Select a valid Cash Box account for Cash Collection."));
+                }
+                else
+                {
+                    var assignedElsewhere = _unitOfWork.Context.Set<Models.Entities.PropertyBankAccount>()
+                        .Any(a => !a.IsDeleted
+                            && a.IsActive
+                            && a.RoutingRole == Models.Enums.RoutingRole.CashCollection
+                            && a.BankAccountId == project.CashCollectionAccountId.Value
+                            && a.ProjectId != project.Id);
+                    if (assignedElsewhere)
+                    {
+                        errors.Add(new ProjectOperationError(nameof(project.CashCollectionAccountId),
+                            "This Cash Box is already assigned to another property. Each Cash Box can belong to at most one property."));
+                    }
+                }
+            }
+
+            if (project.AdditionalBankAccountIds != null)
+            {
+                foreach (var extraId in project.AdditionalBankAccountIds.Where(id => id > 0))
+                {
+                    if (!allBankAccounts.TryGetValue(extraId, out var extraType)
+                        || extraType != Models.Enums.PropertyAccountType.Bank)
+                    {
+                        errors.Add(new ProjectOperationError(nameof(project.AdditionalBankAccountIds),
+                            "Additional accounts must be Bank accounts (not Cash Boxes)."));
+                        break;
+                    }
+                }
             }
 
             return errors.Count == 0

@@ -14,6 +14,15 @@ namespace HossamFullAuth.ViewModels.Payment
         public int Id { get; set; }
         public string ScheduledChequeBankName { get; set; } = string.Empty;
         public string ScheduledChequeNumber { get; set; } = string.Empty;
+        public string ScheduledTransferReference { get; set; } = string.Empty;
+        public int? TargetAccountId { get; set; }
+        public string? TargetAccountName { get; set; }
+        public string? RoutingPrimaryBankName { get; set; }
+        public string? RoutingCashBoxName { get; set; }
+        public bool HasCashBox { get; set; }
+        public bool CanSwitchMethod { get; set; }
+        public bool IsMethodHardLocked { get; set; }
+        public string? MethodLockReason { get; set; }
         public Guid Version { get; set; }
         public DateTime? ObligationPeriodStart { get; set; }
         public DateTime? ObligationPeriodEnd { get; set; }

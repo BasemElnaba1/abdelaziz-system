@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using HossamFullAuth.Data;
 using HossamFullAuth.Models.Enums;
@@ -35,12 +35,20 @@ namespace HossamFullAuth.Services.Accounts
 
         public List<ViewAccountViewModel> GetAllAccounts()
         {
-            return _selectionService.GetAll()
+            return _context.BankAccounts.AsNoTracking()
+                .Where(a => !a.IsDeleted)
+                .OrderBy(a => a.AccountType)
+                .ThenBy(a => a.AccountName)
                 .Select(item => new ViewAccountViewModel
                 {
                     Id = item.Id,
+                    Version = item.Version,
                     AccountName = item.AccountName,
-                    AccountValue = item.CurrentBalance
+                    AccountValue = item.AccountValue,
+                    AccountType = item.AccountType,
+                    BankName = item.BankName,
+                    AccountNumberOrIban = item.AccountNumberOrIban,
+                    Branch = item.Branch
                 })
                 .ToList();
         }
@@ -61,8 +69,16 @@ namespace HossamFullAuth.Services.Accounts
             var q = _pagination?.Value("q").ToLower() ?? "";
             if (q != "") query = query.Where(a => a.AccountName.ToLower().Contains(q));
             if (_pagination != null) query = _pagination.Apply(query.OrderBy(a => a.AccountName).ThenBy(a => a.Id));
-            return query.OrderBy(a => a.AccountName).ThenBy(a => a.Id).Select(a => new ViewAccountViewModel
-            { Id = a.Id, AccountName = a.AccountName, AccountValue = a.AccountValue }).ToList();
+            return query.OrderBy(a => a.AccountType).ThenBy(a => a.AccountName).ThenBy(a => a.Id).Select(a => new ViewAccountViewModel
+            {
+                Id = a.Id,
+                AccountName = a.AccountName,
+                AccountValue = a.AccountValue,
+                AccountType = a.AccountType,
+                BankName = a.BankName,
+                AccountNumberOrIban = a.AccountNumberOrIban,
+                Branch = a.Branch
+            }).ToList();
         }
 
         public CreateBankAccountViewModel BuildCreateViewModel()
@@ -162,7 +178,11 @@ namespace HossamFullAuth.Services.Accounts
                     Id = account.Id,
                     Version = account.Version,
                     AccountName = account.AccountName,
-                    AccountValue = account.AccountValue
+                    AccountValue = account.AccountValue,
+                    AccountType = account.AccountType,
+                    BankName = account.BankName,
+                    AccountNumberOrIban = account.AccountNumberOrIban,
+                    Branch = account.Branch
                 })
                 .SingleOrDefault();
         }
@@ -177,7 +197,11 @@ namespace HossamFullAuth.Services.Accounts
                     Id = account.Id,
                     Version = account.Version,
                     AccountName = account.AccountName,
-                    AccountValue = account.AccountValue
+                    AccountValue = account.AccountValue,
+                    AccountType = account.AccountType,
+                    BankName = account.BankName,
+                    AccountNumberOrIban = account.AccountNumberOrIban,
+                    Branch = account.Branch
                 };
         }
 
@@ -195,7 +219,9 @@ namespace HossamFullAuth.Services.Accounts
 
         public bool IsLinkedToProject(int accountId, int projectId) =>
             _context.Projects.AsNoTracking().Any(project =>
-                project.Id == projectId && !project.IsDeleted && project.BankAccountsId == accountId);
+                project.Id == projectId && !project.IsDeleted && project.BankAccountsId == accountId)
+            || _context.PropertyBankAccounts.AsNoTracking().Any(link =>
+                link.ProjectId == projectId && link.BankAccountId == accountId && !link.IsDeleted);
 
         public BankAccountDetailsViewModel? GetDetails(int id)
         {
@@ -206,7 +232,11 @@ namespace HossamFullAuth.Services.Accounts
                     Id = item.Id,
                     Version = item.Version,
                     AccountName = item.AccountName,
-                    AccountValue = item.AccountValue
+                    AccountValue = item.AccountValue,
+                    AccountType = item.AccountType,
+                    BankName = item.BankName,
+                    AccountNumberOrIban = item.AccountNumberOrIban,
+                    Branch = item.Branch
                 })
                 .SingleOrDefault();
             if (account == null) return null;

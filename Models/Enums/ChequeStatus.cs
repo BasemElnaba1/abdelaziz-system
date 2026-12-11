@@ -6,5 +6,6 @@ public enum ChequeStatus
     SentToBank = 1,
     Withdrawn = 2,
     Returned = 3,
-    Settled = 4
+    Settled = 4,
+    Cancelled = 5
 }

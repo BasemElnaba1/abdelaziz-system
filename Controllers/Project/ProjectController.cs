@@ -111,17 +111,84 @@ namespace HossamFullAuth .Controllers.Project
         [Authorize(Roles = RoleName.All)]
         public async Task<ActionResult> Get(
             int id,
-            [FromServices] HossamFullAuth.Services.Unit.IUnitOccupancySyncService occupancySync)
+            [FromServices] HossamFullAuth.Services.Unit.IUnitOccupancySyncService occupancySync,
+            [FromServices] HossamFullAuth.Services.Accounts.IPropertyBankAccountService propertyBankAccountService)
         {
             await occupancySync.ReleaseExpiredUnitsAsync(HttpContext.RequestAborted);
             var project = _projectManagerService.Get(id);
             if (project != null)
             {
+                ViewBag.PropertyAccountsReport = await propertyBankAccountService.GetAccountsReportAsync(
+                    projectId: id, cancellationToken: HttpContext.RequestAborted);
                 return View(project);
             }
 
             return NotFound();
 
+        }
+
+        [HttpPost]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> AddPropertyBankAccount(
+            int projectId,
+            HossamFullAuth.Models.Enums.PropertyAccountType accountType,
+            string? bankName,
+            string? accountName,
+            string? accountNumberOrIban,
+            string? branch,
+            bool isDefault,
+            decimal openingBalance,
+            [FromServices] HossamFullAuth.Services.Accounts.IPropertyBankAccountService propertyBankAccountService)
+        {
+            var result = await propertyBankAccountService.AddAccountAsync(
+                projectId,
+                bankName ?? string.Empty,
+                accountName ?? string.Empty,
+                accountNumberOrIban ?? string.Empty,
+                branch ?? string.Empty,
+                isDefault,
+                openingBalance,
+                accountType,
+                HttpContext.RequestAborted);
+            if (!result.Succeeded)
+                TempData["PropertyBankAccountError"] = result.Error;
+            else
+                TempData["PropertyBankAccountSuccess"] = accountType == HossamFullAuth.Models.Enums.PropertyAccountType.Cash
+                    ? "Property cash account added."
+                    : "Property bank account added.";
+            return RedirectToAction(nameof(Get), new { id = projectId });
+        }
+
+        [HttpPost]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> SetDefaultPropertyBankAccount(
+            int projectId,
+            int propertyBankAccountId,
+            [FromServices] HossamFullAuth.Services.Accounts.IPropertyBankAccountService propertyBankAccountService)
+        {
+            var result = await propertyBankAccountService.SetDefaultAsync(
+                projectId, propertyBankAccountId, HttpContext.RequestAborted);
+            if (!result.Succeeded)
+                TempData["PropertyBankAccountError"] = result.Error;
+            return RedirectToAction(nameof(Get), new { id = projectId });
+        }
+
+        [HttpPost]
+        [Authorize(Policy = AuthorizationPolicies.AdministratorsAndEmployees)]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> TogglePropertyBankAccount(
+            int projectId,
+            int propertyBankAccountId,
+            bool isActive,
+            [FromServices] HossamFullAuth.Services.Accounts.IPropertyBankAccountService propertyBankAccountService)
+        {
+            var result = await propertyBankAccountService.SetActiveAsync(
+                projectId, propertyBankAccountId, isActive, HttpContext.RequestAborted);
+            if (!result.Succeeded)
+                TempData["PropertyBankAccountError"] = result.Error;
+            return RedirectToAction(nameof(Get), new { id = projectId });
         }
 
         [HttpGet]

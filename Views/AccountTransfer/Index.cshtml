@@ -1,0 +1,435 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Account
+@using HossamFullAuth.ViewModels.UI
+@model AccountTransferWorkspaceViewModel
+@{
+    ViewData["Title"] = "Cash Boxes & Internal Transfers";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("~/Views/BankAccount/Components/_BankAccountPageHeader.cshtml")
+@await Html.PartialAsync("~/Views/Shared/Components/Navigation/_ReconciliationWorkspaceNavigation.cshtml")
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-blue-700">Cash Handover &amp; Treasury</p>
+                <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Cash Boxes &amp; Internal Transfers</h1>
+                <p class="mt-2 max-w-3xl text-sm text-slate-500">Sweep full or partial Cash Box balances into any active Bank Account without modifying historical tenant payments or inflating revenue.</p>
+            </div>
+            <a asp-controller="BankAccount" asp-action="Index" class="btn btn-outline whitespace-nowrap no-underline">All Bank Accounts</a>
+        </div>
+
+        @if (TempData["TransferError"] is string err)
+        {
+            <div class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">@err</div>
+        }
+        @if (TempData["TransferSuccess"] is string ok)
+        {
+            <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">@ok</div>
+        }
+
+        <section class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Cash box summary metrics">
+            <article class="card p-5">
+                <span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Total Cash on Hand (Cash Boxes)</span>
+                <p class="mt-2 text-2xl font-bold text-amber-700">@FinancialUiPresentation.Aed(Model.TotalCashOnHand)</p>
+                <p class="mt-1 text-xs text-slate-500">@Model.PropertySummaries.Count(p => p.HasCashBox) properties with active Cash Boxes</p>
+            </article>
+            <article class="card p-5">
+                <span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Primary Property Bank Balances</span>
+                <p class="mt-2 text-2xl font-bold text-navy-900">@FinancialUiPresentation.Aed(Model.TotalPrimaryBankBalance)</p>
+                <p class="mt-1 text-xs text-slate-500">@Model.RealBankAccounts.Count active Bank accounts available</p>
+            </article>
+            <article class="card p-5">
+                <span class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Posted Internal Transfers</span>
+                <p class="mt-2 text-2xl font-bold text-emerald-700">@Model.Transfers.Count(t => t.Status == AccountTransferStatus.Posted)</p>
+                <p class="mt-1 text-xs text-slate-500">@Model.Transfers.Count(t => t.Status == AccountTransferStatus.Reversed) reversed in history</p>
+            </article>
+        </section>
+
+        @* Per-Property Cash Box vs Primary Bank Table *@
+        <section class="mt-6 overflow-hidden card" aria-labelledby="property-cashboxes-title">
+            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                <h2 id="property-cashboxes-title" class="text-lg font-bold text-navy-900">Property Cash Boxes &amp; Primary Bank Accounts</h2>
+                <p class="mt-1 text-sm text-slate-500">Transfer collected cash from a property's Cash Box into its Primary Bank, an Extra Bank, or any Owner Bank Account.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="app-table min-w-full divide-y divide-slate-100 text-left text-sm">
+                    <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-5 py-3.5">Property</th>
+                            <th class="px-4 py-3.5">Primary Bank Account</th>
+                            <th class="px-4 py-3.5 text-right">Primary Bank Balance</th>
+                            <th class="px-4 py-3.5">Cash Box</th>
+                            <th class="px-4 py-3.5 text-right">Cash on Hand</th>
+                            <th class="px-5 py-3.5 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @if (Model.PropertySummaries.Count == 0)
+                        {
+                            <tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No properties found.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var prop in Model.PropertySummaries)
+                            {
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-5 py-4 font-semibold text-navy-900">
+                                        <a asp-controller="Project" asp-action="Get" asp-route-id="@prop.ProjectId" class="hover:underline">@prop.PropertyName</a>
+                                    </td>
+                                    <td class="px-4 py-4 text-slate-700">
+                                        @if (prop.PrimaryBankAccountId.HasValue)
+                                        {
+                                            <a asp-controller="BankAccount" asp-action="Transactions" asp-route-id="@prop.PrimaryBankAccountId" class="font-medium text-blue-700 hover:underline">@prop.PrimaryBankAccountName</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-slate-400">Not linked</span>
+                                        }
+                                    </td>
+                                    <td class="px-4 py-4 text-right font-semibold text-navy-900">@FinancialUiPresentation.Aed(prop.PrimaryBankBalance)</td>
+                                    <td class="px-4 py-4">
+                                        @if (prop.HasCashBox)
+                                        {
+                                            <a asp-controller="BankAccount" asp-action="Transactions" asp-route-id="@prop.CashBoxAccountId" class="font-medium text-amber-800 hover:underline">@prop.CashBoxAccountName</a>
+                                        }
+                                        else
+                                        {
+                                            <a asp-controller="Project" asp-action="Edit" asp-route-id="@prop.ProjectId" class="text-xs font-semibold text-slate-500 hover:text-navy-900 hover:underline">No Cash Box &middot; Configure</a>
+                                        }
+                                    </td>
+                                    <td class="px-4 py-4 text-right font-bold @(prop.CashBoxBalance > 0 ? "text-amber-700" : "text-slate-400")">
+                                        @FinancialUiPresentation.Aed(prop.CashBoxBalance)
+                                    </td>
+                                    <td class="px-5 py-4 text-right">
+                                        @if (prop.HasCashBox && prop.CashBoxBalance > 0 && Model.RealBankAccounts.Count > 0)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-primary btn-sm"
+                                                    data-open-transfer-modal
+                                                    data-project-id="@prop.ProjectId"
+                                                    data-property-name="@prop.PropertyName"
+                                                    data-from-id="@prop.CashBoxAccountId"
+                                                    data-from-name="@prop.CashBoxAccountName"
+                                                    data-from-balance="@prop.CashBoxBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-default-to-id="@(prop.PrimaryBankAccountId?.ToString() ?? "")">
+                                                Transfer Cash to Bank
+                                            </button>
+                                        }
+                                        else if (prop.HasCashBox)
+                                        {
+                                            <span class="text-xs text-slate-400">No cash to sweep</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @* Transfer History Table *@
+        <section class="mt-7 overflow-hidden card" aria-labelledby="transfer-history-title">
+            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                <h2 id="transfer-history-title" class="text-lg font-bold text-navy-900">Internal Transfer History</h2>
+                <form method="get" asp-action="Index" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-5">
+                    <select name="projectId" class="select">
+                        <option value="">All Properties</option>
+                        @foreach (var p in Model.FilterProperties)
+                        {
+                            <option value="@p.Id" selected="@(Model.FilterProjectId == p.Id)">@p.Name</option>
+                        }
+                    </select>
+                    <select name="accountId" class="select">
+                        <option value="">All Accounts</option>
+                        @foreach (var a in Model.AllFilterAccounts)
+                        {
+                            <option value="@a.Id" selected="@(Model.FilterAccountId == a.Id)">@a.AccountName (@(a.AccountType == PropertyAccountType.Cash ? "Cash Box" : "Bank"))</option>
+                        }
+                    </select>
+                    <select name="status" class="select">
+                        <option value="">All Statuses</option>
+                        <option value="@AccountTransferStatus.Posted" selected="@(Model.FilterStatus == AccountTransferStatus.Posted)">Posted</option>
+                        <option value="@AccountTransferStatus.Reversed" selected="@(Model.FilterStatus == AccountTransferStatus.Reversed)">Reversed</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                    <a asp-action="Index" class="btn btn-outline text-center no-underline">Reset</a>
+                </form>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="app-table min-w-full divide-y divide-slate-100 text-left text-sm">
+                    <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-5 py-3.5">Date</th>
+                            <th class="px-4 py-3.5">Property</th>
+                            <th class="px-4 py-3.5">From Cash Box &rarr; Destination Bank</th>
+                            <th class="px-4 py-3.5">Reference / Notes</th>
+                            <th class="px-4 py-3.5 text-right">Amount</th>
+                            <th class="px-4 py-3.5">Status</th>
+                            <th class="px-5 py-3.5 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @if (Model.Transfers.Count == 0)
+                        {
+                            <tr><td colspan="7" class="px-5 py-10 text-center text-slate-500">No internal transfers recorded yet.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var tx in Model.Transfers)
+                            {
+                                var isPosted = tx.Status == AccountTransferStatus.Posted;
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-5 py-3.5 whitespace-nowrap text-slate-600">@tx.TransferDate.ToString("dd MMM yyyy")</td>
+                                    <td class="px-4 py-3.5 font-medium text-slate-800">@tx.PropertyName</td>
+                                    <td class="px-4 py-3.5">
+                                        <span class="font-medium text-amber-800">@tx.FromAccountName</span>
+                                        <span class="mx-1.5 text-slate-400">&rarr;</span>
+                                        <span class="font-semibold text-navy-900">@tx.ToAccountName</span>
+                                        <div class="mt-0.5 text-xs text-slate-400">By @tx.CreatedByName</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-slate-600">
+                                        @if (!string.IsNullOrWhiteSpace(tx.ReferenceNumber))
+                                        {
+                                            <span class="font-mono text-xs font-semibold text-slate-700">@tx.ReferenceNumber</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(tx.Notes))
+                                        {
+                                            <p class="mt-0.5 text-xs text-slate-500">@tx.Notes</p>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(tx.AttachmentPath))
+                                        {
+                                            <a asp-controller="Attachment" asp-action="DownloadAccountTransfer" asp-route-transferId="@tx.Id" class="mt-1 inline-block text-xs font-semibold text-blue-700 hover:underline">Download Deposit Slip</a>
+                                        }
+                                        @if (!isPosted && !string.IsNullOrWhiteSpace(tx.ReversalReason))
+                                        {
+                                            <p class="mt-1 text-xs text-red-600">Reversed @tx.ReversedAt?.ToString("dd MMM yyyy") by @tx.ReversedByName: @tx.ReversalReason</p>
+                                        }
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right font-bold @(isPosted ? "text-navy-900" : "text-slate-400 line-through")">@FinancialUiPresentation.Aed(tx.Amount)</td>
+                                    <td class="px-4 py-3.5">
+                                        <span class="badge @(isPosted ? "badge-green" : "badge-red")">@tx.Status</span>
+                                    </td>
+                                    <td class="px-5 py-3.5 text-right">
+                                        @if (isPosted)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline btn-sm text-red-600 hover:border-red-200 hover:bg-red-50"
+                                                    data-open-reverse-modal
+                                                    data-transfer-id="@tx.Id"
+                                                    data-transfer-summary="#@tx.Id (@FinancialUiPresentation.Aed(tx.Amount): @tx.FromAccountName → @tx.ToAccountName)">
+                                                Reverse
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+@* Cash-to-Bank Transfer Modal *@
+<dialog id="cashTransferModal" class="m-auto w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-900/40">
+    <div class="flex items-start justify-between border-b border-slate-100 px-6 py-4">
+        <div>
+            <h2 class="text-lg font-bold text-navy-900">Transfer Cash to Bank</h2>
+            <p class="mt-0.5 text-xs text-slate-500" data-modal-property-label>Move funds from Cash Box to a real Bank Account.</p>
+        </div>
+        <button type="button" class="btn btn-ghost h-8 w-8 p-0 text-slate-500" data-close-transfer-modal>&times;</button>
+    </div>
+    <form asp-action="Create" method="post" enctype="multipart/form-data" class="p-6 space-y-4">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="ProjectId" data-transfer-project-id />
+        <input type="hidden" name="FromAccountId" data-transfer-from-id />
+
+        <div class="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold uppercase text-amber-700">Source Cash Box</p>
+                <p class="mt-0.5 font-bold text-navy-900" data-transfer-from-name>—</p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-500">Available</p>
+                <p class="font-bold text-amber-800" data-transfer-from-balance-label>AED 0.00</p>
+            </div>
+        </div>
+
+        <div class="form-field">
+            <label for="transferToAccount" class="form-label">Destination Real Bank Account <span class="form-required">*</span></label>
+            <select id="transferToAccount" name="ToAccountId" class="select" required data-transfer-to-select>
+                <option value="">Select destination bank account</option>
+                @foreach (var bank in Model.RealBankAccounts)
+                {
+                    <option value="@bank.Id" data-balance="@bank.CurrentBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">@bank.AccountName (Current: AED @bank.CurrentBalance.ToString("N2"))</option>
+                }
+            </select>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="form-field">
+                <div class="flex items-center justify-between">
+                    <label for="transferAmount" class="form-label">Amount (AED) <span class="form-required">*</span></label>
+                    <button type="button" class="text-xs font-semibold text-blue-700 hover:underline" data-transfer-full-balance>Transfer Full Balance</button>
+                </div>
+                <input id="transferAmount" name="Amount" type="number" step="0.01" min="0.01" required class="input" data-transfer-amount-input />
+            </div>
+            <div class="form-field">
+                <label for="transferDate" class="form-label">Transfer Date <span class="form-required">*</span></label>
+                <input id="transferDate" name="TransferDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" required class="input" />
+            </div>
+        </div>
+
+        @* Live Before -> After Balance Preview *@
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs" data-balance-preview>
+            <p class="font-semibold uppercase tracking-wide text-slate-500">Live Balance Preview (Before &rarr; After)</p>
+            <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="rounded-lg bg-white p-3 border border-slate-100">
+                    <p class="text-slate-500" data-preview-from-title>Cash Box</p>
+                    <p class="mt-1 font-bold text-navy-900">
+                        <span data-preview-from-before>AED 0.00</span>
+                        <span class="mx-1 text-slate-400">&rarr;</span>
+                        <span data-preview-from-after class="text-amber-700">AED 0.00</span>
+                    </p>
+                </div>
+                <div class="rounded-lg bg-white p-3 border border-slate-100">
+                    <p class="text-slate-500" data-preview-to-title>Destination Bank</p>
+                    <p class="mt-1 font-bold text-navy-900">
+                        <span data-preview-to-before>AED 0.00</span>
+                        <span class="mx-1 text-slate-400">&rarr;</span>
+                        <span data-preview-to-after class="text-emerald-700">AED 0.00</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="form-field">
+                <label for="transferRef" class="form-label">Reference # <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                <input id="transferRef" name="ReferenceNumber" type="text" placeholder="Deposit slip / bank ref" class="input" />
+            </div>
+            <div class="form-field">
+                <label for="transferAttachment" class="form-label">Deposit Slip <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                <input id="transferAttachment" name="Attachment" type="file" accept=".jpg,.jpeg,.png,.pdf" class="input py-2" />
+            </div>
+        </div>
+
+        <div class="form-field">
+            <label for="transferNotes" class="form-label">Notes <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+            <textarea id="transferNotes" name="Notes" class="textarea min-h-20" placeholder="Optional cash handover notes"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button type="button" class="btn btn-outline" data-close-transfer-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary" data-transfer-submit-btn>Post Internal Transfer</button>
+        </div>
+    </form>
+</dialog>
+
+@* Reverse Transfer Confirmation Modal *@
+<dialog id="reverseTransferModal" class="m-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-900/40">
+    <div class="flex items-start justify-between border-b border-slate-100 px-6 py-4">
+        <div>
+            <h2 class="text-lg font-bold text-red-700">Reverse Internal Transfer</h2>
+            <p class="mt-0.5 text-xs text-slate-500" data-reverse-summary>Restore balances with a full audit trail.</p>
+        </div>
+        <button type="button" class="btn btn-ghost h-8 w-8 p-0 text-slate-500" data-close-reverse-modal>&times;</button>
+    </div>
+    <form asp-action="Reverse" method="post" class="p-6 space-y-4">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="transferId" data-reverse-transfer-id />
+        <input type="hidden" name="returnProjectId" value="@Model.FilterProjectId" />
+        <div class="form-field">
+            <label for="reversalReason" class="form-label">Reversal Reason <span class="form-required">*</span></label>
+            <textarea id="reversalReason" name="reason" required class="textarea min-h-24" placeholder="Explain why this transfer is being reversed (kept in permanent audit log)"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button type="button" class="btn btn-outline" data-close-reverse-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary bg-red-600 hover:bg-red-700">Confirm Reversal</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+(function () {
+    var transferModal = document.getElementById('cashTransferModal');
+    var reverseModal = document.getElementById('reverseTransferModal');
+    var fromBalance = 0;
+
+    function fmt(v) {
+        return 'AED ' + (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function updatePreview() {
+        if (!transferModal) return;
+        var amountInput = transferModal.querySelector('[data-transfer-amount-input]');
+        var toSelect = transferModal.querySelector('[data-transfer-to-select]');
+        var submitBtn = transferModal.querySelector('[data-transfer-submit-btn]');
+        var amt = parseFloat(amountInput?.value) || 0;
+        var toOpt = toSelect?.selectedOptions?.[0];
+        var toBal = parseFloat(toOpt?.dataset?.balance || '0') || 0;
+
+        var fromAfter = fromBalance - amt;
+        var toAfter = toBal + amt;
+
+        transferModal.querySelector('[data-preview-from-before]').textContent = fmt(fromBalance);
+        var fromAfterEl = transferModal.querySelector('[data-preview-from-after]');
+        fromAfterEl.textContent = fmt(fromAfter);
+        fromAfterEl.classList.toggle('text-red-600', fromAfter < 0);
+        fromAfterEl.classList.toggle('text-amber-700', fromAfter >= 0);
+
+        transferModal.querySelector('[data-preview-to-before]').textContent = toOpt?.value ? fmt(toBal) : '—';
+        transferModal.querySelector('[data-preview-to-after]').textContent = toOpt?.value ? fmt(toAfter) : '—';
+        if (submitBtn) submitBtn.disabled = amt <= 0 || fromAfter < 0 || !toOpt?.value;
+    }
+
+    document.querySelectorAll('[data-open-transfer-modal]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!transferModal) return;
+            fromBalance = parseFloat(btn.dataset.fromBalance || '0') || 0;
+            transferModal.querySelector('[data-transfer-project-id]').value = btn.dataset.projectId || '';
+            transferModal.querySelector('[data-transfer-from-id]').value = btn.dataset.fromId || '';
+            transferModal.querySelector('[data-transfer-from-name]').textContent = btn.dataset.fromName || '';
+            transferModal.querySelector('[data-preview-from-title]').textContent = btn.dataset.fromName || 'Cash Box';
+            transferModal.querySelector('[data-transfer-from-balance-label]').textContent = fmt(fromBalance);
+            transferModal.querySelector('[data-modal-property-label]').textContent = 'Property: ' + (btn.dataset.propertyName || '');
+
+            var amountInput = transferModal.querySelector('[data-transfer-amount-input]');
+            amountInput.max = fromBalance.toFixed(2);
+            amountInput.value = fromBalance.toFixed(2);
+
+            var toSelect = transferModal.querySelector('[data-transfer-to-select]');
+            if (btn.dataset.defaultToId) toSelect.value = btn.dataset.defaultToId;
+            updatePreview();
+            transferModal.showModal();
+        });
+    });
+
+    transferModal?.querySelector('[data-transfer-full-balance]')?.addEventListener('click', function () {
+        var amountInput = transferModal.querySelector('[data-transfer-amount-input]');
+        amountInput.value = fromBalance.toFixed(2);
+        updatePreview();
+    });
+    transferModal?.querySelector('[data-transfer-amount-input]')?.addEventListener('input', updatePreview);
+    transferModal?.querySelector('[data-transfer-to-select]')?.addEventListener('change', updatePreview);
+    transferModal?.querySelectorAll('[data-close-transfer-modal]').forEach(function (btn) {
+        btn.addEventListener('click', function () { transferModal.close(); });
+    });
+
+    document.querySelectorAll('[data-open-reverse-modal]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!reverseModal) return;
+            reverseModal.querySelector('[data-reverse-transfer-id]').value = btn.dataset.transferId || '';
+            reverseModal.querySelector('[data-reverse-summary]').textContent = 'Transfer ' + (btn.dataset.transferSummary || '');
+            reverseModal.showModal();
+        });
+    });
+    reverseModal?.querySelectorAll('[data-close-reverse-modal]').forEach(function (btn) {
+        btn.addEventListener('click', function () { reverseModal.close(); });
+    });
+}());
+</script>

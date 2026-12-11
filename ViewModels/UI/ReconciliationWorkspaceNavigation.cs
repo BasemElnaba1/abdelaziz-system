@@ -4,7 +4,8 @@ public enum ReconciliationWorkspaceSection
 {
     ReviewQueue,
     CaseHistory,
-    IntegrityReview
+    IntegrityReview,
+    CashBoxesAndTransfers
 }
 
 public sealed record ReconciliationWorkspaceTab(
@@ -19,7 +20,8 @@ public static class ReconciliationWorkspaceNavigation
     [
         new(ReconciliationWorkspaceSection.ReviewQueue, "Review Queue", "FinancialReconciliation", "Index"),
         new(ReconciliationWorkspaceSection.CaseHistory, "Case History", "FinancialReconciliationCase", "History"),
-        new(ReconciliationWorkspaceSection.IntegrityReview, "Integrity Review", "FinancialReconciliationIntegrity", "Index")
+        new(ReconciliationWorkspaceSection.IntegrityReview, "Integrity Review", "FinancialReconciliationIntegrity", "Index"),
+        new(ReconciliationWorkspaceSection.CashBoxesAndTransfers, "Cash Boxes & Transfers", "AccountTransfer", "Index")
     ];
 
     public static ReconciliationWorkspaceSection? ActiveSection(string? controller, string? action = null)
@@ -32,6 +34,9 @@ public static class ReconciliationWorkspaceNavigation
 
         if (string.Equals(controller, "FinancialReconciliationIntegrity", StringComparison.OrdinalIgnoreCase))
             return ReconciliationWorkspaceSection.IntegrityReview;
+
+        if (string.Equals(controller, "AccountTransfer", StringComparison.OrdinalIgnoreCase))
+            return ReconciliationWorkspaceSection.CashBoxesAndTransfers;
 
         return null;
     }

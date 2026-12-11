@@ -87,7 +87,11 @@ namespace HossamFullAuth.Services.Core
                 Id = model.Id,
                 Version = model.Version,
                 AccountName = model.AccountName,
-                AccountValue = model.AccountValue
+                AccountValue = model.AccountValue,
+                AccountType = model.AccountType,
+                BankName = model.BankName,
+                AccountNumberOrIban = model.AccountNumberOrIban,
+                Branch = model.Branch
             };
         }
 
@@ -272,6 +276,7 @@ namespace HossamFullAuth.Services.Core
             {
                 Id = transfer.Id,
                 Amount = transfer.Amount,
+                ReferenceNumber = transfer.ReferenceNumber,
                 BankStateAtt = transfer.BankStateAtt,
                 TransferApprovalAtt = transfer.TransferApprovalAtt,
                 DateOfCollect = transfer.DateOfCollect
@@ -431,6 +436,9 @@ namespace HossamFullAuth.Services.Core
                 Version = payment.Version,
                 ScheduledChequeBankName = payment.ScheduledChequeBankName,
                 ScheduledChequeNumber = payment.ScheduledChequeNumber,
+                ScheduledTransferReference = payment.ScheduledTransferReference,
+                TargetAccountId = payment.TargetAccountId,
+                TargetAccountName = payment.TargetAccount?.AccountName,
                 ObligationPeriodStart = payment.ObligationPeriodStart,
                 ObligationPeriodEnd = payment.ObligationPeriodEnd,
                 Id = payment.Id,

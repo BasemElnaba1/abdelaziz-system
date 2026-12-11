@@ -1,0 +1,57 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Payment
+@model IReadOnlyList<ScheduledInstallmentSummaryViewModel>
+@{
+    ViewData["Title"] = "Contract Collections";
+    ViewData["HideTopNavbar"] = true;
+}
+@await Html.PartialAsync("~/Views/Payment/Components/_PaymentPageHeader.cshtml")
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight text-navy-900">Contract #@ViewBag.ContractId Collections</h1>
+                <p class="mt-1 text-sm text-slate-500">Scheduled installments and payment instruments for this contract.</p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline no-underline">All Collections</a>
+        </div>
+
+        <section class="mt-6 overflow-hidden card">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-4 py-3">#</th>
+                            <th class="px-4 py-3">Due Date</th>
+                            <th class="px-4 py-3 text-right">Amount</th>
+                            <th class="px-4 py-3 text-right">Paid</th>
+                            <th class="px-4 py-3 text-right">Remaining</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @foreach (var item in Model)
+                        {
+                            var badgeClass = item.Status switch
+                            {
+                                ScheduledInstallmentStatus.Paid => "badge-green",
+                                ScheduledInstallmentStatus.PartiallyPaid => "badge-amber",
+                                _ => "badge-gray"
+                            };
+                            <tr>
+                                <td class="px-4 py-3 font-semibold text-navy-900">Installment @item.InstallmentNumber</td>
+                                <td class="px-4 py-3 text-slate-600">@item.DueDate.ToString("yyyy-MM-dd")</td>
+                                <td class="px-4 py-3 text-right font-semibold text-navy-900">AED @item.Amount.ToString("N2")</td>
+                                <td class="px-4 py-3 text-right text-emerald-700">AED @item.PaidAmount.ToString("N2")</td>
+                                <td class="px-4 py-3 text-right font-semibold text-slate-800">AED @item.RemainingBalance.ToString("N2")</td>
+                                <td class="px-4 py-3"><span class="badge @badgeClass">@item.Status</span></td>
+                                <td class="px-4 py-3 text-right"><a asp-action="Installment" asp-route-id="@item.Id" class="btn btn-primary btn-sm no-underline">Manage</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>

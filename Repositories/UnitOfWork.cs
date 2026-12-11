@@ -131,6 +131,7 @@ namespace HossamFullAuth.Repositories
 
         public ISupplierServiceRepository SupplierServiceRepository { get; private set; }
         public IEmailContractHistoryRepository EmailContractHistoryRepository { get; private set; }
+        public DbContext Context => _context;
 
         public int CommitChanges()
         {
