@@ -86,6 +86,9 @@ public static class FinancialUiPresentation
         FinancialCollectionStatus.AwaitingChequeClearance =>
             Badge("Awaiting Bank Clearance", FinancialStatusTone.Info),
         FinancialCollectionStatus.Returned => Badge("Returned", FinancialStatusTone.Danger),
+        FinancialCollectionStatus.FrozenLegal => Badge("Frozen (Legal)", FinancialStatusTone.Warning),
+        FinancialCollectionStatus.BadDebt => Badge("Bad Debt", FinancialStatusTone.Danger),
+        FinancialCollectionStatus.Voided => Badge("Voided", FinancialStatusTone.Neutral),
         FinancialCollectionStatus.ReviewRequired => Badge("Requires Review", FinancialStatusTone.Review),
         _ => Badge("Pending", FinancialStatusTone.Warning)
     };
@@ -94,6 +97,9 @@ public static class FinancialUiPresentation
     {
         State.ClearPayment => Badge("Collected", FinancialStatusTone.Success),
         State.BouncePayment => Badge("Returned", FinancialStatusTone.Danger),
+        State.FrozenLegal => Badge("Frozen (Legal)", FinancialStatusTone.Warning),
+        State.BadDebt => Badge("Bad Debt", FinancialStatusTone.Danger),
+        State.Voided => Badge("Voided", FinancialStatusTone.Neutral),
         State.CasePayment => Badge("Requires Review", FinancialStatusTone.Review),
         _ when dueDate.Date < asOf.Date => Badge("Overdue", FinancialStatusTone.Danger),
         _ => Badge("Pending", FinancialStatusTone.Warning)
@@ -107,6 +113,9 @@ public static class FinancialUiPresentation
         ChequeStatus? chequeStatus,
         bool hasReliableChequeWorkflow)
     {
+        if (state is State.FrozenLegal or State.BadDebt or State.Voided)
+            return Payment(state, dueDate, asOf);
+
         if (method != TypeOfPayment.Cheque || !chequeStatus.HasValue || !hasReliableChequeWorkflow)
             return Payment(state, dueDate, asOf);
 
@@ -128,6 +137,8 @@ public static class FinancialUiPresentation
         ChequeStatus.Withdrawn => Badge("Cleared", FinancialStatusTone.Success),
         ChequeStatus.Returned => Badge("Returned", FinancialStatusTone.Danger),
         ChequeStatus.Settled => Badge("Settled", FinancialStatusTone.Success),
+        ChequeStatus.Cancelled => Badge("Cancelled", FinancialStatusTone.Neutral),
+        ChequeStatus.HeldForLegal => Badge("Held for Legal", FinancialStatusTone.Warning),
         _ => Badge(status.ToString(), FinancialStatusTone.Neutral)
     };
 
@@ -234,6 +245,9 @@ public static class FinancialUiPresentation
     {
         FinancialCollectionStatus.AwaitingChequeClearance => "Awaiting Bank Clearance",
         FinancialCollectionStatus.ReviewRequired => "Requires Review",
+        FinancialCollectionStatus.FrozenLegal => "Frozen (Legal)",
+        FinancialCollectionStatus.BadDebt => "Bad Debt",
+        FinancialCollectionStatus.Voided => "Voided",
         null => "—",
         _ => status.ToString()!
     };
@@ -242,6 +256,9 @@ public static class FinancialUiPresentation
     {
         "AwaitingChequeClearance" => "Awaiting Bank Clearance",
         "ReviewRequired" => "Requires Review",
+        "FrozenLegal" => "Frozen (Legal)",
+        "BadDebt" => "Bad Debt",
+        "Voided" => "Voided",
         null or "" => "—",
         _ => status
     };

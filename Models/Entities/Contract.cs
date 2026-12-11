@@ -1,4 +1,4 @@
-﻿using HossamFullAuth.Models.Enums;
+using HossamFullAuth.Models.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -42,6 +42,14 @@ namespace HossamFullAuth.Models.Entities
         public DateTime? SendDate { get; set; }
 
         public string InvoiceNo { get; set; }
+
+        [DataType(DataType.Date)]
+        public DateTime? ActualTerminationDate { get; set; }
+
+        [StringLength(1000)]
+        public string TerminationReason { get; set; } = string.Empty;
+
+        public ICollection<LegalCase> LegalCases { get; set; } = new HashSet<LegalCase>();
 
         public Contract()
         {

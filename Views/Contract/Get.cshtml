@@ -14,9 +14,52 @@
 <main class="min-h-full bg-slate-50"><div class="app-container py-7 sm:py-9 lg:py-10"><nav class="mb-6 flex items-center gap-2 text-sm text-slate-500"><a asp-action="Index" class="hover:text-navy-900">Contracts</a><span>/</span><span class="truncate font-medium text-slate-700">@reference</span></nav>
 @if (TempData["SuccessMessage"] is string successMessage) { <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">@successMessage</div> }
 @if (TempData["ErrorMessage"] is string errorMessage) { <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">@errorMessage</div> }
-<section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-7"><div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"><div><div class="flex flex-wrap items-center gap-3"><h1 class="text-3xl font-bold tracking-tight text-navy-900">@reference</h1>@await Html.PartialAsync("Components/_ContractStatusBadge",Model.ContractState)</div><p class="mt-2 text-sm font-medium text-slate-700">@(Model.Tenant?.Name ?? "Tenant")</p><p class="mt-1 text-sm text-slate-500">@(project?.Name ?? "Property") / Unit @(Model.Unit?.Name ?? "—")@if (Model.AdditionalUnits.Count > 0) { <span> (+@Model.AdditionalUnits.Count @(Model.AdditionalUnits.Count == 1 ? "more unit" : "more units"): @string.Join(", ", Model.AdditionalUnits.Select(u => u.Name)))</span> }</p></div><div class="flex flex-wrap gap-2"><a asp-action="PrintInvoice" asp-route-id="@Model.Id" asp-route-autoprint="true" target="_blank" rel="noopener" class="btn btn-outline no-underline">Print Invoice</a><a asp-controller="Payment" asp-action="GetContract" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Payments</a>@if(Model.ContractState==ContractState.New){<a asp-controller="Payment" asp-action="Create" asp-route-contractId="@Model.Id" class="btn btn-primary no-underline">Record Payment</a><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Edit Contract</a><a asp-action="NewContract" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Renew</a><a asp-action="Terminate" asp-route-id="@Model.Id" class="btn bg-red-600 text-white no-underline hover:bg-red-700">Terminate</a>}</div></div></section>
-<section class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><article class="card p-5"><p class="text-sm text-slate-500">Contract Value</p><p class="mt-2 text-xl font-bold text-navy-900">AED @Model.ContractAmount.ToString("N2")</p></article><article class="card p-5"><p class="text-sm text-slate-500">Start Date</p><p class="mt-2 font-bold text-navy-900">@Model.StartDate.ToString("dd MMM yyyy")</p></article><article class="card p-5"><p class="text-sm text-slate-500">End Date</p><p class="mt-2 font-bold text-navy-900">@Model.EndDate.ToString("dd MMM yyyy")</p></article><article class="card p-5"><p class="text-sm text-slate-500">Remaining</p><p class="mt-2 text-xl font-bold text-navy-900">@(Model.ContractState==ContractState.New?$"{remaining} days":"—")</p></article></section>
-<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]"><div class="space-y-5"><section class="card p-5 sm:p-7"><h2 class="text-lg font-bold text-navy-900">Contract Information</h2><dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2"><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Invoice / Reference</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@reference</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tawtheeq Number</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.TawtheeqNo</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment Method</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.TypeOfPayment</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment Entries</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.NoOfPayments</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tax Treatment</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.HossamFullAuthTaxes</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Deposit</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@(depositAmount.HasValue?$"AED {depositAmount.Value:N2}":"—")</dd></div></dl><div id="contract-notes" class="mt-7 border-t border-slate-100 pt-6">
+@if (Model.ContractState == ContractState.LegalAction)
+{
+    <div class="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between" role="status">
+        <div class="flex items-start gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-amber-700"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" /></svg>
+            <div>
+                <p class="font-semibold">Contract in Legal Action @(string.IsNullOrWhiteSpace(Model.ActiveLegalCaseNumber) ? "" : $"· {Model.ActiveLegalCaseNumber}")</p>
+                <p class="mt-0.5 text-amber-900/90">Unpaid installments are frozen out of Pending Payments and uncollected cheques are held as legal evidence.</p>
+            </div>
+        </div>
+        <a asp-controller="LegalCase" asp-action="Index" asp-route-openCaseId="@Model.ActiveLegalCaseId" class="btn btn-outline whitespace-nowrap border-amber-300 bg-white text-amber-900 hover:bg-amber-100 no-underline">View in Legal Cases Report &rarr;</a>
+    </div>
+}
+@if (Model.ContractState == ContractState.EarlyTerminated && Model.ActualTerminationDate.HasValue && Model.ActualTerminationDate.Value.Date > DateTime.Today)
+{
+    <div class="mb-5 flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3.5 text-sm text-blue-950" role="status">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5 shrink-0 text-blue-700"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>
+        <span><strong>Scheduled Handover:</strong> This contract ends on <strong>@Model.ActualTerminationDate.Value.ToString("dd MMM yyyy")</strong>. Unit remains occupied until that date to prevent premature double-booking.</span>
+    </div>
+}
+<section class="card p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:p-7"><div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"><div><div class="flex flex-wrap items-center gap-3"><h1 class="text-3xl font-bold tracking-tight text-navy-900">@reference</h1>@await Html.PartialAsync("Components/_ContractStatusBadge",Model.ContractState)@if(Model.ContractState==ContractState.EarlyTerminated && Model.ActualTerminationDate.HasValue){<span class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">Ended @Model.ActualTerminationDate.Value.ToString("dd MMM yyyy")</span>}</div><p class="mt-2 text-sm font-medium text-slate-700">@(Model.Tenant?.Name ?? "Tenant")</p><p class="mt-1 text-sm text-slate-500">@(project?.Name ?? "Property") / Unit @(Model.Unit?.Name ?? "—")@if (Model.AdditionalUnits.Count > 0) { <span> (+@Model.AdditionalUnits.Count @(Model.AdditionalUnits.Count == 1 ? "more unit" : "more units"): @string.Join(", ", Model.AdditionalUnits.Select(u => u.Name)))</span> }</p></div><div class="flex flex-wrap items-center gap-2"><a asp-action="PrintInvoice" asp-route-id="@Model.Id" asp-route-autoprint="true" target="_blank" rel="noopener" class="btn btn-outline no-underline">Print Invoice</a><a asp-controller="Payment" asp-action="GetContract" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Payments</a>@if(Model.ContractState==ContractState.New){<a asp-controller="Payment" asp-action="Create" asp-route-contractId="@Model.Id" class="btn btn-primary no-underline">Record Payment</a><a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Edit Contract</a><a asp-action="NewContract" asp-route-id="@Model.Id" class="btn btn-outline no-underline">Renew</a>
+<div class="relative inline-block text-left" data-contract-actions-menu>
+    <button type="button" id="contractActionsMenuButton" aria-haspopup="true" aria-expanded="false" class="btn btn-outline inline-flex items-center gap-1.5">
+        Contract Actions
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 text-slate-500"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd" /></svg>
+    </button>
+    <div id="contractActionsDropdown" class="hidden absolute right-0 z-30 mt-2 w-60 origin-top-right rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 no-underline">Edit Schedule / Terms</a>
+        <a asp-controller="Payment" asp-action="GetContract" asp-route-id="@Model.Id" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 no-underline">Manage Collections</a>
+        <div class="my-1.5 border-t border-slate-100"></div>
+        <p class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Lifecycle Exceptions</p>
+        <button type="button" id="openEscalateLegalModalBtn" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-amber-800 hover:bg-amber-50">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-4 w-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971Zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971Z" /></svg>
+            Escalate to Legal Action
+        </button>
+        <button type="button" id="openEarlyTerminationModalBtn" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-4 w-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0h18" /></svg>
+            Early Termination
+        </button>
+        <div class="my-1 border-t border-slate-100"></div>
+        <a asp-action="Terminate" asp-route-id="@Model.Id" class="block rounded-lg px-3 py-2 text-xs text-slate-500 hover:bg-slate-50 no-underline">Standard Termination Form</a>
+    </div>
+</div>
+}</div></div></section>
+<section class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><article class="card p-5"><p class="text-sm text-slate-500">Contract Value</p><p class="mt-2 text-xl font-bold text-navy-900">AED @Model.ContractAmount.ToString("N2")</p></article><article class="card p-5"><p class="text-sm text-slate-500">Start Date</p><p class="mt-2 font-bold text-navy-900">@Model.StartDate.ToString("dd MMM yyyy")</p></article><article class="card p-5"><p class="text-sm text-slate-500">@(Model.ContractState == ContractState.EarlyTerminated && Model.ActualTerminationDate.HasValue ? "Actual Termination" : "End Date")</p><p class="mt-2 font-bold text-navy-900">@(Model.ContractState == ContractState.EarlyTerminated && Model.ActualTerminationDate.HasValue ? Model.ActualTerminationDate.Value.ToString("dd MMM yyyy") : Model.EndDate.ToString("dd MMM yyyy"))</p></article><article class="card p-5"><p class="text-sm text-slate-500">Remaining</p><p class="mt-2 text-xl font-bold text-navy-900">@(Model.ContractState==ContractState.New?$"{remaining} days":"—")</p></article></section>
+<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]"><div class="space-y-5"><section class="card p-5 sm:p-7"><h2 class="text-lg font-bold text-navy-900">Contract Information</h2><dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2"><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Invoice / Reference</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@reference</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tawtheeq Number</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.TawtheeqNo</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment Method</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.TypeOfPayment</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment Entries</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.NoOfPayments</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tax Treatment</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.HossamFullAuthTaxes</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Deposit</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@(depositAmount.HasValue?$"AED {depositAmount.Value:N2}":"—")</dd></div>@if(Model.ContractState==ContractState.EarlyTerminated && Model.ActualTerminationDate.HasValue){<div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Original End Date</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@Model.EndDate.ToString("dd MMM yyyy")</dd></div><div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Termination Reason</dt><dd class="mt-1.5 text-sm font-medium text-slate-800">@(string.IsNullOrWhiteSpace(Model.TerminationReason) ? "—" : Model.TerminationReason)</dd></div>}</dl><div id="contract-notes" class="mt-7 border-t border-slate-100 pt-6">
     <h3 class="text-sm font-semibold text-slate-700">Notes</h3>
     @if (!string.IsNullOrWhiteSpace(Model.Notes))
     {
@@ -42,9 +85,193 @@
         <button type="submit" class="btn btn-primary">Add Note</button>
     </form>
 </div></section>
-@if(Model.Payments.Count>0){<section class="overflow-hidden card"><div class="border-b border-slate-100 px-5 py-4 sm:px-7"><h2 class="text-lg font-bold text-navy-900">Payment Schedule</h2><p class="mt-1 text-xs text-slate-500">The deposit is recorded separately from these contract payments.</p></div><div class="overflow-x-auto"><table class="app-table w-full min-w-180 text-left"><thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Date</th><th class="px-4 py-3">Payment</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Details / Destination</th><th class="px-4 py-3">Amount</th><th class="px-5 py-3">Status</th></tr></thead><tbody class="divide-y divide-slate-100">@{var rentPaymentIndex=0;}@foreach(var payment in Model.Payments.OrderBy(payment=>payment.Date)){if(payment.Type==PaymentType.RentPayment){rentPaymentIndex++;}var paymentLabel=payment.Type==PaymentType.VatPayment?"VAT":rentPaymentIndex==1?"Down payment":$"Installment {rentPaymentIndex-1}";var chqBank=payment.Chqeue?.BankName??payment.ScheduledChequeBankName;var chqNo=payment.Chqeue?.ChequeNo??payment.ScheduledChequeNumber;var trnRef=payment.Transfer?.ReferenceNumber??payment.ScheduledTransferReference;<tr><td class="px-5 py-3 text-sm text-slate-600">@payment.Date.ToString("dd MMM yyyy")</td><td class="px-4 py-3 text-sm font-medium text-slate-700">@paymentLabel</td><td class="px-4 py-3">@await Html.PartialAsync("~/Views/Payment/Components/_PaymentMethodBadge.cshtml", payment.TypeOfPayment)</td><td class="px-4 py-3 text-xs text-slate-600"><div class="flex flex-wrap items-center gap-1.5">@if(payment.TypeOfPayment==TypeOfPayment.Cheque && (!string.IsNullOrWhiteSpace(chqBank)||!string.IsNullOrWhiteSpace(chqNo))){<span>@string.Join(" · ", new[]{chqBank, string.IsNullOrWhiteSpace(chqNo)?null:$"#{chqNo}"}.Where(s=>!string.IsNullOrWhiteSpace(s)))</span>}else if(payment.TypeOfPayment==TypeOfPayment.BankTransfer && !string.IsNullOrWhiteSpace(trnRef)){<span>Ref: @trnRef</span>}@if(!string.IsNullOrWhiteSpace(payment.TargetAccountName)){<span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">&rarr; @payment.TargetAccountName</span>}else if(payment.TypeOfPayment==TypeOfPayment.Cash && !payment.IsMethodHardLocked){<span class="inline-flex items-center rounded-md border border-amber-200/80 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-900">&rarr; Property Cash Box</span>}@if(payment.IsMethodHardLocked){<span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-medium text-slate-600" title="@payment.MethodLockReason">Settled &mdash; Locked</span>}@if(string.IsNullOrWhiteSpace(payment.TargetAccountName) && !payment.IsMethodHardLocked && payment.TypeOfPayment!=TypeOfPayment.Cash && string.IsNullOrWhiteSpace(chqBank) && string.IsNullOrWhiteSpace(chqNo) && string.IsNullOrWhiteSpace(trnRef)){<span class="text-slate-400">&mdash;</span>}</div></td><td class="px-4 py-3 text-sm font-semibold text-slate-700">AED @payment.Amount.ToString("N2")</td><td class="px-5 py-3">@await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", HossamFullAuth.ViewModels.UI.FinancialUiPresentation.Payment(payment.State, payment.Date, DateTime.Today))</td></tr>}</tbody></table></div></section>}</div>
+@if(Model.Payments.Count>0){<section class="overflow-hidden card"><div class="border-b border-slate-100 px-5 py-4 sm:px-7"><h2 class="text-lg font-bold text-navy-900">Payment Schedule</h2><p class="mt-1 text-xs text-slate-500">The deposit is recorded separately from these contract payments.</p></div><div class="overflow-x-auto"><table class="app-table w-full min-w-180 text-left"><thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Date</th><th class="px-4 py-3">Payment</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Details / Destination</th><th class="px-4 py-3">Amount</th><th class="px-5 py-3">Status</th></tr></thead><tbody class="divide-y divide-slate-100">@{var rentPaymentIndex=0;}@foreach(var payment in Model.Payments.OrderBy(payment=>payment.Date)){if(payment.Type==PaymentType.RentPayment){rentPaymentIndex++;}var paymentLabel=payment.Type==PaymentType.VatPayment?"VAT":rentPaymentIndex==1?"Down payment":$"Installment {rentPaymentIndex-1}";var chqBank=payment.Chqeue?.BankName??payment.ScheduledChequeBankName;var chqNo=payment.Chqeue?.ChequeNo??payment.ScheduledChequeNumber;var trnRef=payment.Transfer?.ReferenceNumber??payment.ScheduledTransferReference;var isFrozen=payment.State==State.FrozenLegal;var isBadDebt=payment.State==State.BadDebt;var isVoided=payment.State==State.Voided;var rowTint=isFrozen?"bg-amber-50/70":isBadDebt?"bg-rose-50/40":isVoided?"bg-slate-50/60 text-slate-400":"";<tr class="@rowTint"><td class="px-5 py-3 text-sm @(isVoided?"text-slate-400":"text-slate-600")">@payment.Date.ToString("dd MMM yyyy")</td><td class="px-4 py-3 text-sm font-medium @(isVoided?"text-slate-400":"text-slate-700")">@paymentLabel</td><td class="px-4 py-3">@await Html.PartialAsync("~/Views/Payment/Components/_PaymentMethodBadge.cshtml", payment.TypeOfPayment)</td><td class="px-4 py-3 text-xs @(isVoided?"text-slate-400":"text-slate-600")"><div class="flex flex-wrap items-center gap-1.5">@if(payment.TypeOfPayment==TypeOfPayment.Cheque && (!string.IsNullOrWhiteSpace(chqBank)||!string.IsNullOrWhiteSpace(chqNo))){<span>@string.Join(" · ", new[]{chqBank, string.IsNullOrWhiteSpace(chqNo)?null:$"#{chqNo}"}.Where(s=>!string.IsNullOrWhiteSpace(s)))</span>}else if(payment.TypeOfPayment==TypeOfPayment.BankTransfer && !string.IsNullOrWhiteSpace(trnRef)){<span>Ref: @trnRef</span>}@if(!string.IsNullOrWhiteSpace(payment.TargetAccountName)){<span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">&rarr; @payment.TargetAccountName</span>}else if(payment.TypeOfPayment==TypeOfPayment.Cash && !payment.IsMethodHardLocked && !isFrozen && !isBadDebt && !isVoided){<span class="inline-flex items-center rounded-md border border-amber-200/80 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-900">&rarr; Property Cash Box</span>}@if(isFrozen){<span class="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-semibold text-amber-900"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-3 w-3"><path fill-rule="evenodd" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z" clip-rule="evenodd" /></svg>Frozen (@(payment.LegalCaseNumber ?? "Legal Action"))</span>}@if(isBadDebt){<span class="inline-flex items-center rounded-md border border-rose-200 bg-rose-100/70 px-2 py-0.5 font-semibold text-rose-800">Uncollectible / Bad Debt</span>}@if(isVoided){<span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-medium text-slate-500">Voided &mdash; Early Termination</span>}@if(payment.IsMethodHardLocked && !isFrozen && !isBadDebt && !isVoided){<span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-medium text-slate-600" title="@payment.MethodLockReason">Settled &mdash; Locked</span>}@if(string.IsNullOrWhiteSpace(payment.TargetAccountName) && !payment.IsMethodHardLocked && !isFrozen && !isBadDebt && !isVoided && payment.TypeOfPayment!=TypeOfPayment.Cash && string.IsNullOrWhiteSpace(chqBank) && string.IsNullOrWhiteSpace(chqNo) && string.IsNullOrWhiteSpace(trnRef)){<span class="text-slate-400">&mdash;</span>}</div></td><td class="px-4 py-3 text-sm font-semibold @(isVoided?"text-slate-400 line-through":"text-slate-700")">AED @payment.Amount.ToString("N2")</td><td class="px-5 py-3">@await Html.PartialAsync("~/Views/Shared/Components/UI/_FinancialStatusBadge.cshtml", HossamFullAuth.ViewModels.UI.FinancialUiPresentation.Payment(payment.State, payment.Date, DateTime.Today))</td></tr>}</tbody></table></div></section>}</div>
 <aside class="space-y-5"><section class="card p-5"><h2 class="font-bold text-navy-900">Tenant</h2><p class="mt-4 font-semibold text-slate-800">@Model.Tenant?.Name</p><p class="mt-1 text-sm text-slate-500">@Model.Tenant?.Email</p><p class="mt-1 text-sm text-slate-500">@Model.Tenant?.PhoneNo</p>@if(Model.Tenant!=null){<div class="mt-5 flex flex-wrap gap-2"><button type="button" class="btn btn-primary btn-sm" data-app-modal-open="tenant-email-contract-@Model.Id">Send Email</button><a asp-controller="Tenant" asp-action="Get" asp-route-id="@Model.TenantId" class="btn btn-outline btn-sm no-underline">View Tenant</a></div>}</section><section class="card p-5"><h2 class="font-bold text-navy-900">Property &amp; @(Model.AdditionalUnits.Count > 0 ? "Units" : "Unit")</h2><p class="mt-4 font-semibold text-slate-800">@project?.Name</p><p class="mt-1 text-sm text-slate-500">Unit @Model.Unit?.Name · @Model.Unit?.TypeOfUnit</p>@if (Model.AdditionalUnits.Count > 0) { <div class="mt-3 border-t border-slate-100 pt-3"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Additional Units (@Model.AdditionalUnits.Count)</p><ul class="mt-2 space-y-1.5">@foreach (var extraUnit in Model.AdditionalUnits) { <li class="flex items-center justify-between gap-2 text-sm"><span class="text-slate-700">Unit @extraUnit.Name · @extraUnit.TypeOfUnit</span><a asp-controller="Unit" asp-action="Get" asp-route-id="@extraUnit.Id" class="text-xs font-semibold text-blue-700 no-underline hover:underline">View</a></li> }</ul></div> }<p class="mt-2 text-sm text-slate-500">@project?.Address</p><div class="mt-5 flex flex-wrap gap-2">@if(project!=null){<a asp-controller="Project" asp-action="Get" asp-route-id="@project.Id" class="btn btn-outline btn-sm no-underline">Property</a>}@if(Model.Unit!=null){<a asp-controller="Unit" asp-action="Get" asp-route-id="@Model.UnitId" class="btn btn-outline btn-sm no-underline">Primary Unit</a>}</div></section>@if(hasContractDocuments){<section class="card p-5"><h2 class="font-bold text-navy-900">Documents</h2><div class="mt-4 flex flex-wrap gap-2">@if(!string.IsNullOrWhiteSpace(Model.SignAtt)){<a asp-controller="Attachment" asp-action="DownloadContract" asp-route-contractId="@Model.Id" asp-route-documentType="signed" class="btn btn-outline btn-sm no-underline">Signed Contract</a>}@if(!string.IsNullOrWhiteSpace(Model.TawtheeqAtt)){<a asp-controller="Attachment" asp-action="DownloadContract" asp-route-contractId="@Model.Id" asp-route-documentType="tawtheeq" class="btn btn-outline btn-sm no-underline">Tawtheeq</a>}</div></section>}</aside></div>
 </div></main>
+
+@if (Model.ContractState == ContractState.New)
+{
+    <div id="escalateLegalModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="escalateLegalModalTitle">
+        <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                <div>
+                    <h2 id="escalateLegalModalTitle" class="text-lg font-bold text-navy-900">Escalate to Legal Action</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Freeze unpaid obligations and move this contract into the Legal Cases Report.</p>
+                </div>
+                <button type="button" data-close-lifecycle-modal="escalateLegalModal" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">&times;</button>
+            </div>
+            <form asp-action="EscalateToLegal" method="post" class="space-y-4 px-6 py-5">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ContractId" value="@Model.Id" />
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="legalCaseNumber" class="form-label">Case Reference # <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                        <input id="legalCaseNumber" name="CaseNumber" type="text" class="input" placeholder="e.g. RDC-2026-00412" />
+                    </div>
+                    <div>
+                        <label for="legalOpenedDate" class="form-label">Filing Date *</label>
+                        <input id="legalOpenedDate" name="OpenedDate" type="date" class="input" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                    </div>
+                </div>
+                <div>
+                    <label for="legalNotes" class="form-label">Dispute / Legal Notes</label>
+                    <textarea id="legalNotes" name="Notes" class="textarea min-h-20" placeholder="Reason for legal escalation, court details..."></textarea>
+                </div>
+                <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 cursor-pointer">
+                    <input type="checkbox" name="UnitStillOccupied" value="true" checked class="mt-0.5 h-4 w-4 rounded border-slate-300 text-navy-900" />
+                    <input type="hidden" name="UnitStillOccupied" value="false" />
+                    <span>
+                        <strong class="font-semibold text-slate-800">Unit still occupied by tenant</strong>
+                        <span class="block text-xs text-slate-500">Keep checked while awaiting eviction; uncheck only if keys were surrendered and the unit should immediately become Available.</span>
+                    </span>
+                </label>
+                <div id="escalateImpactBox" class="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-950">
+                    <p class="font-semibold">Loading live impact preview...</p>
+                </div>
+                <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                    <button type="button" data-close-lifecycle-modal="escalateLegalModal" class="btn btn-outline">Cancel</button>
+                    <button type="submit" class="btn bg-amber-600 text-white hover:bg-amber-700">Confirm Legal Escalation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="earlyTerminationModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="earlyTerminationModalTitle">
+        <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                <div>
+                    <h2 id="earlyTerminationModalTitle" class="text-lg font-bold text-navy-900">Early Termination</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Void future installments strictly after the termination date while keeping past records intact.</p>
+                </div>
+                <button type="button" data-close-lifecycle-modal="earlyTerminationModal" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">&times;</button>
+            </div>
+            <form asp-action="TerminateEarly" method="post" class="space-y-4 px-6 py-5">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ContractId" value="@Model.Id" />
+                <div>
+                    <label for="actualTerminationDate" class="form-label">Actual Termination Date *</label>
+                    <input id="actualTerminationDate" name="ActualTerminationDate" type="date" class="input" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                </div>
+                <div>
+                    <label for="earlyTerminationReason" class="form-label">Reason / Notes</label>
+                    <textarea id="earlyTerminationReason" name="Reason" class="textarea min-h-20" placeholder="Mutual agreement, early exit notice reference..."></textarea>
+                </div>
+                <div id="earlyTerminationImpactBox" class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                    <p class="font-semibold text-navy-900">Calculating split preview...</p>
+                </div>
+                <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                    <button type="button" data-close-lifecycle-modal="earlyTerminationModal" class="btn btn-outline">Cancel</button>
+                    <button type="submit" class="btn bg-red-600 text-white hover:bg-red-700">Confirm Early Termination</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const menuBtn = document.getElementById('contractActionsMenuButton');
+            const dropdown = document.getElementById('contractActionsDropdown');
+            if (menuBtn && dropdown) {
+                menuBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    const open = !dropdown.classList.contains('hidden');
+                    dropdown.classList.toggle('hidden', open);
+                    menuBtn.setAttribute('aria-expanded', String(!open));
+                });
+                document.addEventListener('click', function () {
+                    dropdown.classList.add('hidden');
+                    menuBtn.setAttribute('aria-expanded', 'false');
+                });
+            }
+
+            const aed = (n) => 'AED ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const fmtDate = (iso) => {
+                if (!iso) return '—';
+                const d = new Date(iso);
+                return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            };
+
+            document.querySelectorAll('[data-close-lifecycle-modal]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-close-lifecycle-modal');
+                    document.getElementById(id)?.classList.add('hidden');
+                });
+            });
+
+            const openEscBtn = document.getElementById('openEscalateLegalModalBtn');
+            const escModal = document.getElementById('escalateLegalModal');
+            const escImpact = document.getElementById('escalateImpactBox');
+            if (openEscBtn && escModal) {
+                openEscBtn.addEventListener('click', async () => {
+                    dropdown?.classList.add('hidden');
+                    escModal.classList.remove('hidden');
+                    escImpact.innerHTML = '<p class="font-semibold">Loading live impact preview...</p>';
+                    try {
+                        const res = await fetch('/Contract/EscalateToLegalPreview/@Model.Id');
+                        if (!res.ok) throw new Error();
+                        const data = await res.json();
+                        const partialNote = data.partiallyPaidInstallmentCount > 0
+                            ? `<p class="mt-1.5 text-xs text-amber-800"><strong>Partial Payment Guard:</strong> ${data.partiallyPaidInstallmentCount} partially paid installment(s) will keep their paid portion intact and freeze only the unpaid remainder.</p>`
+                            : '';
+                        escImpact.innerHTML = `
+                            <p class="font-semibold">Live Impact Preview</p>
+                            <ul class="mt-2 space-y-1 text-xs text-amber-900">
+                                <li>&bull; <strong>${data.unpaidInstallmentCount}</strong> unpaid installment(s) totaling <strong>${aed(data.totalAmountToFreeze)}</strong> will be frozen (<code>FrozenLegal</code>).</li>
+                                <li>&bull; <strong>${data.chequesToHoldCount}</strong> uncollected cheque(s) will move to <code>HeldForLegal</code>.</li>
+                                <li>&bull; These amounts will immediately leave <strong>Pending Payments</strong> and move into the <strong>Legal Cases Report</strong>.</li>
+                            </ul>
+                            ${partialNote}`;
+                    } catch {
+                        escImpact.innerHTML = '<p class="text-xs text-red-700">Unable to load preview. Please retry.</p>';
+                    }
+                });
+            }
+
+            const openTermBtn = document.getElementById('openEarlyTerminationModalBtn');
+            const termModal = document.getElementById('earlyTerminationModal');
+            const termDateInput = document.getElementById('actualTerminationDate');
+            const termImpact = document.getElementById('earlyTerminationImpactBox');
+
+            async function loadTerminationPreview() {
+                if (!termDateInput || !termImpact) return;
+                const val = termDateInput.value;
+                if (!val) return;
+                termImpact.innerHTML = '<p class="text-xs text-slate-500">Calculating split preview...</p>';
+                try {
+                    const res = await fetch(`/Contract/EarlyTerminationPreview/@Model.Id?actualTerminationDate=${encodeURIComponent(val)}`);
+                    if (!res.ok) throw new Error();
+                    const data = await res.json();
+                    const arrearsWarning = data.preservedUnpaidArrearsCount > 0
+                        ? `<div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><strong>Past Arrears Warning:</strong> ${data.preservedUnpaidArrearsCount} unpaid installment(s) (${aed(data.preservedUnpaidArrearsAmount)}) on or before ${fmtDate(data.actualTerminationDate)} will remain active and collectible.</div>`
+                        : '';
+                    const unitLine = data.unitReleaseImmediate
+                        ? `Unit <strong>${data.unitCodesSummary}</strong> will become <strong>Available</strong> immediately.`
+                        : `Unit <strong>${data.unitCodesSummary}</strong> will remain <strong>Occupied</strong> until <strong>${fmtDate(data.unitAvailableDate)}</strong>.`;
+                    termImpact.innerHTML = `
+                        <p class="font-semibold text-navy-900">Dynamic Split Preview</p>
+                        <ul class="mt-2 space-y-1.5 text-xs text-slate-700">
+                            <li>&bull; <strong>Preserved:</strong> ${data.preservedCount} installment(s) on or before ${fmtDate(data.actualTerminationDate)} remain unchanged (${data.preservedPaidCount} paid).</li>
+                            <li>&bull; <strong>Voided:</strong> ${data.voidedInstallmentCount} future installment(s) (<strong>${aed(data.voidedInstallmentAmount)}</strong>) and <strong>${data.cancelledChequesCount}</strong> future cheque(s) will be voided/cancelled.</li>
+                            <li>&bull; <strong>Unit:</strong> ${unitLine}</li>
+                        </ul>
+                        ${arrearsWarning}`;
+                } catch {
+                    termImpact.innerHTML = '<p class="text-xs text-red-700">Unable to load split preview.</p>';
+                }
+            }
+
+            if (openTermBtn && termModal) {
+                openTermBtn.addEventListener('click', () => {
+                    dropdown?.classList.add('hidden');
+                    termModal.classList.remove('hidden');
+                    loadTerminationPreview();
+                });
+                termDateInput?.addEventListener('change', loadTerminationPreview);
+            }
+        })();
+    </script>
+}
+
 @if (Model.Tenant != null)
 {
     @await Html.PartialAsync("~/Views/Shared/Components/_TenantEmailModal.cshtml", new HossamFullAuth.ViewModels.Tenant.SendTenantEmailViewModel { TenantId = Model.TenantId, ContractId = Model.Id })

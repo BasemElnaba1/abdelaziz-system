@@ -38,7 +38,13 @@ public static class ListExcelExport
         ["Contract ID", "Invoice", "Tawtheeq Number", "Tenant", "Property", "Unit", "Start Date", "End Date", "Amount (AED)", "Payment Method", "Status"],
         rows.Select(row => new object?[] { row.ContractId, row.InvoiceNo, row.TawtheeqNo, row.TenantName, row.ProjectName, row.UnitName,
             row.StartDate, row.EndDate, row.ContractAmount, FinancialUiPresentation.PaymentMethod(row.TypeOfPayment),
-            row.ContractState == Models.Enums.ContractState.New ? "Active" : row.ContractState.ToString() }));
+            row.ContractState switch
+            {
+                Models.Enums.ContractState.New => "Active",
+                Models.Enums.ContractState.LegalAction => "Legal Action",
+                Models.Enums.ContractState.EarlyTerminated => "Early Terminated",
+                _ => row.ContractState.ToString()
+            } }));
 
     public static byte[] SupplierContracts(IEnumerable<SupplierContractIndexRowViewModel> rows) => MainReportDocumentWriter.CreateListExcel("Supplier Contracts",
         ["Reference", "Supplier", "Services", "Property", "Scope", "Start Date", "End Date", "Agreement (AED)", "Expenses (AED)", "Paid (AED)", "Outstanding (AED)", "Status"],

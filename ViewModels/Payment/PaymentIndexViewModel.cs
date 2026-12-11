@@ -20,4 +20,6 @@ public sealed record PaymentSummaryViewModel(
     int Returned,
     int RequiresReview,
     decimal CashOnHand = 0m,
-    string? SelectedPropertyName = null);
+    string? SelectedPropertyName = null,
+    int LegalActionContractsCount = 0,
+    decimal LegalFrozenTotalAmount = 0m);

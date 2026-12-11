@@ -599,6 +599,7 @@ namespace HossamFullAuth.Data
         public DbSet<FinancialReconciliationExecution> FinancialReconciliationExecutions { get; set; }
         public DbSet<Installment> Installments { get; set; }
         public DbSet<Investment> Investments { get; set; }
+        public DbSet<LegalCase> LegalCases { get; set; }
         public DbSet<MultiUnit> MultiUnits { get; set; }
         public DbSet<Owner> Owners { get; set; }
         public DbSet<Payment> Payments { get; set; }
@@ -793,12 +794,64 @@ namespace HossamFullAuth.Data
                 .Property(entity => entity.Version)
                 .IsConcurrencyToken();
             builder.Entity<Contract>()
+                .Property(entity => entity.TerminationReason)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<Contract>()
                 .ToTable(table => table.HasCheckConstraint(
                     "CK_Contract_DateRange", "EndDate > StartDate"));
+
+            builder.Entity<LegalCase>()
+                .Property(entity => entity.Version)
+                .IsConcurrencyToken();
+            builder.Entity<LegalCase>()
+                .Property(entity => entity.CaseNumber)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<LegalCase>()
+                .Property(entity => entity.JudgmentSummary)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<LegalCase>()
+                .Property(entity => entity.Notes)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<LegalCase>()
+                .Property(entity => entity.CreatedByUserId)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<LegalCase>()
+                .HasOne(entity => entity.Contract)
+                .WithMany(contract => contract.LegalCases)
+                .HasForeignKey(entity => entity.ContractId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<LegalCase>()
+                .HasIndex(entity => entity.ContractId);
+            builder.Entity<LegalCase>()
+                .HasIndex(entity => entity.Status);
+            builder.Entity<LegalCase>()
+                .ToTable(table =>
+                {
+                    table.HasCheckConstraint("CK_LegalCase_Status", "Status IN (0, 1, 2, 3)");
+                    table.HasCheckConstraint("CK_LegalCase_Amounts",
+                        "FrozenTotalSnapshot >= 0 AND RecoveredAmount >= 0 AND BadDebtAmount >= 0");
+                });
 
             builder.Entity<Payment>()
                 .Property(entity => entity.Version)
                 .IsConcurrencyToken();
+            builder.Entity<Payment>()
+                .Property(entity => entity.VoidReason)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<Payment>()
+                .HasOne(entity => entity.LegalCase)
+                .WithMany(legalCase => legalCase.Payments)
+                .HasForeignKey(entity => entity.LegalCaseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<Payment>()
+                .HasOne(entity => entity.ParentPayment)
+                .WithMany()
+                .HasForeignKey(entity => entity.ParentPaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<Payment>()
+                .HasIndex(entity => entity.LegalCaseId);
+            builder.Entity<Payment>()
+                .HasIndex(entity => entity.ParentPaymentId);
             builder.Entity<Payment>()
                 .HasIndex(entity => entity.CashId)
                 .IsUnique();
@@ -820,11 +873,11 @@ namespace HossamFullAuth.Data
                 {
                     table.HasCheckConstraint("CK_Payment_Method",
                         "(TypeOfPayment = 0 AND TransferId IS NULL AND CashId IS NULL AND " +
-                        "(State = 1 OR ChqeueId IS NOT NULL)) OR " +
+                        "(State IN (1, 4, 5, 6) OR ChqeueId IS NOT NULL)) OR " +
                         "(TypeOfPayment = 1 AND ChqeueId IS NULL AND CashId IS NULL AND " +
-                        "(State = 1 OR TransferId IS NOT NULL)) OR " +
+                        "(State IN (1, 4, 5, 6) OR TransferId IS NOT NULL)) OR " +
                         "(TypeOfPayment = 2 AND ChqeueId IS NULL AND TransferId IS NULL AND " +
-                        "(State = 1 OR CashId IS NOT NULL))");
+                        "(State IN (1, 4, 5, 6) OR CashId IS NOT NULL))");
                     table.HasCheckConstraint("CK_Payment_ObligationPeriod",
                         "ObligationPeriodStart IS NULL AND ObligationPeriodEnd IS NULL OR " +
                         "ObligationPeriodStart IS NOT NULL AND ObligationPeriodEnd IS NOT NULL " +
@@ -1137,7 +1190,8 @@ namespace HossamFullAuth.Data
                         "(Status = 2 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NOT NULL AND (ReturnedDate IS NULL OR (ReturnedDate <= DateOfCollect AND ReturnReason <> ''))) OR " +
                         "(Status = 3 AND DateInsideAccount IS NOT NULL AND DateOfCollect IS NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR " +
                         "(Status = 4 AND DateInsideAccount IS NOT NULL AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR " +
-                        "(Status = 5 AND ReturnedDate IS NOT NULL AND ReturnReason <> '')");
+                        "(Status = 5 AND ReturnedDate IS NOT NULL AND ReturnReason <> '') OR " +
+                        "(Status = 6)");
                     table.HasCheckConstraint("CK_Cheque_BounceFee", "BounceFee >= 0");
                     table.HasCheckConstraint("CK_Cheque_DepositAttemptCount", "DepositAttemptCount >= 0");
                 });
@@ -1260,6 +1314,9 @@ namespace HossamFullAuth.Data
                 .Property(entity => entity.Version)
                 .IsConcurrencyToken();
             builder.Entity<ScheduledInstallment>()
+                .Property(entity => entity.VoidReason)
+                .HasDefaultValue(string.Empty);
+            builder.Entity<ScheduledInstallment>()
                 .HasOne(entity => entity.Contract)
                 .WithMany()
                 .HasForeignKey(entity => entity.ContractId)
@@ -1269,6 +1326,13 @@ namespace HossamFullAuth.Data
                 .WithMany()
                 .HasForeignKey(entity => entity.LegacyPaymentId)
                 .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ScheduledInstallment>()
+                .HasOne(entity => entity.LegalCase)
+                .WithMany(legalCase => legalCase.ScheduledInstallments)
+                .HasForeignKey(entity => entity.LegalCaseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ScheduledInstallment>()
+                .HasIndex(entity => entity.LegalCaseId);
             builder.Entity<ScheduledInstallment>()
                 .HasIndex(entity => new { entity.ContractId, entity.InstallmentNumber });
             builder.Entity<ScheduledInstallment>()
@@ -1280,7 +1344,7 @@ namespace HossamFullAuth.Data
                 {
                     table.HasCheckConstraint("CK_ScheduledInstallment_Amount", "Amount >= 0");
                     table.HasCheckConstraint("CK_ScheduledInstallment_PaidAmount", "PaidAmount >= 0");
-                    table.HasCheckConstraint("CK_ScheduledInstallment_Status", "Status IN (0, 1, 2)");
+                    table.HasCheckConstraint("CK_ScheduledInstallment_Status", "Status IN (0, 1, 2, 3, 4, 5)");
                 });
 
             builder.Entity<PaymentTransaction>()

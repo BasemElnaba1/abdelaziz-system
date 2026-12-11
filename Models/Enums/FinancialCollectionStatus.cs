@@ -10,5 +10,8 @@ public enum FinancialCollectionStatus
     AwaitingChequeClearance,
     Collected,
     Returned,
-    ReviewRequired
+    ReviewRequired,
+    FrozenLegal,
+    BadDebt,
+    Voided
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HossamFullAuth.Data;
@@ -141,6 +141,21 @@ namespace HossamFullAuth.Services.Unit
                 var unitViewModel = unit.UnitModelToViewModel();
                 unitViewModel.Project = unit.Project.ProjectModelToViewModel();
                 unitViewModel.Project.Owner = unit.Project.Owner?.OwnerModelToViewModel();
+                if (unitViewModel.State == UnitState.Occupied)
+                {
+                    var today = DateTime.Today;
+                    unitViewModel.ScheduledAvailableDate = _unitOfWork.Context.Set<Models.Entities.Contract>()
+                        .Where(c => !c.IsDeleted
+                                    && c.ContractState == ContractState.EarlyTerminated
+                                    && c.ActualTerminationDate.HasValue
+                                    && c.ActualTerminationDate.Value >= today.AddDays(1)
+                                    && (c.UnitId == unit.Id
+                                        || _unitOfWork.Context.Set<Models.Entities.MultiUnit>()
+                                            .Any(m => !m.IsDeleted && m.ContractId == c.Id && m.UnitId == unit.Id)))
+                        .OrderBy(c => c.ActualTerminationDate)
+                        .Select(c => c.ActualTerminationDate)
+                        .FirstOrDefault();
+                }
                 return unitViewModel;
             }
 

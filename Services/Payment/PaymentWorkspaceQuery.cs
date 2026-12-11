@@ -76,9 +76,27 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
             Review = g.Count(x => x.Status == FinancialCollectionStatus.ReviewRequired),
             CashOnHand = g.Sum(x => x.Status == FinancialCollectionStatus.Collected && x.TypeOfPayment == TypeOfPayment.Cash && x.CashNotDeposited ? x.Amount : 0m)
         }).SingleOrDefaultAsync(ct);
+
+        var openLegalQuery = db.LegalCases.AsNoTracking()
+            .Where(lc => !lc.IsDeleted
+                         && lc.Status == LegalCaseStatus.Open
+                         && !lc.Contract.IsDeleted
+                         && (!propertyId.HasValue || lc.Contract.Unit.ProjectId == propertyId.Value));
+        var legalActionContractsCount = await openLegalQuery
+            .Select(lc => lc.ContractId)
+            .Distinct()
+            .CountAsync(ct);
+        var legalFrozenTotal = await db.Payments.AsNoTracking()
+            .Where(p => !p.IsDeleted
+                        && p.State == State.FrozenLegal
+                        && !p.Contract.IsDeleted
+                        && p.LegalCase != null && !p.LegalCase.IsDeleted && p.LegalCase.Status == LegalCaseStatus.Open
+                        && (!propertyId.HasValue || p.Contract.Unit.ProjectId == propertyId.Value))
+            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
+
         return totals == null
-            ? new(0, 0, 0, 0, 0, 0, 0m, selectedPropertyName)
-            : new(totals.Collected, totals.Outstanding, totals.Awaiting, totals.Overdue, totals.Returned, totals.Review, totals.CashOnHand, selectedPropertyName);
+            ? new(0, 0, 0, 0, 0, 0, 0m, selectedPropertyName, legalActionContractsCount, legalFrozenTotal)
+            : new(totals.Collected, totals.Outstanding, totals.Awaiting, totals.Overdue, totals.Returned, totals.Review, totals.CashOnHand, selectedPropertyName, legalActionContractsCount, legalFrozenTotal);
     }
 
     private IQueryable<PaymentEntity> FilterPayments(IQueryable<PaymentEntity> query)
@@ -125,6 +143,16 @@ public sealed class PaymentWorkspaceQuery(AppDbContext db, ListPagination pagina
                 || status == "TransferredToBank" && e.Status == FinancialCollectionStatus.Collected && p.TypeOfPayment == TypeOfPayment.Cash && p.Cash != null && p.Cash.DateInsideAccount != null
                 || status == "Returned" && e.Status == FinancialCollectionStatus.Returned
                 || status == "ReviewRequired" && e.Status == FinancialCollectionStatus.ReviewRequired)));
+        }
+        else
+        {
+            var activeStates = PaymentCollectionQuery.Build(db);
+            query = query.Where(p => activeStates.Any(e => e.PaymentId == p.Id &&
+                (e.Status == FinancialCollectionStatus.Outstanding
+                 || e.Status == FinancialCollectionStatus.AwaitingChequeClearance
+                 || e.Status == FinancialCollectionStatus.Collected
+                 || e.Status == FinancialCollectionStatus.Returned
+                 || e.Status == FinancialCollectionStatus.ReviewRequired)));
         }
         var ordered = pagination.Value("sort") == "oldest" ? query.OrderBy(p => p.Date).ThenBy(p => p.Id) : query.OrderByDescending(p => p.Date).ThenByDescending(p => p.Id);
         var page = paginate ? await pagination.ApplyAsync(ordered, ct) : ordered;

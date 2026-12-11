@@ -355,12 +355,31 @@ namespace HossamFullAuth.Services.Contract
                         .Where(i => !i.IsDeleted && i.LegacyPaymentId.HasValue && paymentIds.Contains(i.LegacyPaymentId.Value))
                         .GroupBy(i => i.LegacyPaymentId!.Value)
                         .ToDictionaryAsync(g => g.Key, g => g.Max(i => i.PaidAmount), cancellationToken);
+                var chequeIds = currentPayments
+                    .Where(p => p.ChqeueId.HasValue)
+                    .Select(p => p.ChqeueId!.Value)
+                    .Distinct()
+                    .ToArray();
+                var clearedChequeSettlementIds = chequeIds.Length == 0
+                    ? new HashSet<int>()
+                    : (await _unitOfWork.Context.Set<ChequeSettlement>()
+                        .AsNoTracking()
+                        .Where(s => !s.IsDeleted
+                            && chequeIds.Contains(s.ChequeId)
+                            && s.Status == ChequeSettlementStatus.Cleared
+                            && s.Method != ChequeSettlementMethod.Redeposit)
+                        .Select(s => s.ChequeId)
+                        .Distinct()
+                        .ToListAsync(cancellationToken))
+                    .ToHashSet();
+
                 var protection = ValidateScheduleChanges(
                     contract,
                     currentPayments,
                     evaluations,
                     evidence,
-                    installmentPaidByPaymentId);
+                    installmentPaidByPaymentId,
+                    clearedChequeSettlementIds);
                 if (protection.Error != null)
                 {
                     transaction.Rollback();
@@ -368,12 +387,18 @@ namespace HossamFullAuth.Services.Contract
                 }
 
                 _unitOfWork.ContractRepository.SetOriginalVersion(current, contract.Version);
-                Edit(
+                var editResult = Edit(
                     contract,
                     true,
                     savedFiles,
                     protection.MutablePaymentIds,
                     paymentVersions.Versions);
+                if (!editResult.Succeeded)
+                {
+                    transaction.Rollback();
+                    Cleanup(savedFiles);
+                    return editResult;
+                }
                 transaction.Commit();
                 return ContractOperationResult.Success(contract.Id);
             }
@@ -1054,7 +1079,7 @@ namespace HossamFullAuth.Services.Contract
         }
 
         //Edit
-        private void Edit(
+        private ContractOperationResult Edit(
             EditContractViewModel contract,
             bool flage,
             ICollection<string> savedFiles,
@@ -1151,12 +1176,13 @@ namespace HossamFullAuth.Services.Contract
 
             _unitOfWork.ContractRepository.Edit(currentContract);
             //Payments 
-            ApplyValidatedContractPayments(
+            return ApplyValidatedContractPayments(
                 contract.Payments,
                 currentContract.Payments,
                 contract.TypeOfPayment,
                 mutablePaymentIds,
-                paymentVersions);
+                paymentVersions,
+                contract.Id);
         }
 
         private DepositType CheckDepositType(int depositId)
@@ -1351,6 +1377,23 @@ namespace HossamFullAuth.Services.Contract
                         .GroupBy(i => i.LegacyPaymentId!.Value)
                         .ToDictionary(g => g.Key, g => g.Max(i => i.PaidAmount));
 
+                var activeChequeIds = activePayments
+                    .Where(p => p.ChqeueId.HasValue)
+                    .Select(p => p.ChqeueId!.Value)
+                    .Distinct()
+                    .ToArray();
+                var clearedChequeSettlementIds = activeChequeIds.Length == 0
+                    ? new HashSet<int>()
+                    : _unitOfWork.Context.Set<ChequeSettlement>()
+                        .AsNoTracking()
+                        .Where(s => !s.IsDeleted
+                            && activeChequeIds.Contains(s.ChequeId)
+                            && s.Status == ChequeSettlementStatus.Cleared
+                            && s.Method != ChequeSettlementMethod.Redeposit)
+                        .Select(s => s.ChequeId)
+                        .Distinct()
+                        .ToHashSet();
+
                 foreach (var payment in activePayments)
                 {
                     var mappedPayment = payment.PaymentModelToViewModel();
@@ -1367,16 +1410,56 @@ namespace HossamFullAuth.Services.Contract
                             break;
                     }
                     installmentPaidByPaymentId.TryGetValue(payment.Id, out var paidAmount);
-                    var mutability = PaymentMethodMutabilityGuard.Evaluate(payment, installmentPaidAmount: paidAmount);
-                    mappedPayment.CanSwitchMethod = mutability.CanSwitchMethod;
+                    var hasClearedSettlements = payment.ChqeueId.HasValue
+                        && clearedChequeSettlementIds.Contains(payment.ChqeueId.Value);
+                    var mutability = PaymentMethodMutabilityGuard.Evaluate(
+                        payment,
+                        installmentPaidAmount: paidAmount,
+                        hasClearedChequeSettlements: hasClearedSettlements);
+                    var isLegacyEvidenceLocked = payment.WorkflowGeneration != PaymentWorkflowGeneration.V2
+                        && (payment.CashId.HasValue || payment.TransferId.HasValue || payment.ChqeueId.HasValue);
+                    mappedPayment.CanSwitchMethod = mutability.CanSwitchMethod && !isLegacyEvidenceLocked;
                     mappedPayment.IsMethodHardLocked = mutability.IsHardLocked;
-                    mappedPayment.MethodLockReason = mutability.Reason;
+                    mappedPayment.MethodLockReason = isLegacyEvidenceLocked && mutability.CanSwitchMethod
+                        ? "This payment requires financial reconciliation and cannot be modified through Contract editing."
+                        : mutability.Reason;
                     temp.Payments.Add(mappedPayment);
                 }
 
-                temp.RemainingDays = temp.ContractState == ContractState.New
-                    ? Math.Max((temp.EndDate - DateTime.Today).Days, 0)
-                    : 0;
+                    var activeCase = _unitOfWork.Context.Set<LegalCase>()
+                        .AsNoTracking()
+                        .Where(lc => !lc.IsDeleted && lc.ContractId == result.Id)
+                        .OrderByDescending(lc => lc.Id)
+                        .Select(lc => new { lc.Id, lc.CaseNumber, lc.Status })
+                        .FirstOrDefault();
+                    if (activeCase != null)
+                    {
+                        temp.ActiveLegalCaseId = activeCase.Id;
+                        temp.ActiveLegalCaseNumber = string.IsNullOrWhiteSpace(activeCase.CaseNumber)
+                            ? $"Case #{activeCase.Id}"
+                            : activeCase.CaseNumber;
+                        temp.ActiveLegalCaseStatus = activeCase.Status;
+                    }
+
+                    var caseNumbersById = _unitOfWork.Context.Set<LegalCase>()
+                        .AsNoTracking()
+                        .Where(lc => !lc.IsDeleted && lc.ContractId == result.Id)
+                        .ToDictionary(
+                            lc => lc.Id,
+                            lc => string.IsNullOrWhiteSpace(lc.CaseNumber) ? $"Case #{lc.Id}" : lc.CaseNumber);
+
+                    foreach (var mappedPayment in temp.Payments)
+                    {
+                        if (mappedPayment.LegalCaseId.HasValue
+                            && caseNumbersById.TryGetValue(mappedPayment.LegalCaseId.Value, out var lcNum))
+                        {
+                            mappedPayment.LegalCaseNumber = lcNum;
+                        }
+                    }
+
+                    temp.RemainingDays = temp.ContractState == ContractState.New
+                        ? Math.Max((temp.EndDate - DateTime.Today).Days, 0)
+                        : 0;
 
                 temp.AdditionalUnits = _unitOfWork.MultiUnitRepository
                     .GetAllUnitsByContractId(id)
@@ -1847,7 +1930,8 @@ namespace HossamFullAuth.Services.Contract
             IReadOnlyCollection<Models.Entities.Payment> currentPayments,
             IReadOnlyDictionary<int, FinancialCollectionEvaluation> evaluations,
             IReadOnlyDictionary<int, PaymentScheduleFinancialEvidence> evidence,
-            IReadOnlyDictionary<int, decimal> installmentPaidByPaymentId)
+            IReadOnlyDictionary<int, decimal> installmentPaidByPaymentId,
+            IReadOnlySet<int> clearedChequeSettlementIds)
         {
             var submittedExisting = contract.Payments.Where(payment => payment.Id > 0).ToList();
             if (submittedExisting.GroupBy(payment => payment.Id).Any(group => group.Count() != 1)
@@ -1862,19 +1946,28 @@ namespace HossamFullAuth.Services.Contract
             foreach (var current in currentPayments)
             {
                 submittedById.TryGetValue(current.Id, out var submitted);
-                var currentBank = current.ScheduledChequeBankName?.Trim() ?? string.Empty;
-                var currentChequeNo = current.ScheduledChequeNumber?.Trim() ?? string.Empty;
+                var currentBank = (current.Chqeue != null && !current.Chqeue.IsDeleted
+                    ? current.Chqeue.BankName
+                    : current.ScheduledChequeBankName)?.Trim() ?? string.Empty;
+                var currentChequeNo = (current.Chqeue != null && !current.Chqeue.IsDeleted
+                    ? current.Chqeue.ChequeNo
+                    : current.ScheduledChequeNumber)?.Trim() ?? string.Empty;
                 var currentTransferRef = current.ScheduledTransferReference?.Trim() ?? string.Empty;
                 var submittedBank = submitted?.ScheduledChequeBankName?.Trim() ?? string.Empty;
                 var submittedChequeNo = submitted?.ScheduledChequeNumber?.Trim() ?? string.Empty;
                 var submittedTransferRef = submitted?.ScheduledTransferReference?.Trim() ?? string.Empty;
+
+                var isCurrentChequeEditableDetails = !current.ChqeueId.HasValue
+                    || (current.Chqeue != null && !current.Chqeue.IsDeleted
+                        && ((current.Chqeue.Status == ChequeStatus.Received && !current.Chqeue.ChequeBankBatchId.HasValue)
+                            || (current.Chqeue.Status == ChequeStatus.Returned && current.State == State.BouncePayment)));
 
                 var requestedChange = submitted == null
                                       || current.Amount != submitted.Amount
                                       || current.Date.Date != submitted.Date.Date
                                       || current.Type != submitted.Type
                                       || current.TypeOfPayment != submitted.TypeOfPayment
-                                      || (!current.ChqeueId.HasValue
+                                      || (isCurrentChequeEditableDetails
                                           && (currentBank != submittedBank || currentChequeNo != submittedChequeNo))
                                       || (!current.TransferId.HasValue
                                           && currentTransferRef != submittedTransferRef);
@@ -1890,17 +1983,37 @@ namespace HossamFullAuth.Services.Contract
                         "Financial state requires review before this operation can continue.");
                 var persistedEvidence = evidence.GetValueOrDefault(current.Id);
                 installmentPaidByPaymentId.TryGetValue(current.Id, out var installmentPaidAmount);
+                var hasClearedChequeSettlements = current.ChqeueId.HasValue
+                    && clearedChequeSettlementIds.Contains(current.ChqeueId.Value);
                 var mutability = PaymentMethodMutabilityGuard.Evaluate(
                     current,
                     evaluation.Status,
-                    installmentPaidAmount);
-                var isMutable = evaluation.Status == FinancialCollectionStatus.Outstanding
-                                && current.State == State.PendingPayment
+                    installmentPaidAmount,
+                    hasClearedChequeSettlements);
+
+                var isUnrecordedPending = evaluation.Status == FinancialCollectionStatus.Outstanding
+                                          && current.State == State.PendingPayment
+                                          && !current.CashId.HasValue
+                                          && !current.TransferId.HasValue
+                                          && !current.ChqeueId.HasValue;
+
+                var isEditableInHandOrReturnedCheque =
+                    current.Chqeue != null
+                    && !current.Chqeue.IsDeleted
+                    && !current.CashId.HasValue
+                    && !current.TransferId.HasValue
+                    && ((evaluation.Status == FinancialCollectionStatus.AwaitingChequeClearance
+                         && current.State == State.PendingPayment
+                         && current.Chqeue.Status == ChequeStatus.Received
+                         && !current.Chqeue.ChequeBankBatchId.HasValue)
+                        || (evaluation.Status == FinancialCollectionStatus.Returned
+                            && current.State == State.BouncePayment
+                            && current.Chqeue.Status == ChequeStatus.Returned));
+
+                var isMutable = (isUnrecordedPending || isEditableInHandOrReturnedCheque)
                                 && current.WorkflowGeneration == PaymentWorkflowGeneration.V2
-                                && !current.CashId.HasValue
-                                && !current.TransferId.HasValue
-                                && !current.ChqeueId.HasValue
                                 && installmentPaidAmount <= 0m
+                                && !hasClearedChequeSettlements
                                 && mutability.CanSwitchMethod
                                 && !mutability.IsHardLocked
                                 && persistedEvidence is
@@ -1928,12 +2041,18 @@ namespace HossamFullAuth.Services.Contract
                         "This contract contains partially paid installments that cannot be changed by schedule editing.");
                 }
 
+                if (hasClearedChequeSettlements)
+                {
+                    return ScheduleProtectionValidation.Failure(
+                        "This contract contains returned cheque history with cleared partial settlements that cannot be changed by schedule editing.");
+                }
+
                 return ScheduleProtectionValidation.Failure(evaluation.Status switch
                 {
                     FinancialCollectionStatus.Collected =>
                         "This contract contains collected payments that cannot be changed by schedule editing.",
                     FinancialCollectionStatus.AwaitingChequeClearance =>
-                        "This contract contains cheques in the banking lifecycle. Resolve them before changing the payment schedule.",
+                        "This contract contains cheques in the banking lifecycle (Sent to Bank). Mark them as Returned or Withdrawn before changing the payment schedule.",
                     FinancialCollectionStatus.Returned =>
                         "This contract contains returned cheque history that cannot be changed by schedule editing.",
                     FinancialCollectionStatus.ReviewRequired =>
@@ -2001,13 +2120,16 @@ namespace HossamFullAuth.Services.Contract
             _unitOfWork.CommitChanges();
         }
 
-        private void ApplyValidatedContractPayments(
+        private ContractOperationResult ApplyValidatedContractPayments(
             ICollection<ViewPaymentViewModel> submittedPayments,
             ICollection<Models.Entities.Payment> currentPayments,
             TypeOfPayment contractTypeOfPayment,
             IReadOnlySet<int> mutablePaymentIds,
-            IReadOnlyDictionary<int, Guid> paymentVersions)
+            IReadOnlyDictionary<int, Guid> paymentVersions,
+            int contractId)
         {
+            var userId = CurrentUserId;
+            var now = DateTime.Now;
             var submittedById = submittedPayments
                 .Where(payment => payment.Id > 0)
                 .ToDictionary(payment => payment.Id);
@@ -2015,10 +2137,43 @@ namespace HossamFullAuth.Services.Contract
             var trackedInstallments = existingIds.Length == 0
                 ? new Dictionary<int, ScheduledInstallment>()
                 : _unitOfWork.Context.Set<ScheduledInstallment>()
+                    .Include(i => i.Transactions)
                     .Where(i => !i.IsDeleted && i.LegacyPaymentId.HasValue && existingIds.Contains(i.LegacyPaymentId.Value))
                     .ToList()
                     .GroupBy(i => i.LegacyPaymentId!.Value)
                     .ToDictionary(g => g.Key, g => g.First());
+
+            var paymentsNeedingChequeReceipt = new List<Models.Entities.Payment>();
+
+            void CancelLinkedCheque(Models.Entities.Payment payment, Cheque cheque, string reason)
+            {
+                cheque.Status = ChequeStatus.Cancelled;
+                cheque.ReturnedDate ??= DateTime.Today;
+                if (string.IsNullOrWhiteSpace(cheque.ReturnReason))
+                    cheque.ReturnReason = reason;
+                cheque.ReturnNotes = string.IsNullOrWhiteSpace(cheque.ReturnNotes)
+                    ? reason
+                    : $"{cheque.ReturnNotes.Trim()} | {reason}";
+                cheque.UpdatedDate = now;
+                if (!string.IsNullOrWhiteSpace(userId))
+                    cheque.UpdatedByUser = userId;
+                _unitOfWork.ChequeRepository.Edit(cheque);
+
+                if (trackedInstallments.TryGetValue(payment.Id, out var inst))
+                {
+                    foreach (var tx in inst.Transactions.Where(t => !t.IsDeleted && t.ChequeId == cheque.Id && t.Status == PaymentTransactionStatus.Pending))
+                    {
+                        tx.Status = PaymentTransactionStatus.Cancelled;
+                        tx.ReturnedDate ??= DateTime.Today;
+                        tx.UpdatedDate = now;
+                        if (!string.IsNullOrWhiteSpace(userId))
+                            tx.UpdatedByUser = userId;
+                    }
+                }
+
+                payment.ChqeueId = null;
+                payment.Chqeue = null!;
+            }
 
             foreach (var current in currentPayments)
             {
@@ -2028,6 +2183,10 @@ namespace HossamFullAuth.Services.Contract
                 _unitOfWork.PaymentRepository.SetOriginalVersion(current, paymentVersions[current.Id]);
                 if (!submittedById.TryGetValue(current.Id, out var submitted))
                 {
+                    if (current.Chqeue != null && !current.Chqeue.IsDeleted)
+                    {
+                        CancelLinkedCheque(current, current.Chqeue, "Installment removed during contract edit (cheque returned to tenant)");
+                    }
                     _unitOfWork.PaymentRepository.SoftDelete(current.Id);
                     if (trackedInstallments.TryGetValue(current.Id, out var deletedInstallment)
                         && deletedInstallment.PaidAmount <= 0m)
@@ -2037,16 +2196,95 @@ namespace HossamFullAuth.Services.Contract
                     continue;
                 }
 
+                var previousMethod = current.TypeOfPayment;
                 var rowMethod = submitted.TypeOfPayment;
-                current.ScheduledChequeBankName = rowMethod == TypeOfPayment.Cheque
+                var bankName = rowMethod == TypeOfPayment.Cheque
                     ? submitted.ScheduledChequeBankName?.Trim() ?? string.Empty
                     : string.Empty;
-                current.ScheduledChequeNumber = rowMethod == TypeOfPayment.Cheque
+                var chequeNo = rowMethod == TypeOfPayment.Cheque
                     ? submitted.ScheduledChequeNumber?.Trim() ?? string.Empty
                     : string.Empty;
-                current.ScheduledTransferReference = rowMethod == TypeOfPayment.BankTransfer
+                var transferRef = rowMethod == TypeOfPayment.BankTransfer
                     ? submitted.ScheduledTransferReference?.Trim() ?? string.Empty
                     : string.Empty;
+
+                if (current.Chqeue != null && !current.Chqeue.IsDeleted)
+                {
+                    if (rowMethod != TypeOfPayment.Cheque)
+                    {
+                        var oldChequeLabel = string.IsNullOrWhiteSpace(current.Chqeue.ChequeNo)
+                            ? $"#{current.Chqeue.Id}"
+                            : $"#{current.Chqeue.ChequeNo}";
+                        var methodLabel = rowMethod switch
+                        {
+                            TypeOfPayment.BankTransfer => "Bank Transfer",
+                            TypeOfPayment.Cash => "Cash",
+                            _ => rowMethod.ToString()
+                        };
+                        var auditNote = $"Payment method changed from Cheque to {methodLabel} on contract edit. Original Cheque {oldChequeLabel} cancelled and returned to tenant.";
+                        CancelLinkedCheque(current, current.Chqeue, auditNote);
+                        current.Notes = string.IsNullOrWhiteSpace(current.Notes)
+                            ? auditNote
+                            : $"{current.Notes.Trim()}\n{auditNote}";
+                        current.State = State.PendingPayment;
+                    }
+                    else if (current.Chqeue.Status == ChequeStatus.Returned)
+                    {
+                        var oldChequeLabel = string.IsNullOrWhiteSpace(current.Chqeue.ChequeNo)
+                            ? $"#{current.Chqeue.Id}"
+                            : $"#{current.Chqeue.ChequeNo}";
+                        var auditNote = $"Returned Cheque {oldChequeLabel} replaced with updated cheque schedule on contract edit.";
+                        CancelLinkedCheque(current, current.Chqeue, auditNote);
+                        current.Notes = string.IsNullOrWhiteSpace(current.Notes)
+                            ? auditNote
+                            : $"{current.Notes.Trim()}\n{auditNote}";
+                        current.State = State.PendingPayment;
+                        paymentsNeedingChequeReceipt.Add(current);
+                    }
+                    else
+                    {
+                        // In-hand Received cheque kept as Cheque: sync cheque details non-destructively
+                        current.Chqeue.Amount = submitted.Amount;
+                        current.Chqeue.BankName = bankName;
+                        current.Chqeue.ChequeNo = chequeNo;
+                        current.Chqeue.UpdatedDate = now;
+                        if (!string.IsNullOrWhiteSpace(userId))
+                            current.Chqeue.UpdatedByUser = userId;
+                        _unitOfWork.ChequeRepository.Edit(current.Chqeue);
+
+                        if (trackedInstallments.TryGetValue(current.Id, out var inst))
+                        {
+                            foreach (var tx in inst.Transactions.Where(t => !t.IsDeleted && t.ChequeId == current.Chqeue.Id && t.Status == PaymentTransactionStatus.Pending))
+                            {
+                                tx.Amount = submitted.Amount;
+                                tx.ChequeBankName = bankName;
+                                tx.ChequeNumber = chequeNo;
+                                tx.ChequeDueDate = submitted.Date.Date;
+                                tx.UpdatedDate = now;
+                                if (!string.IsNullOrWhiteSpace(userId))
+                                    tx.UpdatedByUser = userId;
+                            }
+                        }
+                    }
+                }
+                else if (rowMethod == TypeOfPayment.Cheque)
+                {
+                    paymentsNeedingChequeReceipt.Add(current);
+                }
+
+                if (previousMethod != rowMethod && previousMethod != TypeOfPayment.Cheque)
+                {
+                    var fromLabel = previousMethod == TypeOfPayment.BankTransfer ? "Bank Transfer" : previousMethod.ToString();
+                    var toLabel = rowMethod == TypeOfPayment.BankTransfer ? "Bank Transfer" : rowMethod.ToString();
+                    var note = $"Payment method changed from {fromLabel} to {toLabel} on contract edit.";
+                    current.Notes = string.IsNullOrWhiteSpace(current.Notes)
+                        ? note
+                        : $"{current.Notes.Trim()}\n{note}";
+                }
+
+                current.ScheduledChequeBankName = bankName;
+                current.ScheduledChequeNumber = chequeNo;
+                current.ScheduledTransferReference = transferRef;
                 current.Notes ??= string.Empty;
                 current.Amount = submitted.Amount;
                 current.Date = submitted.Date.Date;
@@ -2068,6 +2306,7 @@ namespace HossamFullAuth.Services.Contract
             {
                 var rowMethod = submitted.TypeOfPayment;
                 var payment = submitted.PaymentViewModelToModel();
+                payment.ContractId = contractId;
                 payment.WorkflowGeneration = PaymentWorkflowGeneration.V2;
                 payment.State = State.PendingPayment;
                 payment.TypeOfPayment = rowMethod;
@@ -2084,9 +2323,30 @@ namespace HossamFullAuth.Services.Contract
                 payment.ObligationPeriodStart = submitted.Date.Date;
                 payment.ObligationPeriodEnd = submitted.Date.Date;
                 _unitOfWork.PaymentRepository.Add(payment);
+                if (rowMethod == TypeOfPayment.Cheque)
+                    paymentsNeedingChequeReceipt.Add(payment);
             }
 
             _unitOfWork.CommitChanges();
+
+            foreach (var paymentNeedingCheque in paymentsNeedingChequeReceipt)
+            {
+                var receiptResult = _paymentRecordingService.QueueContractChequeReceipt(
+                    _unitOfWork.PaymentRepository.GetPaymnetIncludeAll(paymentNeedingCheque.Id),
+                    DateTime.Today);
+                if (!receiptResult.Succeeded)
+                {
+                    return ContractOperationResult.Failure(receiptResult.Errors.Select(error =>
+                        new ContractOperationError(error.Field, error.Message)));
+                }
+            }
+
+            if (paymentsNeedingChequeReceipt.Count > 0)
+            {
+                _unitOfWork.CommitChanges();
+            }
+
+            return ContractOperationResult.Success(contractId);
         }
 
         public List<ViewProjectViewModel> GetAllProject()

@@ -117,6 +117,7 @@ builder.Services.AddScoped<IBankAccountLedgerIntegrityService, BankAccountLedger
 builder.Services.AddScoped<IBankAccountLedgerQueryService, BankAccountLedgerQueryService>();
 builder.Services.AddScoped<IOwnerAccountActivationService, OwnerAccountActivationService>();
 builder.Services.AddScoped<IContractManagerService, ContractManagerService>();
+builder.Services.AddScoped<IContractLifecycleService, ContractLifecycleService>();
 builder.Services.AddScoped<IContractScheduleService, ContractScheduleService>();
 builder.Services.AddScoped<IChequeManagerService, ChequeManagerService>();
 builder.Services.AddScoped<IDepositManagerService, DepositManagerService>();

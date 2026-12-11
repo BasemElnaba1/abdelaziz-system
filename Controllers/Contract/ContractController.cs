@@ -926,5 +926,55 @@ namespace HossamFullAuth .Controllers.Contract
             });
         }
 
+        [HttpGet]
+        [Authorize(Policy = HossamFullAuth.Security.AuthorizationPolicies.AdministratorsAndEmployees)]
+        public async Task<IActionResult> EscalateToLegalPreview(
+            int id,
+            [FromServices] IContractLifecycleService lifecycleService,
+            CancellationToken cancellationToken)
+        {
+            var preview = await lifecycleService.GetEscalateToLegalPreviewAsync(id, cancellationToken);
+            return preview == null ? NotFound() : Json(preview);
+        }
+
+        [HttpPost]
+        [Authorize(Policy = HossamFullAuth.Security.AuthorizationPolicies.AdministratorsAndEmployees)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EscalateToLegal(
+            EscalateToLegalInput input,
+            [FromServices] IContractLifecycleService lifecycleService,
+            CancellationToken cancellationToken)
+        {
+            var result = await lifecycleService.EscalateToLegalAsync(input, cancellationToken);
+            TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(Get), new { id = input.ContractId });
+        }
+
+        [HttpGet]
+        [Authorize(Policy = HossamFullAuth.Security.AuthorizationPolicies.AdministratorsAndEmployees)]
+        public async Task<IActionResult> EarlyTerminationPreview(
+            int id,
+            DateTime actualTerminationDate,
+            [FromServices] IContractLifecycleService lifecycleService,
+            CancellationToken cancellationToken)
+        {
+            var effectiveDate = actualTerminationDate == default ? DateTime.Today : actualTerminationDate.Date;
+            var preview = await lifecycleService.PreviewEarlyTerminationAsync(id, effectiveDate, cancellationToken);
+            return preview == null ? NotFound() : Json(preview);
+        }
+
+        [HttpPost]
+        [Authorize(Policy = HossamFullAuth.Security.AuthorizationPolicies.AdministratorsAndEmployees)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> TerminateEarly(
+            EarlyTerminationInput input,
+            [FromServices] IContractLifecycleService lifecycleService,
+            CancellationToken cancellationToken)
+        {
+            var result = await lifecycleService.TerminateEarlyAsync(input, cancellationToken);
+            TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(Get), new { id = input.ContractId });
+        }
+
     }
 }

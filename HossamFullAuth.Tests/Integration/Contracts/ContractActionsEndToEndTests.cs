@@ -6,6 +6,7 @@ using HossamFullAuth.Models.Entities;
 using HossamFullAuth.Models.Enums;
 using HossamFullAuth.Security;
 using HossamFullAuth.Services.Accounts;
+using HossamFullAuth.Services.Cheques;
 using HossamFullAuth.Services.Contract;
 using HossamFullAuth.Services.Payment;
 using HossamFullAuth.Tests.Builders;
@@ -43,6 +44,391 @@ public sealed partial class ContractActionsEndToEndTests
         Assert.Contains("Ref: TRN-INIT-02", html);
         Assert.Contains("ADCB", html);
         Assert.Contains("#CHQ-INIT-03", html);
+    }
+
+    [Fact]
+    public async Task Contract_Edit_BrandNewFourChequeContract_RendersAllRowsUnlocked_AndSwitchesIndividualMethodsCleanly()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        int contractId = 0;
+        List<int> originalChequeIds = [];
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            SetSeedUserContext(scope);
+            var db = scope.ServiceProvider.GetRequiredService<HossamFullAuth.Data.AppDbContext>();
+            await TestDataBuilder.SeedAuditUserAsync(db);
+
+            var primaryBank = TestDataBuilder.Audit(new BankAccounts
+            {
+                AccountName = "FAB Primary Bank",
+                AccountType = PropertyAccountType.Bank,
+                BankName = "FAB",
+                AccountValue = 10_000m
+            });
+            var cashBox = TestDataBuilder.Audit(new BankAccounts
+            {
+                AccountName = "Creek Cash Box",
+                AccountType = PropertyAccountType.Cash,
+                AccountValue = 0m
+            });
+            db.BankAccounts.AddRange(primaryBank, cashBox);
+            await db.SaveChangesAsync();
+
+            var project = TestDataBuilder.Project("Creek Views");
+            project.BankAccountsId = primaryBank.Id;
+            var tenant = TestDataBuilder.Tenant("four-cheque-tenant");
+            db.AddRange(project, tenant);
+            await db.SaveChangesAsync();
+
+            db.PropertyBankAccounts.AddRange(
+                TestDataBuilder.Audit(new PropertyBankAccount
+                {
+                    ProjectId = project.Id,
+                    BankAccountId = primaryBank.Id,
+                    AccountName = primaryBank.AccountName,
+                    AccountType = PropertyAccountType.Bank,
+                    RoutingRole = RoutingRole.PrimaryBank,
+                    IsDefault = true,
+                    IsActive = true
+                }),
+                TestDataBuilder.Audit(new PropertyBankAccount
+                {
+                    ProjectId = project.Id,
+                    BankAccountId = cashBox.Id,
+                    AccountName = cashBox.AccountName,
+                    AccountType = PropertyAccountType.Cash,
+                    RoutingRole = RoutingRole.CashCollection,
+                    IsDefault = true,
+                    IsActive = true
+                }));
+
+            var unit = TestDataBuilder.Unit(project.Id, "CV-401");
+            db.Units.Add(unit);
+            await db.SaveChangesAsync();
+
+            var contractSvc = scope.ServiceProvider.GetRequiredService<IContractManagerService>();
+            var model = new CreateContractViewModel
+            {
+                CreateDate = new DateTime(2026, 1, 1),
+                StartDate = new DateTime(2026, 1, 1),
+                EndDate = new DateTime(2026, 12, 31),
+                UnitId = unit.Id,
+                TenantId = tenant.Id,
+                ContractAmount = 10_000m,
+                TawtheeqNo = "TW-4CHQ-001",
+                NoOfPayments = 4,
+                TypeOfPayment = TypeOfPayment.Cheque,
+                HossamFullAuthTaxes = HossamFullAuthTaxes.NoTaxes,
+                Notes = string.Empty,
+                SignAtt = string.Empty,
+                TawtheeqAtt = string.Empty,
+                Deposit = new ViewDepositViewModel
+                {
+                    DepositType = DepositType.ChequeWithOutDate,
+                    ChequeWithOutDate = new ViewChequeWithOutDateViewModel { Amount = 1_000m }
+                }
+            };
+            var schedule = new ContractPaymentScheduleSubmission(
+                Ids: ["0", "0", "0", "0"],
+                Dates: ["2026-01-01", "2026-04-01", "2026-07-01", "2026-10-01"],
+                Amounts: ["2500", "2500", "2500", "2500"],
+                Types: ["1", "1", "1", "1"],
+                States: [State.PendingPayment.ToString(), State.PendingPayment.ToString(), State.PendingPayment.ToString(), State.PendingPayment.ToString()],
+                BankNames: ["ADCB", "ADCB", "ADCB", "ADCB"],
+                ChequeNumbers: ["CHQ-101", "CHQ-102", "CHQ-103", "CHQ-104"],
+                ExistingPaymentIds: [],
+                ExistingPaymentVersions: [],
+                PaymentMethods: ["0", "0", "0", "0"],
+                TransferReferences: ["", "", "", ""]);
+
+            var createRes = contractSvc.CreateContract(model, schedule);
+            Assert.True(createRes.Succeeded, string.Join("; ", createRes.Errors.Select(e => e.Message)));
+            contractId = createRes.ContractId!.Value;
+
+            originalChequeIds = await db.Payments.AsNoTracking()
+                .Where(p => p.ContractId == contractId && !p.IsDeleted)
+                .OrderBy(p => p.Date)
+                .Select(p => p.ChqeueId!.Value)
+                .ToListAsync();
+            Assert.Equal(4, originalChequeIds.Count);
+        }
+
+        using var client = factory.CreateAuthenticatedClient(TestDataBuilder.AuditUserId, ApplicationRoles.Admin);
+
+        // 1. GET /Contract/Edit/{id} MUST render ALL 4 unpaid Cheque rows UNLOCKED
+        var editHtml = await client.GetStringAsync($"/Contract/Edit/{contractId}");
+        var scheduleStart = editHtml.IndexOf("id=\"paymentSchedule\"", StringComparison.Ordinal);
+        var scriptStart = editHtml.IndexOf("<script", scheduleStart, StringComparison.Ordinal);
+        var scheduleHtml = editHtml[scheduleStart..scriptStart];
+        Assert.DoesNotContain("data-row-locked=\"true\"", scheduleHtml);
+        Assert.Equal(4, Regex.Matches(scheduleHtml, @"data-row-locked=""false""").Count);
+        Assert.DoesNotContain("data-locked=\"true\"", scheduleHtml);
+
+        var token = ExtractAntiforgeryToken(editHtml);
+        Contract contractSnapshot = null!;
+        List<Payment> paymentsBefore = null!;
+        await factory.WithDbContextAsync(async db =>
+        {
+            contractSnapshot = await db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId);
+            paymentsBefore = await db.Payments.AsNoTracking()
+                .Where(p => p.ContractId == contractId && !p.IsDeleted)
+                .OrderBy(p => p.Date)
+                .ToListAsync();
+        });
+
+        // 2. POST /Contract/Edit/{id}: keep Row 1 Cheque (update bank/no), switch Row 2 -> Cash, Row 3 -> BankTransfer, keep Row 4 Cheque
+        var fields = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", token),
+            new("Id", contractSnapshot.Id.ToString()),
+            new("Version", contractSnapshot.Version.ToString()),
+            new("CreateDate", contractSnapshot.CreateContractDate.ToString("yyyy-MM-dd")),
+            new("ContractState", contractSnapshot.ContractState.ToString()),
+            new("DepositId", contractSnapshot.DepositId.ToString()),
+            new("SignAtt", contractSnapshot.SignAtt ?? string.Empty),
+            new("TawtheeqAtt", contractSnapshot.TawtheeqAtt ?? string.Empty),
+            new("InvoiceNo", contractSnapshot.InvoiceNo ?? string.Empty),
+            new("TenantId", contractSnapshot.TenantId.ToString()),
+            new("UnitId", contractSnapshot.UnitId.ToString()),
+            new("TawtheeqNo", contractSnapshot.TawtheeqNo),
+            new("StartDate", contractSnapshot.StartDate.ToString("yyyy-MM-dd")),
+            new("EndDate", contractSnapshot.EndDate.ToString("yyyy-MM-dd")),
+            new("ContractAmount", "10000"),
+            new("NoOfPayments", "4"),
+            new("TypeOfPayment", ((int)TypeOfPayment.Cheque).ToString()),
+            new("HossamFullAuthTaxes", ((int)HossamFullAuthTaxes.NoTaxes).ToString()),
+            new("Notes", string.Empty)
+        };
+        foreach (var existing in paymentsBefore)
+        {
+            fields.Add(new("existingPayment.Id", existing.Id.ToString()));
+            fields.Add(new("existingPayment.Version", existing.Version.ToString()));
+        }
+
+        AddScheduleRow(fields, paymentsBefore[0].Id, paymentsBefore[0].Date, 2_500m, PaymentType.RentPayment, State.PendingPayment, TypeOfPayment.Cheque, "ENBD", "CHQ-101-UPD", "");
+        AddScheduleRow(fields, paymentsBefore[1].Id, paymentsBefore[1].Date, 2_500m, PaymentType.RentPayment, State.PendingPayment, TypeOfPayment.Cash, "", "", "");
+        AddScheduleRow(fields, paymentsBefore[2].Id, paymentsBefore[2].Date, 2_500m, PaymentType.RentPayment, State.PendingPayment, TypeOfPayment.BankTransfer, "", "", "TRN-INST-3");
+        AddScheduleRow(fields, paymentsBefore[3].Id, paymentsBefore[3].Date, 2_500m, PaymentType.RentPayment, State.PendingPayment, TypeOfPayment.Cheque, "ADCB", "CHQ-104", "");
+
+        using var postResp = await client.PostAsync($"/Contract/Edit/{contractId}", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, postResp.StatusCode);
+        Assert.Equal($"/Contract/Get/{contractId}", postResp.Headers.Location?.OriginalString);
+
+        await factory.WithDbContextAsync(async db =>
+        {
+            var afterPayments = await db.Payments.AsNoTracking()
+                .Include(p => p.Chqeue)
+                .Where(p => p.ContractId == contractId && !p.IsDeleted)
+                .OrderBy(p => p.Date)
+                .ToListAsync();
+            Assert.Equal(4, afterPayments.Count);
+
+            // Row 1: Cheque updated in place
+            Assert.Equal(TypeOfPayment.Cheque, afterPayments[0].TypeOfPayment);
+            Assert.Equal(originalChequeIds[0], afterPayments[0].ChqeueId);
+            Assert.Equal("ENBD", afterPayments[0].Chqeue!.BankName);
+            Assert.Equal("CHQ-101-UPD", afterPayments[0].Chqeue.ChequeNo);
+            Assert.Equal(ChequeStatus.Received, afterPayments[0].Chqeue.Status);
+
+            // Row 2: Switched to Cash; original Cheque preserved as Cancelled (never deleted)
+            Assert.Equal(TypeOfPayment.Cash, afterPayments[1].TypeOfPayment);
+            Assert.Null(afterPayments[1].ChqeueId);
+            Assert.Equal(State.PendingPayment, afterPayments[1].State);
+            Assert.Contains("Payment method changed from Cheque to Cash", afterPayments[1].Notes);
+            var cancelledChq2 = await db.Cheques.IgnoreQueryFilters().AsNoTracking().SingleAsync(c => c.Id == originalChequeIds[1]);
+            Assert.False(cancelledChq2.IsDeleted);
+            Assert.Equal(ChequeStatus.Cancelled, cancelledChq2.Status);
+            Assert.NotNull(cancelledChq2.ReturnedDate);
+            Assert.False(string.IsNullOrWhiteSpace(cancelledChq2.ReturnReason));
+
+            // Row 3: Switched to BankTransfer with reference; original Cheque preserved as Cancelled
+            Assert.Equal(TypeOfPayment.BankTransfer, afterPayments[2].TypeOfPayment);
+            Assert.Equal("TRN-INST-3", afterPayments[2].ScheduledTransferReference);
+            Assert.Null(afterPayments[2].ChqeueId);
+            var cancelledChq3 = await db.Cheques.IgnoreQueryFilters().AsNoTracking().SingleAsync(c => c.Id == originalChequeIds[2]);
+            Assert.False(cancelledChq3.IsDeleted);
+            Assert.Equal(ChequeStatus.Cancelled, cancelledChq3.Status);
+            Assert.NotNull(cancelledChq3.ReturnedDate);
+            Assert.False(string.IsNullOrWhiteSpace(cancelledChq3.ReturnReason));
+
+            // Row 4: Untouched Cheque
+            Assert.Equal(TypeOfPayment.Cheque, afterPayments[3].TypeOfPayment);
+            Assert.Equal(originalChequeIds[3], afterPayments[3].ChqeueId);
+            Assert.Equal(ChequeStatus.Received, afterPayments[3].Chqeue!.Status);
+        });
+
+        await AssertLedgerHealthyAsync(factory);
+    }
+
+    [Fact]
+    public async Task Contract_Edit_SettledUnpaidChequeAndSentToBank_ShowsExactLockBadgesAndAllowsEditingUnpaidRow()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        var seeded = await SeedMixedContractAsync(factory, settleCashRow: true, settleTransferRow: false, initialNotes: string.Empty);
+
+        // Make Row 2 an in-hand Received cheque (unpaid, editable) and Row 3 a SentToBank cheque (locked!)
+        int row2ChequeId = 0;
+        using (var scope = factory.Services.CreateScope())
+        {
+            SetSeedUserContext(scope);
+            var db = scope.ServiceProvider.GetRequiredService<HossamFullAuth.Data.AppDbContext>();
+            var payments = await db.Payments.Where(p => p.ContractId == seeded.ContractId && !p.IsDeleted).OrderBy(p => p.Date).ToListAsync();
+
+            // Convert Row 2 (pending BankTransfer) -> in-hand Received Cheque
+            var p2 = payments[1];
+            p2.TypeOfPayment = TypeOfPayment.Cheque;
+            p2.ScheduledChequeBankName = "ADCB";
+            p2.ScheduledChequeNumber = "CHQ-INHAND-02";
+            p2.ScheduledTransferReference = string.Empty;
+            var chq2 = TestDataBuilder.Audit(new Cheque
+            {
+                Amount = p2.Amount,
+                ReceivedDate = DateTime.Today,
+                BankName = "ADCB",
+                ChequeNo = "CHQ-INHAND-02",
+                Status = ChequeStatus.Received,
+                BankAccountsId = seeded.PrimaryBankId,
+                CopyAtt = string.Empty,
+                DateOfCollectAtt = string.Empty,
+                BankStateAtt = string.Empty
+            });
+            db.Cheques.Add(chq2);
+            await db.SaveChangesAsync();
+            p2.ChqeueId = chq2.Id;
+            await db.SaveChangesAsync();
+            row2ChequeId = chq2.Id;
+
+            // Submit Row 3's Cheque to bank -> SentToBank (must be strictly locked!)
+            var p3 = payments[2];
+            var chequeMgr = scope.ServiceProvider.GetRequiredService<IChequeManagerService>();
+            var submissionDate = DateTime.Today > new DateTime(2026, 9, 1) ? DateTime.Today : new DateTime(2026, 9, 1);
+            var draft = chequeMgr.GetCreateBankBatch([p3.ChqeueId!.Value], submissionDate);
+            Assert.NotNull(draft);
+            var batchRes = chequeMgr.CreateBankBatch(draft!);
+            Assert.True(batchRes.Succeeded, batchRes.Error);
+        }
+
+        using var client = factory.CreateAuthenticatedClient(TestDataBuilder.AuditUserId, ApplicationRoles.Admin);
+
+        // 1. GET /Contract/Edit/{id}: Row 1 = Settled — Locked, Row 2 = UNLOCKED, Row 3 = Sent to Bank — Locked
+        var editHtml = await client.GetStringAsync($"/Contract/Edit/{seeded.ContractId}");
+        var decodedHtml = WebUtility.HtmlDecode(editHtml);
+        Assert.Contains("Settled — Locked", decodedHtml);
+        Assert.Contains("Sent to Bank — Locked", decodedHtml);
+        Assert.Equal(2, Regex.Matches(editHtml, @"data-row-locked=""true""").Count);
+        Assert.Single(Regex.Matches(editHtml, @"data-row-locked=""false"""));
+
+        var token = ExtractAntiforgeryToken(editHtml);
+        Contract contractSnapshot = null!;
+        List<Payment> paymentsBefore = null!;
+        await factory.WithDbContextAsync(async db =>
+        {
+            contractSnapshot = await db.Contracts.AsNoTracking().SingleAsync(c => c.Id == seeded.ContractId);
+            paymentsBefore = await db.Payments.AsNoTracking()
+                .Include(p => p.Chqeue)
+                .Where(p => p.ContractId == seeded.ContractId && !p.IsDeleted)
+                .OrderBy(p => p.Date)
+                .ToListAsync();
+        });
+
+        // 2. POST /Contract/Edit/{id} switching unpaid Row 2 (Received Cheque -> Bank Transfer) while keeping locked Rows 1 & 3 unchanged
+        var fields = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", token),
+            new("Id", contractSnapshot.Id.ToString()),
+            new("Version", contractSnapshot.Version.ToString()),
+            new("CreateDate", contractSnapshot.CreateContractDate.ToString("yyyy-MM-dd")),
+            new("ContractState", contractSnapshot.ContractState.ToString()),
+            new("DepositId", contractSnapshot.DepositId.ToString()),
+            new("SignAtt", contractSnapshot.SignAtt ?? string.Empty),
+            new("TawtheeqAtt", contractSnapshot.TawtheeqAtt ?? string.Empty),
+            new("InvoiceNo", contractSnapshot.InvoiceNo ?? string.Empty),
+            new("TenantId", contractSnapshot.TenantId.ToString()),
+            new("UnitId", contractSnapshot.UnitId.ToString()),
+            new("TawtheeqNo", contractSnapshot.TawtheeqNo),
+            new("StartDate", contractSnapshot.StartDate.ToString("yyyy-MM-dd")),
+            new("EndDate", contractSnapshot.EndDate.ToString("yyyy-MM-dd")),
+            new("ContractAmount", "30000"),
+            new("NoOfPayments", "3"),
+            new("TypeOfPayment", ((int)TypeOfPayment.Cheque).ToString()),
+            new("HossamFullAuthTaxes", ((int)HossamFullAuthTaxes.NoTaxes).ToString()),
+            new("Notes", string.Empty)
+        };
+        foreach (var existing in paymentsBefore)
+        {
+            fields.Add(new("existingPayment.Id", existing.Id.ToString()));
+            fields.Add(new("existingPayment.Version", existing.Version.ToString()));
+        }
+
+        AddScheduleRow(fields, paymentsBefore[0].Id, paymentsBefore[0].Date, 10_000m, PaymentType.RentPayment, paymentsBefore[0].State, TypeOfPayment.Cash, "", "", "");
+        AddScheduleRow(fields, paymentsBefore[1].Id, paymentsBefore[1].Date, 10_000m, PaymentType.RentPayment, State.PendingPayment, TypeOfPayment.BankTransfer, "", "", "TRN-SWAP-02");
+        AddScheduleRow(fields, paymentsBefore[2].Id, paymentsBefore[2].Date, 10_000m, PaymentType.RentPayment, paymentsBefore[2].State, TypeOfPayment.Cheque, "ADCB", "CHQ-INIT-03", "");
+
+        using var postResp = await client.PostAsync($"/Contract/Edit/{seeded.ContractId}", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, postResp.StatusCode);
+
+        await factory.WithDbContextAsync(async db =>
+        {
+            var after = await db.Payments.AsNoTracking().Include(p => p.Chqeue).Where(p => p.ContractId == seeded.ContractId && !p.IsDeleted).OrderBy(p => p.Date).ToListAsync();
+            Assert.Equal(paymentsBefore[0].Version, after[0].Version);
+            Assert.Equal(TypeOfPayment.BankTransfer, after[1].TypeOfPayment);
+            Assert.Equal("TRN-SWAP-02", after[1].ScheduledTransferReference);
+            Assert.Null(after[1].ChqeueId);
+            Assert.Equal(paymentsBefore[2].Version, after[2].Version);
+            Assert.Equal(ChequeStatus.SentToBank, after[2].Chqeue!.Status);
+
+            var oldChq2 = await db.Cheques.IgnoreQueryFilters().AsNoTracking().SingleAsync(c => c.Id == row2ChequeId);
+            Assert.False(oldChq2.IsDeleted);
+            Assert.Equal(ChequeStatus.Cancelled, oldChq2.Status);
+        });
+
+        // 3. Attempting to tamper with SentToBank Row 3 via POST MUST be rejected cleanly
+        var editHtml2 = await client.GetStringAsync($"/Contract/Edit/{seeded.ContractId}");
+        var token2 = ExtractAntiforgeryToken(editHtml2);
+        await factory.WithDbContextAsync(async db =>
+        {
+            contractSnapshot = await db.Contracts.AsNoTracking().SingleAsync(c => c.Id == seeded.ContractId);
+            paymentsBefore = await db.Payments.AsNoTracking().Where(p => p.ContractId == seeded.ContractId && !p.IsDeleted).OrderBy(p => p.Date).ToListAsync();
+        });
+        var blockedFields = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", token2),
+            new("Id", contractSnapshot.Id.ToString()),
+            new("Version", contractSnapshot.Version.ToString()),
+            new("CreateDate", contractSnapshot.CreateContractDate.ToString("yyyy-MM-dd")),
+            new("ContractState", contractSnapshot.ContractState.ToString()),
+            new("DepositId", contractSnapshot.DepositId.ToString()),
+            new("SignAtt", contractSnapshot.SignAtt ?? string.Empty),
+            new("TawtheeqAtt", contractSnapshot.TawtheeqAtt ?? string.Empty),
+            new("InvoiceNo", contractSnapshot.InvoiceNo ?? string.Empty),
+            new("TenantId", contractSnapshot.TenantId.ToString()),
+            new("UnitId", contractSnapshot.UnitId.ToString()),
+            new("TawtheeqNo", contractSnapshot.TawtheeqNo),
+            new("StartDate", contractSnapshot.StartDate.ToString("yyyy-MM-dd")),
+            new("EndDate", contractSnapshot.EndDate.ToString("yyyy-MM-dd")),
+            new("ContractAmount", "30000"),
+            new("NoOfPayments", "3"),
+            new("TypeOfPayment", ((int)TypeOfPayment.Cheque).ToString()),
+            new("HossamFullAuthTaxes", ((int)HossamFullAuthTaxes.NoTaxes).ToString()),
+            new("Notes", string.Empty)
+        };
+        foreach (var existing in paymentsBefore)
+        {
+            blockedFields.Add(new("existingPayment.Id", existing.Id.ToString()));
+            blockedFields.Add(new("existingPayment.Version", existing.Version.ToString()));
+        }
+        AddScheduleRow(blockedFields, paymentsBefore[0].Id, paymentsBefore[0].Date, 10_000m, PaymentType.RentPayment, paymentsBefore[0].State, TypeOfPayment.Cash, "", "", "");
+        AddScheduleRow(blockedFields, paymentsBefore[1].Id, paymentsBefore[1].Date, 10_000m, PaymentType.RentPayment, paymentsBefore[1].State, TypeOfPayment.BankTransfer, "", "", "TRN-SWAP-02");
+        // Try switching SentToBank Row 3 to Cash -> must be blocked!
+        AddScheduleRow(blockedFields, paymentsBefore[2].Id, paymentsBefore[2].Date, 10_000m, PaymentType.RentPayment, paymentsBefore[2].State, TypeOfPayment.Cash, "", "", "");
+
+        using var blockedResp = await client.PostAsync($"/Contract/Edit/{seeded.ContractId}", new FormUrlEncodedContent(blockedFields));
+        Assert.Equal(HttpStatusCode.OK, blockedResp.StatusCode);
+        var blockedBody = await blockedResp.Content.ReadAsStringAsync();
+        Assert.Contains("Sent to Bank", blockedBody, StringComparison.OrdinalIgnoreCase);
+
+        await AssertLedgerHealthyAsync(factory);
     }
 
     [Fact]

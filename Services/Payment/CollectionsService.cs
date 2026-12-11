@@ -26,6 +26,10 @@ public sealed class CollectionsService(IUnitOfWork unitOfWork) : ICollectionsSer
 
         if (status.HasValue)
             query = query.Where(i => i.Status == status.Value);
+        else
+            query = query.Where(i => i.Status == ScheduledInstallmentStatus.Due
+                                     || i.Status == ScheduledInstallmentStatus.PartiallyPaid
+                                     || i.Status == ScheduledInstallmentStatus.Paid);
 
         var items = await query
             .OrderBy(i => i.DueDate)
@@ -154,6 +158,11 @@ public sealed class CollectionsService(IUnitOfWork unitOfWork) : ICollectionsSer
             {
                 await transaction.RollbackAsync(cancellationToken);
                 return CollectionsOperationResult.Failure("Scheduled installment not found.");
+            }
+            if (installment.Status is ScheduledInstallmentStatus.FrozenLegal or ScheduledInstallmentStatus.BadDebt or ScheduledInstallmentStatus.Voided)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return CollectionsOperationResult.Failure($"Installment #{installment.InstallmentNumber} is {installment.Status} and cannot accept regular collection payments.");
             }
 
             RecalculateInstallment(installment);
@@ -314,6 +323,11 @@ public sealed class CollectionsService(IUnitOfWork unitOfWork) : ICollectionsSer
             }
 
             var installment = tx.ScheduledInstallment;
+            if (installment.Status is ScheduledInstallmentStatus.FrozenLegal or ScheduledInstallmentStatus.BadDebt or ScheduledInstallmentStatus.Voided)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return CollectionsOperationResult.Failure($"Installment #{installment.InstallmentNumber} is {installment.Status} and cannot be cleared here.");
+            }
             RecalculateInstallment(installment);
             if (tx.Amount > installment.RemainingBalance)
             {
@@ -398,6 +412,11 @@ public sealed class CollectionsService(IUnitOfWork unitOfWork) : ICollectionsSer
             }
 
             var installment = oldTx.ScheduledInstallment;
+            if (installment.Status is ScheduledInstallmentStatus.FrozenLegal or ScheduledInstallmentStatus.BadDebt or ScheduledInstallmentStatus.Voided)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return CollectionsOperationResult.Failure($"Installment #{installment.InstallmentNumber} is {installment.Status} and cannot be replaced here.");
+            }
             RecalculateInstallment(installment);
             if (input.Amount > installment.RemainingBalance)
             {

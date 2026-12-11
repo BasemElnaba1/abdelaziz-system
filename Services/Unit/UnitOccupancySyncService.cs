@@ -27,13 +27,25 @@ public sealed class UnitOccupancySyncService(
                                || db.MultiUnits.Any(m => !m.IsDeleted && m.UnitId == unit.Id && !m.Contract.IsDeleted))
                            && !db.Contracts.Any(c => !c.IsDeleted
                                                      && c.UnitId == unit.Id
-                                                     && c.ContractState == ContractState.New
-                                                     && c.EndDate >= today)
+                                                     && (c.ContractState == ContractState.New && c.EndDate >= today
+                                                         || c.ContractState == ContractState.EarlyTerminated
+                                                            && c.ActualTerminationDate.HasValue
+                                                            && c.ActualTerminationDate.Value >= today.AddDays(1)
+                                                         || c.ContractState == ContractState.LegalAction
+                                                            && c.LegalCases.Any(lc => !lc.IsDeleted
+                                                                                      && lc.Status == LegalCaseStatus.Open
+                                                                                      && !lc.UnitReleasedAtEscalation)))
                            && !db.MultiUnits.Any(m => !m.IsDeleted
                                                       && m.UnitId == unit.Id
                                                       && !m.Contract.IsDeleted
-                                                      && m.Contract.ContractState == ContractState.New
-                                                      && m.Contract.EndDate >= today))
+                                                      && (m.Contract.ContractState == ContractState.New && m.Contract.EndDate >= today
+                                                          || m.Contract.ContractState == ContractState.EarlyTerminated
+                                                             && m.Contract.ActualTerminationDate.HasValue
+                                                             && m.Contract.ActualTerminationDate.Value >= today.AddDays(1)
+                                                          || m.Contract.ContractState == ContractState.LegalAction
+                                                             && m.Contract.LegalCases.Any(lc => !lc.IsDeleted
+                                                                                                && lc.Status == LegalCaseStatus.Open
+                                                                                                && !lc.UnitReleasedAtEscalation))))
             .ToListAsync(cancellationToken);
 
         return await MarkUnitsVacantAsync(expiredUnits, today, cancellationToken);
@@ -50,13 +62,25 @@ public sealed class UnitOccupancySyncService(
                                || db.MultiUnits.Any(m => !m.IsDeleted && m.UnitId == unit.Id && !m.Contract.IsDeleted))
                            && !db.Contracts.Any(c => !c.IsDeleted
                                                      && c.UnitId == unit.Id
-                                                     && c.ContractState == ContractState.New
-                                                     && c.EndDate >= today)
+                                                     && (c.ContractState == ContractState.New && c.EndDate >= today
+                                                         || c.ContractState == ContractState.EarlyTerminated
+                                                            && c.ActualTerminationDate.HasValue
+                                                            && c.ActualTerminationDate.Value >= today.AddDays(1)
+                                                         || c.ContractState == ContractState.LegalAction
+                                                            && c.LegalCases.Any(lc => !lc.IsDeleted
+                                                                                      && lc.Status == LegalCaseStatus.Open
+                                                                                      && !lc.UnitReleasedAtEscalation)))
                            && !db.MultiUnits.Any(m => !m.IsDeleted
                                                       && m.UnitId == unit.Id
                                                       && !m.Contract.IsDeleted
-                                                      && m.Contract.ContractState == ContractState.New
-                                                      && m.Contract.EndDate >= today))
+                                                      && (m.Contract.ContractState == ContractState.New && m.Contract.EndDate >= today
+                                                          || m.Contract.ContractState == ContractState.EarlyTerminated
+                                                             && m.Contract.ActualTerminationDate.HasValue
+                                                             && m.Contract.ActualTerminationDate.Value >= today.AddDays(1)
+                                                          || m.Contract.ContractState == ContractState.LegalAction
+                                                             && m.Contract.LegalCases.Any(lc => !lc.IsDeleted
+                                                                                                && lc.Status == LegalCaseStatus.Open
+                                                                                                && !lc.UnitReleasedAtEscalation))))
             .ToListAsync(cancellationToken);
 
         return await MarkUnitsVacantAsync(expiredUnits, today, cancellationToken) > 0;

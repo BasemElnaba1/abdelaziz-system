@@ -30,6 +30,15 @@ public class ScheduledInstallment : BaseModel, IConcurrencyTracked
     [StringLength(1000)]
     public string Notes { get; set; } = string.Empty;
 
+    [ForeignKey(nameof(LegalCase))]
+    public int? LegalCaseId { get; set; }
+    public LegalCase? LegalCase { get; set; }
+
+    public DateTime? VoidedAt { get; set; }
+
+    [StringLength(1000)]
+    public string VoidReason { get; set; } = string.Empty;
+
     public ICollection<PaymentTransaction> Transactions { get; set; } = new List<PaymentTransaction>();
 
     [NotMapped]

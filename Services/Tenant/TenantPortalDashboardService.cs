@@ -93,7 +93,13 @@ public sealed class TenantPortalDashboardService(
         var collectedAmount = await rentQuery.Where(p => p.Status == FinancialCollectionStatus.Collected).SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0;
         var overdueAmount = await rentQuery.Where(p => p.Date < today && (p.Status == FinancialCollectionStatus.Outstanding || p.Status == FinancialCollectionStatus.Returned))
             .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0;
-        var nextPayment = await rentQuery.Where(p => p.Status != FinancialCollectionStatus.Collected).OrderBy(p => p.Date).ThenBy(p => p.Id).FirstOrDefaultAsync(cancellationToken);
+        var nextPayment = await rentQuery
+            .Where(p => p.Status == FinancialCollectionStatus.Outstanding
+                        || p.Status == FinancialCollectionStatus.AwaitingChequeClearance
+                        || p.Status == FinancialCollectionStatus.Returned)
+            .OrderBy(p => p.Date)
+            .ThenBy(p => p.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
         var chequeItems = payments
             .Where(payment => payment.Chqeue != null && !payment.Chqeue.IsDeleted)
@@ -138,7 +144,7 @@ public sealed class TenantPortalDashboardService(
             options,
             contractSummary,
             paymentSummary,
-            paymentItems.Where(item => item.Status != "Collected")
+            paymentItems.Where(item => item.Status is "Pending" or "Overdue" or "Cheque Received" or "Awaiting Bank Clearance" or "Returned")
                 .OrderBy(item => item.DueDate)
                 .Take(5)
                 .ToList(),
@@ -193,6 +199,9 @@ public sealed class TenantPortalDashboardService(
             FinancialCollectionStatus.Collected => "Collected",
             FinancialCollectionStatus.AwaitingChequeClearance => "Awaiting clearance",
             FinancialCollectionStatus.Returned => "Returned",
+            FinancialCollectionStatus.FrozenLegal => "Frozen (Legal Action)",
+            FinancialCollectionStatus.BadDebt => "Bad Debt",
+            FinancialCollectionStatus.Voided => "Voided",
             FinancialCollectionStatus.ReviewRequired => "Requires review",
             _ when days < 0 => $"Overdue by {Math.Abs(days)} day(s)",
             _ when days == 0 => "Due today",
@@ -335,6 +344,8 @@ public sealed class TenantPortalDashboardService(
             ContractState.Terminate => ("Terminated", "bg-red-50 text-red-700"),
             ContractState.Close => ("Closed", "bg-slate-100 text-slate-700"),
             ContractState.Case => ("Case", "bg-slate-200 text-slate-700"),
+            ContractState.LegalAction => ("Legal Action", "bg-amber-50 text-amber-800"),
+            ContractState.EarlyTerminated => ("Early Terminated", "bg-slate-100 text-slate-700"),
             ContractState.ReNew => ("Renewed", "bg-blue-50 text-blue-700"),
             _ when contract.EndDate.Date < today => ("Expired", "bg-red-50 text-red-700"),
             _ when contract.EndDate.Date <= today.AddDays(60) => ("Expiring Soon", "bg-amber-50 text-amber-800"),

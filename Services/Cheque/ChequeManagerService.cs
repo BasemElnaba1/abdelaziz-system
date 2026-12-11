@@ -388,6 +388,10 @@ public class ChequeManagerService : IChequeManagerService
             var cheque = _unitOfWork.ChequeRepository.Get(viewModel.ChequeId);
             if (cheque == null || cheque.IsDeleted)
                 return Fail(ChequeOperationStatus.NotFound);
+            if (cheque.Status == ChequeStatus.HeldForLegal)
+                return Fail(
+                    ChequeOperationStatus.InvalidTransition,
+                    "This cheque is held for legal proceedings and must be managed from the Legal Cases Report.");
             if (cheque.Status != ChequeStatus.Returned)
                 return Fail(
                     ChequeOperationStatus.InvalidTransition,
@@ -1097,6 +1101,10 @@ public class ChequeManagerService : IChequeManagerService
             var cheque = _unitOfWork.ChequeRepository.Get(viewModel.Id);
             if (cheque == null || cheque.IsDeleted)
                 return Fail(ChequeOperationStatus.NotFound);
+            if (cheque.Status == ChequeStatus.HeldForLegal)
+                return Fail(
+                    ChequeOperationStatus.InvalidTransition,
+                    "This cheque is held for legal proceedings and must be managed from the Legal Cases Report.");
             if (!CanTransition(cheque.Status, operation))
                 return Fail(
                     ChequeOperationStatus.InvalidTransition,
@@ -1484,6 +1492,8 @@ public class ChequeManagerService : IChequeManagerService
         ChequeStatus.Withdrawn => "withdrawn",
         ChequeStatus.Returned => "returned",
         ChequeStatus.Settled => "settled",
+        ChequeStatus.Cancelled => "cancelled",
+        ChequeStatus.HeldForLegal => "held for legal proceedings",
         _ => "received"
     };
 }

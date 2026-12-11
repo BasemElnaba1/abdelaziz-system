@@ -7,8 +7,20 @@
         ContractState.ReNew => "bg-violet-100 text-violet-700",
         ContractState.Terminate => "bg-red-100 text-red-700",
         ContractState.Case => "bg-orange-100 text-orange-700",
+        ContractState.LegalAction => "bg-amber-100 text-amber-800 border border-amber-200",
+        ContractState.EarlyTerminated => "bg-slate-200 text-slate-700 border border-slate-300",
         _ => "bg-slate-100 text-slate-600"
     };
-    var label = Model switch { ContractState.New => "Active", ContractState.ReNew => "Renewed", ContractState.Terminate => "Terminated", ContractState.Close => "Closed", ContractState.Case => "Case", _ => Model.ToString() };
+    var label = Model switch
+    {
+        ContractState.New => "Active",
+        ContractState.ReNew => "Renewed",
+        ContractState.Terminate => "Terminated",
+        ContractState.Close => "Closed",
+        ContractState.Case => "Case",
+        ContractState.LegalAction => "Legal Action",
+        ContractState.EarlyTerminated => "Early Terminated",
+        _ => Model.ToString()
+    };
 }
 <span class="badge @badge">@label</span>

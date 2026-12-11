@@ -37,17 +37,22 @@ public sealed record PaymentPresentationModel(
                 chequeStatus,
                 hasReliableChequeWorkflow);
 
+        var isLifecycleLocked = state is State.FrozenLegal or State.BadDebt or State.Voided;
         return new PaymentPresentationModel(
             badge,
             FilterStatusFor(badge.Label),
-            financialStatus == FinancialCollectionStatus.Outstanding
+            !isLifecycleLocked
+                && financialStatus == FinancialCollectionStatus.Outstanding
                 && state == State.PendingPayment
                 && !hasMethodRecord,
-            method != TypeOfPayment.Cheque
+            !isLifecycleLocked
+                && method != TypeOfPayment.Cheque
                 && state == State.PendingPayment
                 && hasMethodRecord,
-            financialStatus == FinancialCollectionStatus.Collected,
-            method != TypeOfPayment.Cheque
+            !isLifecycleLocked
+                && financialStatus == FinancialCollectionStatus.Collected,
+            !isLifecycleLocked
+                && method != TypeOfPayment.Cheque
                 && hasMethodRecord
                 && state != State.ClearPayment,
             method == TypeOfPayment.Cheque && (hasLinkedCheque ?? hasMethodRecord));
@@ -60,6 +65,9 @@ public sealed record PaymentPresentationModel(
         "Returned" => "Returned",
         "Collected" => "Collected",
         "Overdue" => "Overdue",
+        "Frozen (Legal)" => "FrozenLegal",
+        "Bad Debt" => "BadDebt",
+        "Voided" => "Voided",
         "Requires Review" => "ReviewRequired",
         _ => "Pending"
     };

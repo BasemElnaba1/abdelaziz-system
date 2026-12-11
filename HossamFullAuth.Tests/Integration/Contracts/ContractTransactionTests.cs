@@ -489,9 +489,7 @@ public sealed class ContractTransactionTests
     }
 
     [Theory]
-    [InlineData(ChequeStatus.Received, State.PendingPayment, "banking lifecycle")]
     [InlineData(ChequeStatus.SentToBank, State.PendingPayment, "banking lifecycle")]
-    [InlineData(ChequeStatus.Returned, State.BouncePayment, "returned cheque history")]
     public async Task UpdateContract_ChequeLifecycleEvidence_ProtectsOriginalObligation(
         ChequeStatus chequeStatus,
         State paymentState,

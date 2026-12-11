@@ -40,6 +40,8 @@ namespace HossamFullAuth.ViewModels.Unit
             var (statusKey, statusLabel) = contractState switch
             {
                 ContractState.Terminate => ("Terminated", "Terminated"),
+                ContractState.EarlyTerminated => ("Terminated", "Early Terminated"),
+                ContractState.LegalAction => ("LegalAction", "Legal Action"),
                 ContractState.Case => ("Terminated", "Case"),
                 ContractState.Close => ("Expired", "Expired"),
                 ContractState.ReNew => ("Expired", "Expired"),
@@ -144,6 +146,9 @@ namespace HossamFullAuth.ViewModels.Unit
         //
         [Display(Name = "Project")]
         public ViewProjectViewModel? Project { get; set; }
+
+        [ValidateNever]
+        public DateTime? ScheduledAvailableDate { get; set; }
 
         [ValidateNever]
         public IReadOnlyList<UnitContractHistoryItemViewModel> ContractHistory { get; set; } = [];

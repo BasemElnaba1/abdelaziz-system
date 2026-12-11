@@ -103,6 +103,17 @@ namespace HossamFullAuth.ViewModels.Contract
         [Display(Name = "Notes")]
         [DataType(DataType.MultilineText)]
         public string? Notes { get; set; }
+
+        [DataType(DataType.Date)]
+        public DateTime? ActualTerminationDate { get; set; }
+        public string? TerminationReason { get; set; }
+
+        [ValidateNever]
+        public int? ActiveLegalCaseId { get; set; }
+        [ValidateNever]
+        public string? ActiveLegalCaseNumber { get; set; }
+        [ValidateNever]
+        public LegalCaseStatus? ActiveLegalCaseStatus { get; set; }
         //
         [ValidateNever]
         public IReadOnlyList<ViewProjectViewModel> ProjectOptions { get; set; } = [];

@@ -70,7 +70,7 @@ public static class PaymentCollectionQuery
                 && (x.P.Chqeue!.Status == ChequeStatus.SentToBank && x.AccountValid
                     || x.P.Chqeue.Status == ChequeStatus.Received && !x.P.Chqeue.DateInsideAccount.HasValue
                     && !x.P.Chqeue.DateOfCollect.HasValue && !x.P.Chqeue.ReturnedDate.HasValue
-                    && !x.P.Chqeue.BankAccountsId.HasValue && !x.P.Chqeue.ChequeBankBatchId.HasValue),
+                    && (!x.P.Chqeue.BankAccountsId.HasValue || (x.P.Chqeue.BankAccounts != null && !x.P.Chqeue.BankAccounts.IsDeleted)) && !x.P.Chqeue.ChequeBankBatchId.HasValue),
             ChequeCollected = x.P.TypeOfPayment == TypeOfPayment.Cheque && x.P.WorkflowGeneration == PaymentWorkflowGeneration.V2 && x.ExclusiveCheque
                 && x.Journals == 1 && x.ValidJournal && x.AccountValid && x.P.State == State.ClearPayment && x.P.Chqeue!.Status == ChequeStatus.Withdrawn,
             Returned = x.P.TypeOfPayment == TypeOfPayment.Cheque && x.P.WorkflowGeneration == PaymentWorkflowGeneration.V2 && x.ExclusiveCheque
@@ -95,7 +95,11 @@ public static class PaymentCollectionQuery
                 .Select(s => (DateTime?)(s.ClearedDate ?? s.PaymentDate))
                 .Max()
         }).Select(x => new PaymentCollectionRow { PaymentId = x.P.Id, Status = 
-            !x.Valid ? FinancialCollectionStatus.ReviewRequired : x.Outstanding ? FinancialCollectionStatus.Outstanding
+            x.P.IsDeleted ? FinancialCollectionStatus.ReviewRequired
+            : x.P.State == State.FrozenLegal ? FinancialCollectionStatus.FrozenLegal
+            : x.P.State == State.BadDebt ? FinancialCollectionStatus.BadDebt
+            : x.P.State == State.Voided ? FinancialCollectionStatus.Voided
+            : !x.Valid ? FinancialCollectionStatus.ReviewRequired : x.Outstanding ? FinancialCollectionStatus.Outstanding
             : x.CashCollected || x.TransferCollected || x.ChequeCollected || x.SettledAfterReturn ? FinancialCollectionStatus.Collected
             : x.Awaiting ? FinancialCollectionStatus.AwaitingChequeClearance : x.Returned ? FinancialCollectionStatus.Returned : FinancialCollectionStatus.ReviewRequired, CollectionDate = 
             x.Valid && x.CashCollected ? (DateTime?)x.P.Cash!.ReceivedDate : x.Valid && x.TransferCollected ? x.P.Transfer!.DateOfCollect
@@ -105,6 +109,7 @@ public static class PaymentCollectionQuery
         var reconciled = from x in evidence
                          from e in db.FinancialReconciliationExecutions
                          where x.Integrity && x.Executions == 1 && !x.P.WorkflowGeneration.HasValue && x.P.TypeOfPayment == TypeOfPayment.Cheque
+                            && x.P.State != State.FrozenLegal && x.P.State != State.BadDebt && x.P.State != State.Voided
                             && !e.IsDeleted && e.PaymentId == x.P.Id && !e.ReconciliationCase.IsDeleted
                             && e.ReconciliationCase.Status == FinancialReconciliationCaseStatus.Executed
                             && e.ReconciliationCase.PaymentId == x.P.Id && e.Decision == e.ReconciliationCase.ProposedDecision && e.Amount == x.P.Amount

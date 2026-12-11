@@ -30,6 +30,18 @@ public static class PaymentMethodMutabilityGuard
         if (payment.IsDeleted)
             return new(false, true, false, "This payment record has been deleted.");
 
+        if (payment.State == State.FrozenLegal)
+            return new(false, true, false, "Frozen under Legal Action — manage from the Legal Cases Report.");
+
+        if (payment.State == State.BadDebt)
+            return new(false, true, false, "Archived as Uncollectible / Bad Debt.");
+
+        if (payment.State == State.Voided)
+            return new(false, true, false, "Voided due to Early Termination.");
+
+        if (payment.Chqeue != null && !payment.Chqeue.IsDeleted && payment.Chqeue.Status == ChequeStatus.HeldForLegal)
+            return new(false, true, false, "Cheque is held for legal proceedings.");
+
         if (payment.State == State.CasePayment)
             return new(false, true, false, "Payment is in a legal case state and cannot change payment method.");
 
@@ -88,6 +100,18 @@ public static class PaymentMethodMutabilityGuard
 
     public static PaymentMethodMutabilityResult Evaluate(ViewPaymentViewModel payment)
     {
+        if (payment.State == State.FrozenLegal)
+            return new(false, true, false, "Frozen under Legal Action — manage from the Legal Cases Report.");
+
+        if (payment.State == State.BadDebt)
+            return new(false, true, false, "Archived as Uncollectible / Bad Debt.");
+
+        if (payment.State == State.Voided)
+            return new(false, true, false, "Voided due to Early Termination.");
+
+        if (payment.Chqeue != null && payment.Chqeue.Status == ChequeStatus.HeldForLegal)
+            return new(false, true, false, "Cheque is held for legal proceedings.");
+
         if (payment.State == State.CasePayment)
             return new(false, true, false, "Payment is in a legal case state and cannot change payment method.");
 

@@ -29,6 +29,15 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
         if (payment.IsDeleted)
             return Review(payment, "PAYMENT_DELETED", "A deleted Payment cannot be treated as collection evidence.");
 
+        if (payment.State == State.FrozenLegal)
+            return new(payment.Id, FinancialCollectionStatus.FrozenLegal, "FROZEN_LEGAL", "Installment is frozen under Legal Action.");
+
+        if (payment.State == State.BadDebt)
+            return new(payment.Id, FinancialCollectionStatus.BadDebt, "BAD_DEBT", "Installment was permanently marked as Uncollectible / Bad Debt.");
+
+        if (payment.State == State.Voided)
+            return new(payment.Id, FinancialCollectionStatus.Voided, "VOIDED_EARLY_TERMINATION", "Installment was voided due to Early Termination.");
+
         if (payment.State == State.CasePayment)
         {
             return Review(
@@ -729,7 +738,7 @@ public sealed class PaymentFinancialCollectionEvaluator : IPaymentFinancialColle
         !cheque.DateInsideAccount.HasValue
         && !cheque.DateOfCollect.HasValue
         && !cheque.ReturnedDate.HasValue
-        && !cheque.BankAccountsId.HasValue
+        && (!cheque.BankAccountsId.HasValue || cheque.BankAccounts is { IsDeleted: false })
         && !cheque.ChequeBankBatchId.HasValue;
 
     private static bool HasValidSettlementAccount(Cheque cheque) =>

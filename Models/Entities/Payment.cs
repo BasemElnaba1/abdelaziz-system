@@ -47,6 +47,19 @@ namespace HossamFullAuth.Models.Entities
         [ForeignKey(nameof(TargetAccount))]
         public int? TargetAccountId { get; set; }
         public BankAccounts? TargetAccount { get; set; }
+
+        [ForeignKey(nameof(LegalCase))]
+        public int? LegalCaseId { get; set; }
+        public LegalCase? LegalCase { get; set; }
+
+        [ForeignKey(nameof(ParentPayment))]
+        public int? ParentPaymentId { get; set; }
+        public Payment? ParentPayment { get; set; }
+
+        public DateTime? VoidedAt { get; set; }
+
+        [StringLength(1000)]
+        public string VoidReason { get; set; } = string.Empty;
         //[ForeignKey("Bill")]
         //public int BillId { get; set; }
         //public Bill Bill { get; set; }

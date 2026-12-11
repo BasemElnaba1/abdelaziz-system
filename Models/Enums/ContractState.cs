@@ -1,4 +1,4 @@
-﻿namespace HossamFullAuth.Models.Enums
+namespace HossamFullAuth.Models.Enums
 {
     public enum ContractState
     {
@@ -6,6 +6,8 @@
         Terminate,
         Close,
         ReNew,
-        Case
+        Case,
+        LegalAction = 5,
+        EarlyTerminated = 6
     }
 }

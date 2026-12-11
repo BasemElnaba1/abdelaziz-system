@@ -183,7 +183,12 @@ using Unit = HossamFullAuth.Models.Entities.Unit;
 
         public ICollection<Payment> GetByContractId(int id)
         {
-            return entities.Where(w => !w.IsDeleted && w.ContractId == id).ToList();
+            return entities
+                .Include(w => w.Chqeue)
+                .Include(w => w.Cash)
+                .Include(w => w.Transfer)
+                .Where(w => !w.IsDeleted && w.ContractId == id)
+                .ToList();
         }
 
         public IEnumerable<Payment> GetRecentPaymentPayments()

@@ -443,6 +443,12 @@ namespace HossamFullAuth.Services.Core
                 ObligationPeriodEnd = payment.ObligationPeriodEnd,
                 Id = payment.Id,
                 State = payment.State,
+                LegalCaseId = payment.LegalCaseId,
+                LegalCaseNumber = payment.LegalCase != null
+                    ? (string.IsNullOrWhiteSpace(payment.LegalCase.CaseNumber) ? $"Case #{payment.LegalCase.Id}" : payment.LegalCase.CaseNumber)
+                    : null,
+                VoidedAt = payment.VoidedAt,
+                VoidReason = payment.VoidReason,
                 Type = payment.Type,
                 CashId = payment.CashId,
                 ChqeueId = payment.ChqeueId,
@@ -476,6 +482,8 @@ namespace HossamFullAuth.Services.Core
                 IsSend = contract.IsSend,
                 SendDate = contract.SendDate,
                 Notes = contract.Notes,
+                ActualTerminationDate = contract.ActualTerminationDate,
+                TerminationReason = contract.TerminationReason,
                 HossamFullAuthTaxes = contract.HossamFullAuthTaxes
             };
         }

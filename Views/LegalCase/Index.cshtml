@@ -1,0 +1,359 @@
+@using HossamFullAuth.Models.Enums
+@using HossamFullAuth.ViewModels.Contract
+@using HossamFullAuth.ViewModels.Dashboard
+@using HossamFullAuth.ViewModels.UI
+@model LegalCasesReportViewModel
+@{
+    ViewData["Title"] = "Legal Cases Report";
+    ViewData["HideTopNavbar"] = true;
+}
+
+@await Html.PartialAsync("~/Views/Report/Components/_ReportPageHeader.cshtml")
+
+<main class="min-h-full bg-slate-50">
+    <div class="app-container py-7 sm:py-9 lg:py-10">
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">@successMessage</div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">@errorMessage</div>
+        }
+
+        <nav class="mb-5 flex items-center gap-2 text-sm text-slate-500" aria-label="Breadcrumb">
+            <a asp-controller="Report" asp-action="Index" class="font-medium hover:text-navy-900">Reports</a>
+            <span>/</span>
+            <span class="font-medium text-slate-700">Legal Cases Report</span>
+        </nav>
+
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-amber-700">Dispute Isolation &amp; Recovery</p>
+                <h1 class="mt-1 text-3xl font-bold tracking-tight text-navy-900">Legal Cases Report</h1>
+                <p class="mt-2 text-sm text-slate-500">Disputed contracts frozen out of Pending Payments, post-judgment settlements, and permanent bad debt archive.</p>
+            </div>
+            <a asp-controller="Payment" asp-action="Index" class="btn btn-outline whitespace-nowrap no-underline">Back to Payments</a>
+        </div>
+
+        <section class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Legal cases summary KPIs">
+            <article class="card border-l-4 border-l-amber-500 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">In Dispute (Open)</p>
+                <p class="mt-2 text-2xl font-bold text-amber-800">AED @Model.InDisputeOpenTotal.ToString("N2")</p>
+                <p class="mt-1 text-xs text-slate-500">@Model.OpenCasesCount open @(Model.OpenCasesCount == 1 ? "case" : "cases") awaiting judgment</p>
+            </article>
+            <article class="card border-l-4 border-l-emerald-500 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Recovered (Paid)</p>
+                <p class="mt-2 text-2xl font-bold text-emerald-700">AED @Model.RecoveredPaidTotal.ToString("N2")</p>
+                <p class="mt-1 text-xs text-slate-500">Collected post-judgment into Cash/Bank</p>
+            </article>
+            <article class="card border-l-4 border-l-rose-500 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Uncollectible (Bad Debt)</p>
+                <p class="mt-2 text-2xl font-bold text-rose-700">AED @Model.UncollectibleBadDebtTotal.ToString("N2")</p>
+                <p class="mt-1 text-xs text-slate-500">Permanently written off (excluded from collections)</p>
+            </article>
+        </section>
+
+        <section class="mt-6 card overflow-hidden">
+            <div class="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
+                <nav class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1" aria-label="Legal case status tabs">
+                    @foreach (var tab in new[] { ("all", "All"), ("open", "Open Cases"), ("settled", "Settled"), ("baddebt", "Bad Debt") })
+                    {
+                        var active = Model.StatusFilter == tab.Item1;
+                        <a asp-action="Index" asp-route-status="@tab.Item1" asp-route-search="@Model.Search"
+                           class="rounded-lg px-3.5 py-1.5 text-sm font-medium no-underline transition @(active ? "bg-white text-navy-900 shadow-xs" : "text-slate-600 hover:text-navy-900")">@tab.Item2</a>
+                    }
+                </nav>
+                <form method="get" asp-action="Index" class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="status" value="@Model.StatusFilter" />
+                    <input type="search" name="search" value="@Model.Search" class="input h-10 w-64" placeholder="Search tenant, unit, or case #..." />
+                    <button type="submit" class="btn btn-primary h-10 px-4">Search</button>
+                    @if (!string.IsNullOrWhiteSpace(Model.Search))
+                    {
+                        <a asp-action="Index" asp-route-status="@Model.StatusFilter" class="btn btn-outline h-10 px-3 no-underline">Clear</a>
+                    }
+                </form>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="app-table w-full min-w-180 text-left">
+                    <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <tr>
+                            <th class="px-5 py-3.5">Case #</th>
+                            <th class="px-4 py-3.5">Tenant &amp; Unit</th>
+                            <th class="px-4 py-3.5">Opened Date</th>
+                            <th class="px-4 py-3.5 text-right">Frozen Amount</th>
+                            <th class="px-4 py-3.5 text-right">Recovered</th>
+                            <th class="px-4 py-3.5">Status</th>
+                            <th class="px-5 py-3.5 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @if (Model.Cases.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="px-6 py-12 text-center text-sm text-slate-500">No legal cases match the current filter.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var item in Model.Cases)
+                            {
+                                var caseDisplay = string.IsNullOrWhiteSpace(item.CaseNumber) ? $"Case #{item.Id}" : item.CaseNumber;
+                                var statusBadge = item.Status switch
+                                {
+                                    LegalCaseStatus.Open => "bg-amber-100 text-amber-900",
+                                    LegalCaseStatus.SettledPaid => "bg-emerald-100 text-emerald-800",
+                                    LegalCaseStatus.PartiallySettled => "bg-blue-100 text-blue-800",
+                                    LegalCaseStatus.Uncollectible => "bg-rose-100 text-rose-800",
+                                    _ => "bg-slate-100 text-slate-700"
+                                };
+                                var statusLabel = item.Status switch
+                                {
+                                    LegalCaseStatus.Open => "Open Dispute",
+                                    LegalCaseStatus.SettledPaid => "Settled / Paid",
+                                    LegalCaseStatus.PartiallySettled => "Partially Settled",
+                                    LegalCaseStatus.Uncollectible => "Uncollectible (Bad Debt)",
+                                    _ => item.Status.ToString()
+                                };
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-5 py-4 text-sm font-semibold text-navy-900">
+                                        <div>@caseDisplay</div>
+                                        <a asp-controller="Contract" asp-action="Get" asp-route-id="@item.ContractId" class="text-xs font-normal text-blue-700 hover:underline">@item.ContractReference</a>
+                                    </td>
+                                    <td class="px-4 py-4">
+                                        <div class="text-sm font-semibold text-slate-800">@item.TenantName</div>
+                                        <div class="text-xs text-slate-500">@item.PropertyName &middot; @item.UnitSummary</div>
+                                    </td>
+                                    <td class="px-4 py-4 text-sm text-slate-600">@item.OpenedDate.ToString("dd MMM yyyy")</td>
+                                    <td class="px-4 py-4 text-right text-sm font-semibold text-slate-800">
+                                        <div>AED @item.FrozenTotalSnapshot.ToString("N2")</div>
+                                        @if (item.CurrentFrozenRemaining > 0m && item.CurrentFrozenRemaining != item.FrozenTotalSnapshot)
+                                        {
+                                            <div class="text-[11px] font-normal text-amber-800">AED @item.CurrentFrozenRemaining.ToString("N2") open</div>
+                                        }
+                                    </td>
+                                    <td class="px-4 py-4 text-right text-sm font-semibold text-emerald-700">AED @item.RecoveredAmount.ToString("N2")</td>
+                                    <td class="px-4 py-4"><span class="badge @statusBadge">@statusLabel</span></td>
+                                    <td class="px-5 py-4 text-right">
+                                        <button type="button" data-open-legal-drawer="@item.Id" class="btn btn-outline btn-sm">Manage Case</button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- Slide-Over Case Drawer -->
+<div id="legalCaseDrawerBackdrop" class="hidden fixed inset-0 z-50 flex justify-end bg-slate-900/45" role="dialog" aria-modal="true" aria-labelledby="drawerCaseTitle">
+    <div class="relative flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-white shadow-2xl">
+        <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Legal Case Management</p>
+                <h2 id="drawerCaseTitle" class="text-xl font-bold text-navy-900">Loading...</h2>
+            </div>
+            <button type="button" id="closeLegalDrawerBtn" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close drawer">&times;</button>
+        </div>
+
+        <div id="drawerBody" class="space-y-6 p-6">
+            <p class="text-sm text-slate-500">Loading case details...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const backdrop = document.getElementById('legalCaseDrawerBackdrop');
+        const closeBtn = document.getElementById('closeLegalDrawerBtn');
+        const titleEl = document.getElementById('drawerCaseTitle');
+        const bodyEl = document.getElementById('drawerBody');
+        const tokenInput = `@Html.AntiForgeryToken()`;
+
+        const aed = (n) => 'AED ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmtDate = (iso) => {
+            if (!iso) return '—';
+            const d = new Date(iso);
+            return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        };
+
+        const stateLabels = {
+            0: ['Collected', 'bg-emerald-100 text-emerald-800'],
+            4: ['Frozen (Legal)', 'bg-amber-100 text-amber-900'],
+            5: ['Bad Debt', 'bg-rose-100 text-rose-800']
+        };
+        const chequeLabels = { 0: 'Received', 1: 'Sent to Bank', 2: 'Cleared', 3: 'Returned', 4: 'Settled', 5: 'Cancelled', 6: 'Held for Legal' };
+
+        async function openDrawer(caseId) {
+            backdrop.classList.remove('hidden');
+            titleEl.textContent = `Case #${caseId}`;
+            bodyEl.innerHTML = '<p class="text-sm text-slate-500">Loading case details...</p>';
+            try {
+                const res = await fetch(`/LegalCase/Details/${caseId}`);
+                if (!res.ok) throw new Error();
+                const d = await res.json();
+                titleEl.textContent = d.caseNumber ? d.caseNumber : `Case #${d.id}`;
+
+                const frozenRows = d.installments.filter(i => i.state === 4);
+                const accountOptions = d.accounts.map(a =>
+                    `<option value="${a.id}" data-type="${a.accountType}" ${a.id === d.defaultBankAccountId ? 'selected' : ''}>${esc(a.accountName)} (${a.accountType === 1 ? 'Cash Box' : 'Bank'} · ${aed(a.balance)})</option>`
+                ).join('');
+
+                const installmentsHtml = d.installments.map(i => {
+                    const [lbl, cls] = stateLabels[i.state] || [String(i.state), 'bg-slate-100 text-slate-700'];
+                    const chqInfo = i.chequeNo ? `Cheque #${esc(i.chequeNo)}${i.chequeStatus !== null ? ` (${chequeLabels[i.chequeStatus] || ''})` : ''}` : '';
+                    const checkbox = d.status === 0 && i.state === 4
+                        ? `<input type="checkbox" name="SelectedPaymentIds" value="${i.paymentId}" checked class="h-4 w-4 rounded border-slate-300 text-navy-900" />`
+                        : '';
+                    return `
+                        <tr class="border-t border-slate-100">
+                            <td class="py-2.5 pr-2">${checkbox}</td>
+                            <td class="py-2.5 text-xs text-slate-600">${fmtDate(i.dueDate)}</td>
+                            <td class="py-2.5 text-xs text-slate-600">${esc(chqInfo || (i.targetAccountName ? '-> ' + i.targetAccountName : 'Installment'))}</td>
+                            <td class="py-2.5 text-right text-xs font-semibold text-slate-800">${aed(i.amount)}</td>
+                            <td class="py-2.5 text-right"><span class="badge ${cls}">${lbl}</span></td>
+                        </tr>`;
+                }).join('');
+
+                const actionsHtml = d.status === 0 && frozenRows.length > 0 ? `
+                    <div class="space-y-5 border-t border-slate-200 pt-5">
+                        <section class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5">
+                            <h3 class="text-base font-bold text-navy-900">1. Settle &amp; Collect Payment</h3>
+                            <p class="mt-1 text-xs text-slate-600">Select frozen installments above (or enter a lump-sum settlement) and choose the Cash/Bank account receiving funds.</p>
+                            <form action="/LegalCase/Settle" method="post" class="mt-4 space-y-3" id="legalSettleForm">
+                                ${tokenInput}
+                                <input type="hidden" name="LegalCaseId" value="${d.id}" />
+                                <div id="selectedPaymentIdsContainer"></div>
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label class="form-label">Collection Date *</label>
+                                        <input type="date" name="PaymentDate" class="input" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Lump-Sum Override <span class="text-xs font-normal text-slate-400">(optional)</span></label>
+                                        <input type="number" step="0.01" min="0.01" max="${d.currentFrozenRemaining}" name="LumpSumAmount" class="input" placeholder="Full selected: ${d.currentFrozenRemaining}" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Payment Method *</label>
+                                        <select name="PaymentMethod" id="drawerPaymentMethod" class="select">
+                                            <option value="1">Bank Transfer</option>
+                                            <option value="2">Cash</option>
+                                            <option value="0">Cheque</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Destination Account *</label>
+                                        <select name="TargetAccountId" id="drawerTargetAccount" class="select" required>${accountOptions}</select>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label class="form-label">Reference / Cheque #</label>
+                                        <input type="text" name="ReferenceNumber" class="input" placeholder="Transfer ref or cheque #" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Judgment / Settlement Summary</label>
+                                        <input type="text" name="JudgmentSummary" class="input" placeholder="Court order or settlement note" />
+                                    </div>
+                                </div>
+                                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                    <input type="checkbox" name="CloseRemainderAsBadDebt" value="true" class="h-4 w-4 rounded border-slate-300" />
+                                    <span>Accept as final settlement &amp; close any remaining unpaid balance as Uncollectible (Bad Debt)</span>
+                                </label>
+                                <button type="submit" class="btn btn-primary w-full sm:w-auto">Settle &amp; Post Recovery</button>
+                            </form>
+                        </section>
+
+                        <section class="rounded-2xl border border-rose-200 bg-rose-50/40 p-5">
+                            <h3 class="text-base font-bold text-rose-900">2. Close as Uncollectible (Bad Debt)</h3>
+                            <p class="mt-1 text-xs text-rose-800/80">Permanently write off all remaining frozen installments. They will stay archived here and never return to Pending Payments.</p>
+                            <form action="/LegalCase/MarkBadDebt" method="post" class="mt-4 space-y-3">
+                                ${tokenInput}
+                                <input type="hidden" name="LegalCaseId" value="${d.id}" />
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label class="form-label">Judgment / Write-Off Date *</label>
+                                        <input type="date" name="JudgmentDate" class="input" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Reason / Court Findings</label>
+                                        <input type="text" name="JudgmentSummary" class="input" placeholder="Tenant absconded / court write-off" />
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn bg-rose-600 text-white hover:bg-rose-700">Close Remaining Balance as Bad Debt</button>
+                            </form>
+                        </section>
+                    </div>` : `
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                        <p><strong>Case Closed</strong>${d.closedAt ? ` on ${fmtDate(d.closedAt)}` : ''}. ${d.judgmentSummary ? 'Judgment: ' + esc(d.judgmentSummary) : ''}</p>
+                    </div>`;
+
+                bodyEl.innerHTML = `
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div class="rounded-xl border border-slate-200 p-3"><p class="text-[11px] uppercase text-slate-400">Tenant</p><p class="mt-1 text-sm font-semibold text-navy-900">${esc(d.tenantName)}</p></div>
+                        <div class="rounded-xl border border-slate-200 p-3"><p class="text-[11px] uppercase text-slate-400">Unit</p><p class="mt-1 text-sm font-semibold text-slate-800">${esc(d.unitSummary)}</p></div>
+                        <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3"><p class="text-[11px] uppercase text-amber-700">Open Frozen</p><p class="mt-1 text-sm font-bold text-amber-900">${aed(d.currentFrozenRemaining)}</p></div>
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3"><p class="text-[11px] uppercase text-emerald-700">Recovered / Bad Debt</p><p class="mt-1 text-xs font-bold text-emerald-800">${aed(d.recoveredAmount)} / <span class="text-rose-700">${aed(d.badDebtAmount)}</span></p></div>
+                    </div>
+                    ${d.notes ? `<div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600"><strong>Notes:</strong> ${esc(d.notes)}</div>` : ''}
+                    <div>
+                        <h3 class="text-sm font-bold text-navy-900">Case Installments &amp; Held Cheques</h3>
+                        <div class="mt-2 overflow-x-auto">
+                            <table class="w-full text-left" id="drawerInstallmentsTable">
+                                <thead class="text-[11px] uppercase text-slate-400"><tr><th></th><th class="py-2">Due Date</th><th class="py-2">Instrument</th><th class="py-2 text-right">Amount</th><th class="py-2 text-right">Status</th></tr></thead>
+                                <tbody>${installmentsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                    ${actionsHtml}`;
+
+                // Sync checkboxes outside the form into the settle form on submit
+                const settleForm = document.getElementById('legalSettleForm');
+                if (settleForm) {
+                    settleForm.addEventListener('submit', () => {
+                        const container = document.getElementById('selectedPaymentIdsContainer');
+                        container.innerHTML = '';
+                        document.querySelectorAll('#drawerInstallmentsTable input[name="SelectedPaymentIds"]:checked').forEach(cb => {
+                            const hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = 'SelectedPaymentIds';
+                            hidden.value = cb.value;
+                            container.appendChild(hidden);
+                        });
+                    });
+
+                    const methodSel = document.getElementById('drawerPaymentMethod');
+                    const acctSel = document.getElementById('drawerTargetAccount');
+                    if (methodSel && acctSel) {
+                        methodSel.addEventListener('change', () => {
+                            if (methodSel.value === '2' && d.defaultCashAccountId) {
+                                acctSel.value = String(d.defaultCashAccountId);
+                            } else if (methodSel.value !== '2' && d.defaultBankAccountId) {
+                                acctSel.value = String(d.defaultBankAccountId);
+                            }
+                        });
+                    }
+                }
+            } catch {
+                bodyEl.innerHTML = '<p class="text-sm text-red-700">Failed to load legal case details.</p>';
+            }
+        }
+
+        document.querySelectorAll('[data-open-legal-drawer]').forEach(btn => {
+            btn.addEventListener('click', () => openDrawer(btn.getAttribute('data-open-legal-drawer')));
+        });
+        closeBtn?.addEventListener('click', () => backdrop.classList.add('hidden'));
+        backdrop?.addEventListener('click', (e) => {
+            if (e.target === backdrop) backdrop.classList.add('hidden');
+        });
+
+        const initialOpenId = @(Model.OpenCaseId.HasValue ? Model.OpenCaseId.Value.ToString() : "null");
+        if (initialOpenId) {
+            openDrawer(initialOpenId);
+        }
+    })();
+</script>
